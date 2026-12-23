@@ -144,6 +144,10 @@ This file is the single reference list for the pipeline. The README, the documen
 
   > Heiss JA, Just AC. Identifying mislabeled and contaminated DNA methylation microarray data: an extended quality control toolset with examples from GEO. Clin Epigenetics. 2018;10:73.
 
+- [Detection p-values from the non-specific signal](https://doi.org/10.1186/s13148-019-0615-3)
+
+  > Heiss JA, Just AC. Improved filtering of DNA methylation microarray data by detection p values and its impact on downstream analyses. Clin Epigenetics. 2019;11:15.
+
 - [omicsPrint (identity-by-state plot of array pairs)](https://doi.org/10.1093/bioinformatics/bty062)
 
   > van Iterson M, Cats D, Hop P, BIOS Consortium, Heijmans BT. omicsPrint: detection of data linkage errors in multiple omics studies. Bioinformatics. 2018;34(12):2142-2143.

@@ -34,11 +34,15 @@
 #     phenotype and the covariates in a linear model of the measure (difference
 #     in SD), a continuous one as a partial Spearman correlation. Age is always
 #     held for accelerations; a covariate that is the tested phenotype or
-#     measure is left out of that test
+#     measure is left out of that test. The heatmap shows this version
 #   - quartile groups: bottom quarter (decelerated), middle half (normal) and top
 #     quarter (accelerated) of each acceleration, with the median (or percentage)
 #     of every characteristic per group and a trend test across the ordered
-#     groups (Kendall's tau, equivalent to the Jonckheere-Terpstra test)
+#     groups, with the covariates held (partial correlation or linear model of
+#     the group number; Kendall's tau without covariates)
+# Without reported ages the clocks that estimate age, telomere length or cell
+# divisions are left out: their raw values follow age, so every phenotype that
+# goes with age would go with them. DunedinPACE and the scores are kept.
 # P-values are adjusted with Benjamini-Hochberg within each table and version.
 # Phenotypes: numeric columns with more than two values are continuous, columns
 # with two values are binary (the reference is "no", "0", "false" or the first
@@ -122,6 +126,9 @@ residual <- function(y, design) {
 }
 measures <- list()
 measures_cells <- list()
+# Without reported ages there is no acceleration, and a DNAm age, telomere length
+# or division count mostly shows how old a person is: only the pace clock is kept
+if (sum(is.finite(age)) < min_n) clock_columns <- intersect(clock_columns, "DunedinPACE")
 for (clock in clock_columns) {
     y <- suppressWarnings(as.numeric(data[[clock]]))
     if (sum(is.finite(y)) < min_n) next
@@ -354,7 +361,8 @@ hold <- function(column, values) {
 }
 for (covariate in covariate_names) {
     if (covariate == "@sex") {
-        hold("reported_sex", data[["reported_sex"]])
+        # the default: without reported sex the tests are run without it
+        if (any(!is.na(data[["reported_sex"]]))) hold("reported_sex", data[["reported_sex"]])
     } else if (covariate == "@cells") {
         if (length(held_cells) == 0) stop("--clock_covariates: '@cells' needs the blood cell fractions")
         for (column in held_cells) hold(column, data[[column]])
@@ -368,10 +376,11 @@ for (covariate in covariate_names) {
     }
 }
 association_held <- function(a, trait, measure) {
-    covariates <- held[setdiff(names(held), c(trait[["column"]], measure))]
+    covariates <- held
     if (grepl("acceleration\$", measure)) covariates[["reported_age"]] <- age
-    if (length(covariates) == 0) return(NULL)
-    d <- data.frame(y = a / sd(a, na.rm = TRUE), x = trait[["values"]], covariates, check.names = FALSE)
+    covariates <- covariates[setdiff(names(covariates), c(trait[["column"]], measure))]
+    d <- data.frame(y = a / sd(a, na.rm = TRUE), x = trait[["values"]])
+    d[paste0("covariate_", seq_along(covariates), recycle0 = TRUE)] <- covariates
     d <- droplevels(d[complete.cases(d), , drop = FALSE])
     if (nrow(d) < min_n || length(unique(d[["x"]])) < 2) return(NULL)
     if (trait[["type"]] == "binary" && min(table(d[["x"]])) < 3) return(NULL)
@@ -420,13 +429,19 @@ for (m in grep("acceleration\$", names(measures), value = TRUE)) {
         x <- traits[[t]][["values"]]
         ok <- !is.na(group) & is.finite(x)
         if (sum(ok) < min_n || length(unique(x[ok])) < 2) next
-        test <- suppressWarnings(cor.test(group[ok], x[ok], method = "kendall", exact = FALSE))
+        # trend over the groups: with the covariates held, or Kendall's tau without covariates
+        p_trend <- if (length(held) > 0) {
+            r <- association_held(as.numeric(group), traits[[t]], m)
+            if (is.null(r)) NA_real_ else r[["p"]]
+        } else {
+            suppressWarnings(cor.test(group[ok], x[ok], method = "kendall", exact = FALSE))[["p.value"]]
+        }
         z <- (x - mean(x[ok])) / sd(x[ok])
         for (k in 1:3) {
             in_group <- ok & group == k
             value <- if (traits[[t]][["type"]] == "binary") 100 * mean(x[in_group]) else median(x[in_group])
             rows[[length(rows) + 1]] <- data.frame(measure = m, trait = t, type = traits[[t]][["type"]], group = group_names[k],
-                                                   value = value, mean_z = mean(z[in_group]), p_trend = test[["p.value"]])
+                                                   value = value, mean_z = mean(z[in_group]), p_trend = p_trend)
         }
     }
 }
@@ -467,16 +482,20 @@ if (nrow(cells_measures) > 0) {
                  "Spearman correlation between the EpiDISH cell lineage fractions and the accelerations and scores.",
                  "Cell fractions against accelerations and scores (Spearman)", cell_names, names(measures), values, paste0(prefix, "_cells_mqc.json"))
 }
-plain <- measure_traits[measure_traits[["version"]] == "plain", , drop = FALSE]
-if (nrow(plain) > 0) {
-    trait_names <- unique(plain[["trait"]])
-    measure_names <- unique(plain[["measure"]])
+# The version with covariates held when there is one, else the plain one
+main_version <- if ("covariates held" %in% measure_traits[["version"]]) "covariates held" else "plain"
+main <- measure_traits[measure_traits[["version"]] == main_version, , drop = FALSE]
+if (nrow(main) > 0) {
+    trait_names <- unique(main[["trait"]])
+    measure_names <- unique(main[["measure"]])
     values <- lapply(measure_names, function(m) lapply(trait_names, function(t) {
-        i <- which(plain[["measure"]] == m & plain[["trait"]] == t)
-        if (length(i) == 0) NA else round(plain[["estimate"]][i[1]], 2)
+        i <- which(main[["measure"]] == m & main[["trait"]] == t)
+        if (length(i) == 0) NA else round(main[["estimate"]][i[1]], 2)
     }))
     heatmap_json("biomarker_phenotypes", "Ageing measures and phenotypes",
-                 "Each acceleration and score against every phenotype: Spearman correlation for continuous phenotypes, difference in SD of acceleration between the groups for binary ones. Tested values with q are in biomarkers_phenotypes.tsv.",
+                 paste0("Each acceleration and score against every phenotype: Spearman correlation for continuous phenotypes, difference in SD of acceleration between the groups for binary ones",
+                        if (main_version == "plain") "" else paste0(", with covariates held (", paste(names(held), collapse = ", "), "; age for accelerations)"),
+                        ". Tested values with q are in biomarkers_phenotypes.tsv."),
                  "Accelerations and scores against the phenotypes", measure_names, trait_names, values, paste0(prefix, "_phenotypes_mqc.json"))
 }
 if (nrow(contamination) > 0) {

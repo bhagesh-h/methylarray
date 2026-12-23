@@ -22,6 +22,8 @@ stats <- data.table(cpg_id = sprintf("cg%08d", seq_len(n)), chr = "chr1", pos = 
                     logfc_m = 0, se_m = 1, delta_beta = 0, t = qnorm(p / 2, lower.tail = FALSE), p_value = p,
                     fdr = p.adjust(p, "BH"), p_bacon = p, fdr_bacon = p.adjust(p, "BH"), mean_beta = 0.5, n = 40L)
 fwrite(stats, file.path(out, "stats.tsv.gz"), sep = "\t")
+# hits that bacon explains by inflation
+fwrite(copy(stats)[, `:=`(p_bacon = 1, fdr_bacon = 1)], file.path(out, "stats_inflated.tsv.gz"), sep = "\t")
 writeLines(c(paste(c("PLANTED", "planted genes", genes$ENTREZID[1:30]), collapse = "\t"),
              paste(c("CONTROL_A", "control genes", genes$ENTREZID[101:130]), collapse = "\t"),
              paste(c("CONTROL_B", "control genes", genes$ENTREZID[201:230]), collapse = "\t")),

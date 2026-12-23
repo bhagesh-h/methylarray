@@ -18,7 +18,7 @@ resolved_file <- "${resolved}"
 gmt_files <- strsplit(trimws("${gmts}"), "[[:space:]]+")[[1]]
 gmt_files <- gmt_files[nzchar(gmt_files)]
 
-defaults <- list(fdr = "0.05", min_hits = "10", collections = "GO,KEGG")
+defaults <- list(fdr = "0.05", min_hits = "10", collections = "GO,KEGG", correction = "bacon")
 parse_args <- function(x, defaults) {
     tokens <- strsplit(trimws(x), "[[:space:]]+")[[1]]
     tokens <- tokens[nzchar(tokens)]
@@ -32,6 +32,9 @@ parse_args <- function(x, defaults) {
     opts
 }
 opts <- parse_args("${task.ext.args ?: ''}", defaults)
+# --correction bacon: hits and P-values after the correction of bias and inflation
+# (bacon), as in the summary, the report and the other downstream steps
+if (!opts[["correction"]] %in% c("bacon", "none")) stop("Unknown --correction: ", opts[["correction"]])
 fdr_level <- as.numeric(opts[["fdr"]])
 min_hits <- as.integer(opts[["min_hits"]])
 collections <- intersect(strsplit(opts[["collections"]], ",")[[1]], c("GO", "KEGG"))
@@ -74,6 +77,10 @@ write_outputs <- function(table, status) {
 }
 
 stats <- fread(text = readLines(gzfile(stats_file)), na.strings = c("", "NA"))
+if (opts[["correction"]] == "bacon" && nrow(stats) > 0) {
+    if (!all(c("p_bacon", "fdr_bacon") %in% names(stats))) stop("The statistics have no bacon-corrected P-values")
+    stats[, `:=`(p_value = p_bacon, fdr = fdr_bacon)]
+}
 if (isTRUE(model[["skip_enrichment"]]) || nrow(stats) == 0) {
     write_outputs(empty, if (isTRUE(model[["skip_enrichment"]])) "skipped: skip_enrichment" else "not run: the model was not tested")
     quit(save = "no", status = 0)

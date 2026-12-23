@@ -6,6 +6,11 @@
 #   FLAG      control metrics below Illumina's thresholds, sex predictors that
 #             disagree or fall between the clusters, genotype conflicts
 #   PASS      none of the above
+#   REPLICATE a second array of a declared replicate_group (--replicate_handling
+#             one_per_donor): two arrays of one person are not two independent
+#             observations. The group keeps its PASS array with the most detected
+#             probes (a FLAG array when none passed). Arrays whose genotypes
+#             differ are not replicates of each other and are both kept
 #   EXCLUDED  'exclude' set in the samplesheet (not preprocessed)
 # No array is dropped here; samples_retained.txt lists the PASS and FLAG arrays.
 #
@@ -16,7 +21,7 @@ preprocessing_qc_file <- "${preprocessing_qc}"
 ewastools_qc_file <- "${ewastools_qc}"
 conflicts_file <- "${snp_conflicts}"
 
-defaults <- list(method = "sesame", max_undetected_fraction = "0.1", snp_outlier_threshold = "-4")
+defaults <- list(method = "sesame", max_undetected_fraction = "0.1", snp_outlier_threshold = "-4", replicate_handling = "one_per_donor")
 parse_args <- function(x, defaults) {
     tokens <- strsplit(trimws(x), "[[:space:]]+")[[1]]
     tokens <- tokens[nzchar(tokens)]
@@ -33,6 +38,7 @@ opts <- parse_args("${task.ext.args ?: ''}", defaults)
 method <- opts[["method"]]
 max_undetected <- as.numeric(opts[["max_undetected_fraction"]])
 snp_outlier_threshold <- as.numeric(opts[["snp_outlier_threshold"]])
+if (!opts[["replicate_handling"]] %in% c("one_per_donor", "all")) stop("Unknown --replicate_handling: ", opts[["replicate_handling"]])
 
 read_tsv <- function(file) {
     read.delim(file, colClasses = "character", na.strings = c("", "NA"), check.names = FALSE)
@@ -129,6 +135,27 @@ for (i in seq_len(nrow(samples))) {
     reasons[i] <- paste(c(fail, flag), collapse = "; ")
 }
 
+# One array per replicate group
+if (opts[["replicate_handling"]] == "one_per_donor") {
+    in_conflict <- function(a, b) !is.null(conflicts) && any((conflicts[["sample1"]] == a & conflicts[["sample2"]] == b) |
+                                                             (conflicts[["sample1"]] == b & conflicts[["sample2"]] == a))
+    analysed <- statuses %in% c("PASS", "FLAG")
+    for (group in unique(na.omit(samples[["replicate_group"]][analysed]))) {
+        members <- which(analysed & samples[["replicate_group"]] %in% group)
+        members <- members[order(statuses[members] != "PASS", -frac_detected[members], samples[["sample"]][members])]
+        kept <- integer()
+        for (i in members) {
+            same <- kept[!vapply(kept, function(k) in_conflict(samples[["sample"]][k], samples[["sample"]][i]), logical(1))]
+            if (length(same) == 0) {
+                kept <- c(kept, i)
+            } else {
+                statuses[i] <- "REPLICATE"
+                reasons[i] <- paste(c(paste("replicate of", samples[["sample"]][same[1]], "(kept)"), reasons[i][nzchar(reasons[i])]), collapse = "; ")
+            }
+        }
+    }
+}
+
 qc <- data.frame(
     sample = samples[["sample"]],
     status = statuses,
@@ -162,7 +189,7 @@ pconfig <- c(
     "# pconfig:",
     "#     qc_status:",
     "#         title: 'QC status'",
-    "#         description: 'PASS, FLAG, FAIL or EXCLUDED (see the Sample QC status table)'",
+    "#         description: 'PASS, FLAG, FAIL, REPLICATE or EXCLUDED (see the Sample QC status table)'",
     "#     sex_check:",
     "#         title: 'Sex check'",
     "#         description: 'Predicted against reported sex'"
@@ -182,7 +209,7 @@ write.table(mqc, paste0(prefix, "_mqc.tsv"), sep = "\\t", quote = FALSE, row.nam
 writeLines(c(
     "# id: 'sample_qc_status'",
     "# section_name: 'Sample QC status'",
-    "# description: 'Status of every array with the reasons for FAIL and FLAG. Arrays marked FAIL or EXCLUDED do not go on to the analysis.'",
+    "# description: 'Status of every array with the reasons. Arrays marked FAIL, REPLICATE or EXCLUDED do not go on to the analysis.'",
     "# plot_type: 'table'"
 ), paste0(prefix, "_status_mqc.tsv"))
 write.table(data.frame(Sample = qc[["sample"]], Status = qc[["status"]], Reasons = qc[["reasons"]]),

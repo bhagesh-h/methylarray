@@ -34,8 +34,13 @@ stats <- data.table(cpg_id = ids, chr = chr, pos = pos, gene = ifelse(seq_len(p)
                     fdr = p.adjust(fit$p.value[, 2], "BH"), p_bacon = fit$p.value[, 2], fdr_bacon = p.adjust(fit$p.value[, 2], "BH"),
                     mean_beta = rowMeans(beta[, keep]), n = length(keep))
 fwrite(stats[order(p_value)], file.path(out, "stats.tsv.gz"), sep = "\t")
-writeLines('{"model": {"name": "score", "trait": "score", "trait_type": "continuous", "skip_dmr": false}, "covariates": [], "n": 38, "dropped": [{"sample": "S03", "reason": "missing score"}, {"sample": "S17", "reason": "missing score"}]}',
+writeLines('{"model": {"name": "score", "trait": "score", "trait_type": "continuous", "skip_dmr": false}, "covariates": [], "n": 38, "dropped": [{"sample": "S03", "reason": "missing score"}, {"sample": "S17", "reason": "missing score"}], "bacon": {"score": {"bias": 0, "inflation": 1}}}',
            file.path(out, "resolved.json"))
+# the same statistics with an inflation of 5 that bacon removes: no CpG is left at FDR < 0.05
+stats[, p_bacon := 2 * pnorm(-abs(t) / 5)][, fdr_bacon := p.adjust(p_bacon, "BH")]
+fwrite(stats[order(p_value)], file.path(out, "stats_inflated.tsv.gz"), sep = "\t")
+writeLines('{"model": {"name": "score", "trait": "score", "trait_type": "continuous", "skip_dmr": false}, "covariates": [], "n": 38, "dropped": [{"sample": "S03", "reason": "missing score"}, {"sample": "S17", "reason": "missing score"}], "bacon": {"score": {"bias": 0, "inflation": 5}}}',
+           file.path(out, "resolved_inflated.json"))
 writeLines('{"model": {"name": "skipped", "trait": "score", "trait_type": "continuous", "skip_dmr": true}, "covariates": [], "n": 38, "dropped": []}',
            file.path(out, "resolved_skip.json"))
 cat(sum(stats$fdr < 0.05), "CpGs at FDR < 0.05\n")

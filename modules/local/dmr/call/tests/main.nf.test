@@ -47,6 +47,65 @@ nextflow_process {
         }
     }
 
+    test("inflated statistics") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'score' ],
+                    file("$moduleTestDir/stats_inflated.tsv.gz", checkIfExists: true),
+                    file("$moduleTestDir/resolved_inflated.json", checkIfExists: true),
+                    file("$moduleTestDir/test_se", checkIfExists: true)
+                ]
+                input[1] = file(params.dmrff_source, checkIfExists: true)
+                """
+            }
+        }
+
+        then {
+            def summary = new groovy.json.JsonSlurper().parse(path(process.out.summary[0][1]).toFile())
+            assertAll(
+                { assert process.success },
+                // no CpG is a hit after bacon, although 15 or more are before it
+                { assert summary.contrasts.score.cpgs_fdr == 0 && summary.contrasts.score.dmrcate == 0 },
+                { assert path(process.out.consensus[0][1]).readLines().size() <= 1 }
+            )
+        }
+    }
+
+    test("inflated statistics without the correction") {
+
+        tag "fast"
+
+        when {
+            params {
+                ewas_correction = 'none'
+            }
+            process {
+                """
+                input[0] = [
+                    [ id: 'score' ],
+                    file("$moduleTestDir/stats_inflated.tsv.gz", checkIfExists: true),
+                    file("$moduleTestDir/resolved_inflated.json", checkIfExists: true),
+                    file("$moduleTestDir/test_se", checkIfExists: true)
+                ]
+                input[1] = file(params.dmrff_source, checkIfExists: true)
+                """
+            }
+        }
+
+        then {
+            def summary = new groovy.json.JsonSlurper().parse(path(process.out.summary[0][1]).toFile())
+            assertAll(
+                { assert process.success },
+                { assert summary.contrasts.score.cpgs_fdr >= 15 && summary.contrasts.score.dmrcate == 1 && summary.contrasts.score.consensus >= 1 }
+            )
+        }
+    }
+
     test("skip_dmr") {
 
         tag "fast"

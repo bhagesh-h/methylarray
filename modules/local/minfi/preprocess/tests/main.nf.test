@@ -43,6 +43,8 @@ nextflow_process {
                 { assert path(process.out.se[0][1]).list().collect { f -> f.fileName.toString() }.sort() == ['assays.h5', 'se.rds'] },
                 { assert rows.collect { row -> row.sample } == ['BeCOME_1', 'CALERIE_1'] },
                 { assert rows.every { row -> row.platform == 'EPICv2' && row.method == 'minfi' } },
+                // The non-specific background leaves the chrY probes of the woman undetected
+                { assert (rows[0].frac_detected as double) < 0.99 && (rows[1].frac_detected as double) > 0.99 },
                 { assert rows[0].normalisation == 'noob' },
                 { assert rows.collect { row -> row.predicted_sex } == ['female', 'male'] },
                 { assert path(process.out.multiqc[0][1]).text.contains("plot_type: 'generalstats'") },
@@ -82,6 +84,8 @@ nextflow_process {
                 { assert path(process.out.se[0][1]).list().collect { f -> f.fileName.toString() }.sort() == ['assays.h5', 'se.rds'] },
                 { assert rows.collect { row -> row.sample } == ['BeCOME_1', 'CALERIE_1'] },
                 { assert rows.every { row -> row.platform == 'EPICv2' && row.method == 'enmix' } },
+                // The non-specific background leaves the chrY probes of the woman undetected
+                { assert (rows[0].frac_detected as double) < 0.99 && (rows[1].frac_detected as double) > 0.99 },
                 { assert rows[0].normalisation == 'ENmix oob + RELIC + RCP' },
                 { assert rows.collect { row -> row.predicted_sex } == ['female', 'male'] },
                 { assert path(process.out.multiqc[0][1]).text.contains("plot_type: 'generalstats'") },

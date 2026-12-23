@@ -37,7 +37,7 @@ ctrl_file <- "${ctrl_pcs}"
 ancestry_file <- "${ancestry_pcs}"
 scores_file <- "${dnam_scores}"
 
-defaults <- list(p_epigenome_wide = "9e-8", p_suggestive = "1e-5", fdr = "0.05", n_top = "1000", block_cpgs = "50000", cell_ewas = "true", min_cell_fraction = "0.05", max_cell_lambda = "1.3", cells = "cent12ct", outlier_iqr = "0")
+defaults <- list(p_epigenome_wide = "9e-8", p_suggestive = "1e-5", fdr = "0.05", n_top = "1000", block_cpgs = "50000", cell_ewas = "true", min_cell_fraction = "0.05", max_cell_lambda = "1.3", cells = "cent12ct", outlier_iqr = "0", correction = "bacon")
 parse_args <- function(x, defaults) {
     tokens <- strsplit(trimws(x), "[[:space:]]+")[[1]]
     tokens <- tokens[nzchar(tokens)]
@@ -51,6 +51,7 @@ parse_args <- function(x, defaults) {
     opts
 }
 opts <- parse_args("${task.ext.args ?: ''}", defaults)
+if (!opts[["correction"]] %in% c("bacon", "none")) stop("Unknown --correction: ", opts[["correction"]])
 p_ewide <- as.numeric(opts[["p_epigenome_wide"]])
 p_suggestive <- as.numeric(opts[["p_suggestive"]])
 fdr_level <- as.numeric(opts[["fdr"]])
@@ -189,7 +190,9 @@ write_outputs <- function(stats, top, design_check, status, cells = empty_cells)
     fwrite(top, paste0(prefix, "_top.tsv"), sep = "\\t", na = "")
     fwrite(design_check, paste0(prefix, "_design_check.tsv"), sep = "\\t", na = "")
     fwrite(characteristics, paste0(prefix, "_characteristics.tsv"), sep = "\\t", na = "")
-    write_json(list(model = model, covariates = covariate_names, n = n, dropped = dropped),
+    # bias and inflation of every contrast, for the region calling
+    bacon_values <- lapply(report[["contrasts"]], function(x) list(bias = x[["bacon_bias"]], inflation = x[["bacon_inflation"]]))
+    write_json(list(model = model, covariates = covariate_names, n = n, dropped = dropped, bacon = bacon_values),
                paste0(prefix, "_resolved.json"), auto_unbox = TRUE, pretty = TRUE, null = "null")
     write_json(report, paste0(prefix, "_summary.json"), auto_unbox = TRUE, pretty = TRUE, digits = NA, null = "null")
 }
@@ -397,23 +400,28 @@ for (k in seq_len(ncol(contrast_matrix))) {
     )
     setorder(table, p_value)
     stats[[contrast]] <- table
-    tops[[contrast]] <- head(table, n_top)
+    # the P and FDR that define the hits (--correction)
+    p_used <- if (opts[["correction"]] == "bacon") "p_bacon" else "p_value"
+    fdr_used <- if (opts[["correction"]] == "bacon") "fdr_bacon" else "fdr"
+    ranked <- table[order(get(p_used))]
+    tops[[contrast]] <- head(ranked, n_top)
     report[["contrasts"]][[contrast]] <- list(
         n_cpgs = sum(!is.na(p)),
         lambda = round(genomic_lambda(p), 4),
         lambda_bacon = round(genomic_lambda(p_bacon), 4),
         bacon_inflation = round(as.numeric(inflation(bc)), 4),
         bacon_bias = round(as.numeric(bias(bc)), 4),
+        correction = opts[["correction"]],
         hits_fdr = sum(table[["fdr"]] < fdr_level, na.rm = TRUE),
-        hits_higher = sum(table[["fdr"]] < fdr_level & table[["delta_beta"]] > 0, na.rm = TRUE),
-        hits_lower = sum(table[["fdr"]] < fdr_level & table[["delta_beta"]] < 0, na.rm = TRUE),
+        hits_higher = sum(table[[fdr_used]] < fdr_level & table[["delta_beta"]] > 0, na.rm = TRUE),
+        hits_lower = sum(table[[fdr_used]] < fdr_level & table[["delta_beta"]] < 0, na.rm = TRUE),
         hits_epigenome_wide = sum(table[["p_value"]] < p_ewide, na.rm = TRUE),
         hits_suggestive = sum(table[["p_value"]] < p_suggestive, na.rm = TRUE),
         hits_fdr_bacon = sum(table[["fdr_bacon"]] < fdr_level, na.rm = TRUE),
         hits_epigenome_wide_bacon = sum(table[["p_bacon"]] < p_ewide, na.rm = TRUE),
-        top_cpg = table[["cpg_id"]][1],
-        top_p = table[["p_value"]][1],
-        top_delta_beta = table[["delta_beta"]][1]
+        top_cpg = ranked[["cpg_id"]][1],
+        top_p = ranked[[p_used]][1],
+        top_delta_beta = ranked[["delta_beta"]][1]
     )
 }
 # Cell-type-specific associations (CellDMC design)

@@ -130,6 +130,14 @@
                     "help_text": "The detection p-value comes from minfi `detectionP` for the `minfi` route, ENmix `QCinfo` for `enmix` and SeSAMe pOOBAH for `sesame` and `combined`. Masked values are `NA` in the `beta` assay and kept in `beta_unmasked`.",
                     "fa_icon": "fas fa-filter"
                 },
+                "minfi_detection": {
+                    "type": "string",
+                    "default": "nonspecific",
+                    "enum": ["nonspecific", "negative"],
+                    "description": "Background of the detection p-values of the minfi and enmix routes.",
+                    "help_text": "`nonspecific`: the signal of the opposite state at fully methylated and unmethylated probes (Heiss and Just 2019). `negative`: the negative controls (minfi `detectionP`, ENmix `QCinfo` for `enmix`), which underestimate the background and call most chrY probes detected in women. The sesame and combined routes use SeSAMe's pOOBAH.",
+                    "fa_icon": "fas fa-signal"
+                },
                 "sesame_cache": {
                     "type": "string",
                     "format": "directory-path",
@@ -170,7 +178,7 @@
                     "minimum": 0,
                     "maximum": 1,
                     "description": "Arrays with a larger fraction of undetected probes fail QC.",
-                    "help_text": "A probe is undetected when its detection p-value (minfi `detectionP` for `minfi`, ENmix `QCinfo` for `enmix`, SeSAMe pOOBAH for `sesame` and `combined`) is above `--detection_pval`.",
+                    "help_text": "A probe is undetected when its detection p-value (`--minfi_detection` for `minfi` and `enmix`, SeSAMe pOOBAH for `sesame` and `combined`) is above `--detection_pval`.",
                     "fa_icon": "fas fa-percent"
                 },
                 "snp_outlier_threshold": {
@@ -179,6 +187,14 @@
                     "description": "Arrays with an ewastools SNP outlier score above this value fail QC as possibly contaminated.",
                     "help_text": "The score is the average log odds that the SNP probe beta values belong to none of the three genotype clusters. The ewastools authors recommend -4. Only arrays below the threshold enter the identity check.",
                     "fa_icon": "fas fa-vial"
+                },
+                "replicate_handling": {
+                    "type": "string",
+                    "default": "one_per_donor",
+                    "enum": ["one_per_donor", "all"],
+                    "description": "Arrays of one `replicate_group` in the analysis: one, or all of them.",
+                    "help_text": "Two arrays of one person are not two independent observations: counted as such they make P-values too small. `one_per_donor` keeps the array of each `replicate_group` with status PASS and the most detected probes, and gives the others the status REPLICATE. `all` keeps every array, for models with `block: replicate_group`.",
+                    "fa_icon": "fas fa-clone"
                 }
             }
         },
@@ -393,9 +409,10 @@
                 },
                 "clock_covariates": {
                     "type": "string",
+                    "default": "@sex",
                     "pattern": "^@?[A-Za-z0-9_.]+(,@?[A-Za-z0-9_.]+)*$",
                     "description": "Comma-separated covariates to hold when the clocks and scores are tested against the phenotypes.",
-                    "help_text": "Samplesheet or phenotype columns (e.g. `smoking,pack_years`) and the tokens `@sex` (reported sex), `@cells` (blood cell lineages), `@smoking` (DNA methylation smoking score) and `@ancestry` (genetic ancestry components). Adds the version `covariates held` to `biomarkers/biomarkers_phenotypes.tsv` and, for binary phenotypes, to the report; the other versions do not change. Age is always held for accelerations.",
+                    "help_text": "Samplesheet or phenotype columns (e.g. `smoking,pack_years`) and the tokens `@sex` (reported sex), `@cells` (blood cell lineages), `@smoking` (DNA methylation smoking score) and `@ancestry` (genetic ancestry components). Gives the version `covariates held` of `biomarkers/biomarkers_phenotypes.tsv`, the trend test of the quartile groups and the main phenotype figure of the report. Age is always held for accelerations. A list replaces the default, so name `@sex` in it to keep sex held.",
                     "fa_icon": "fas fa-balance-scale"
                 },
                 "skip_dnam_scores": {
@@ -511,6 +528,14 @@
                     "description": "Set M-values further than this many interquartile ranges from the quartiles of their CpG to missing before testing (0: off).",
                     "help_text": "Tukey fences over the arrays of the model; 3 removes extreme values only. The number of values and CpGs is in the model's summary JSON.",
                     "fa_icon": "fas fa-cut"
+                },
+                "ewas_correction": {
+                    "type": "string",
+                    "default": "bacon",
+                    "enum": ["bacon", "none"],
+                    "description": "Statistics that define the hits of the association models: corrected for bias and inflation with bacon, or uncorrected.",
+                    "help_text": "Used in the same way by the summary, the report, the regions and the enrichment. The table of every CpG has both versions. The cell-type-specific tests are not corrected.",
+                    "fa_icon": "fas fa-balance-scale-right"
                 },
                 "skip_cell_ewas": {
                     "type": "boolean",
