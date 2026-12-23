@@ -27,13 +27,15 @@ nextflow_pipeline {
             def figures = file("$outputDir/report/figures").list().toList()
             assert figures.size() > 0 && figures.count { name -> name.endsWith('.png') } == figures.count { name -> name.endsWith('.pdf') }
             assertAll(
-                // probe filtering on the six test arrays: every EPIC v2 probe of the minfi route in, 858,273 kept
+                // probe filtering on the six test arrays: every EPIC v2 probe of the minfi route in, 844,888 kept
                 { assert attrition.start == 936990 },
-                { assert attrition.cross_hybridisation == 858273 },
+                { assert attrition.cross_hybridisation == 844888 },
                 // six arrays, predicted sex matches the reported sex for all of them
                 { assert rows.size() == 6 },
                 { assert rows.values().every { row -> row.sex_check == 'match' } },
-                { assert rows.values().every { row -> row.status in ['PASS', 'FLAG'] } },
+                // one array of the technical replicate pair is set aside, the others are analysed
+                { assert rows.findAll { id, row -> row.status == 'REPLICATE' }.keySet() == ['CALERIE_1'] as Set },
+                { assert rows.values().every { row -> row.status in ['PASS', 'FLAG', 'REPLICATE'] } },
                 // the technical replicate pair has one genotype, the other arrays their own
                 { assert rows.CALERIE_1.inferred_donor == rows.CALERIE_1_rep.inferred_donor },
                 { assert rows.values().collect { row -> row.inferred_donor }.unique().size() == 5 },

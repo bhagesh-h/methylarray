@@ -8,9 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### `Added`
 
 - `--clock_covariates`: test the clocks and scores against the phenotypes with covariates held, such as sex, smoking and pack-years. The default is `@sex`. `biomarkers/biomarkers_phenotypes.tsv` gets the version `covariates held`, which the main phenotype figure of the report and MultiQC now show.
+- `--minfi_detection` (`nonspecific` or `negative`): the background of the detection p-values of the `minfi` and `enmix` routes.
+- `--ewas_correction` (`bacon` or `none`): the statistics that define the hits of the association models.
+- `--replicate_handling` (`one_per_donor` or `all`): how the arrays of one `replicate_group` enter the analysis.
 
 ### `Changed`
 
+- Detection p-values of the `minfi` and `enmix` routes use the non-specific signal as background (Heiss and Just 2019). The negative controls used before call most chrY probes detected in women. More values are set to missing and more probes are removed. `--minfi_detection negative` gives the earlier values, and `-profile qi` uses it.
+- The hits of the association models are the CpGs after the bacon correction of bias and inflation in every step: summary, model comparison, report, regions (also the estimates and standard errors) and enrichment. Before, all of these used the uncorrected P-values. `--ewas_correction none` gives the earlier results, and `-profile qi` uses it.
+- One array per declared `replicate_group` is analysed; the others get the QC status `REPLICATE`. Before, every array counted as an independent observation. `--replicate_handling all` keeps them.
 - The trend test of the quartile groups of acceleration holds the covariates of `--clock_covariates`.
 - Without reported ages, the clocks that estimate age, telomere length or cell divisions are left out of the phenotype, cell and batch tests: their raw values follow age. DunedinPACE and the DNA methylation scores are kept.
 

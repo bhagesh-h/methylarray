@@ -46,6 +46,31 @@ nextflow_process {
         }
     }
 
+    test("hits that bacon removes") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'score' ],
+                    file("$moduleTestDir/stats_inflated.tsv.gz", checkIfExists: true),
+                    file("$moduleTestDir/resolved.json", checkIfExists: true)
+                ]
+                input[1] = [ file("$moduleTestDir/sets.entrez.gmt", checkIfExists: true) ]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert path(process.out.summary[0][1]).text.contains('not run: 0 significant CpGs') }
+            )
+        }
+    }
+
     test("skip_enrichment") {
 
         tag "fast"

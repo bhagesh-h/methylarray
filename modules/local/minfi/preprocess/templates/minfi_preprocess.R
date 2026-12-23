@@ -23,7 +23,7 @@ prefix <- "${prefix}"
 samples_file <- "${samples}"
 sesame_se <- "${sesame_se}"
 
-defaults <- list(method = "minfi", minfi_norm = "noob", enmix_quantile = "false",
+defaults <- list(method = "minfi", minfi_norm = "noob", enmix_quantile = "false", detection = "nonspecific",
                  min_beads = "3", detection_pval = "0.05", platform = "EPICv2", chunk_size = "40")
 parse_args <- function(x, defaults) {
     tokens <- strsplit(trimws(x), "[[:space:]]+")[[1]]
@@ -38,6 +38,8 @@ parse_args <- function(x, defaults) {
     opts
 }
 opts <- parse_args("${task.ext.args ?: ''}", defaults)
+detection <- opts[["detection"]]
+if (!detection %in% c("nonspecific", "negative")) stop("Unknown --detection: ", detection)
 method <- match.arg(opts[["method"]], c("minfi", "enmix", "combined"))
 minfi_norm <- match.arg(opts[["minfi_norm"]], c("noob", "funnorm", "quantile", "swan"))
 enmix_quantile <- tolower(opts[["enmix_quantile"]]) == "true"
@@ -86,6 +88,44 @@ align <- function(m, columns) {
     out
 }
 
+# Detection P-values from the non-specific signal (Heiss and Just 2019). The
+# background of the methylated signal is the methylated signal of the Infinium I
+# probes at the unmethylated peak of the array, that of the unmethylated signal
+# the reverse, per colour channel (median and MAD of the 1,000 nearest probes).
+# P: total signal against the normal distribution of the summed backgrounds.
+# Negative controls underestimate the background, so that most chrY probes are
+# called detected in women
+detection_nonspecific <- function(rg, n_probes = 1000) {
+    green <- getGreen(rg)
+    red <- getRed(rg)
+    type1 <- getProbeInfo(rg, type = "I")
+    type2 <- getProbeInfo(rg, type = "II")
+    in_red <- type1[type1[["Color"]] == "Red", ]
+    in_green <- type1[type1[["Color"]] == "Grn", ]
+    background <- function(unmeth, meth) {
+        beta <- meth / (meth + unmeth)
+        curve <- density(beta, bw = 0.01, na.rm = TRUE)
+        peak <- function(side) curve[["x"]][side][which.max(curve[["y"]][side])]
+        nearest <- function(at) head(order(abs(beta - at)), n_probes)
+        low <- meth[nearest(peak(curve[["x"]] < 0.4))]
+        high <- unmeth[nearest(peak(curve[["x"]] > 0.6))]
+        list(meth = c(median(low), mad(low)), unmeth = c(median(high), mad(high)))
+    }
+    p_value <- function(signal, a, b) pnorm(signal, a[1] + b[1], sqrt(a[2]^2 + b[2]^2), lower.tail = FALSE)
+    out <- matrix(NA_real_, nrow(type1) + nrow(type2), ncol(rg), dimnames = list(c(in_red[["Name"]], in_green[["Name"]], type2[["Name"]]), colnames(rg)))
+    for (j in seq_len(ncol(rg))) {
+        g <- green[, j]
+        r <- red[, j]
+        ru <- r[in_red[["AddressA"]]]; rm <- r[in_red[["AddressB"]]]
+        gu <- g[in_green[["AddressA"]]]; gm <- g[in_green[["AddressB"]]]
+        back_red <- background(ru, rm)
+        back_green <- background(gu, gm)
+        out[, j] <- c(p_value(ru + rm, back_red[["unmeth"]], back_red[["meth"]]), p_value(gu + gm, back_green[["unmeth"]], back_green[["meth"]]),
+                      p_value(r[type2[["AddressA"]]] + g[type2[["AddressA"]]], back_red[["unmeth"]], back_green[["meth"]]))
+    }
+    out
+}
+
 # One chunk: read, correct and write its matrices to its own scratch HDF5 file,
 # in its own directory (QCinfo writes its plots to the working directory).
 # Returns the per-array QC values and the names of the datasets written.
@@ -105,8 +145,8 @@ process_chunk <- function(k) {
     message(sprintf("Chunk %d of %d: %d arrays", k, length(chunks), length(idx)))
     rg <- read_arrays(idx, extended = TRUE)
 
-    # Detection p-values and bead counts per probe (ENmix QCinfo; no array or
-    # CpG is flagged here). distplot = TRUE because QCinfo 1.46.2 fails with
+    # Bead counts, and detection p-values from the negative controls, per probe
+    # (ENmix QCinfo; no array or CpG is flagged here). distplot = TRUE because QCinfo 1.46.2 fails with
     # outlier = FALSE and distplot = FALSE ('mdat' not found); the plots stay
     # in the chunk directory.
     qci <- QCinfo(rg, detPthre = detection_pval, nbthre = min_beads, samplethre = 1, CpGthre = 1, bisulthre = 0,
@@ -118,13 +158,13 @@ process_chunk <- function(k) {
     }
     store("nbead", align(qci[["nbead"]], columns))
     if (method == "minfi") {
-        store("detp", align(detectionP(rg), columns))
+        store("detp", align(if (detection == "nonspecific") detection_nonspecific(rg) else detectionP(rg), columns))
         store("meth", align(getMeth(noob), columns))
         store("unmeth", align(getUnmeth(noob), columns))
         if (minfi_norm == "noob") store("beta_unmasked", align(getBeta(noob), columns))
         if (minfi_norm == "swan") store("beta_unmasked", align(getBeta(preprocessSWAN(rg, mSet = noob)), columns))
     } else {
-        store("detp", align(qci[["detP"]], columns))
+        store("detp", align(if (detection == "nonspecific") detection_nonspecific(rg) else qci[["detP"]], columns))
         mdat <- preprocessENmix(rg, bgParaEst = "oob", dyeCorr = "RELIC", nCores = 1)
         store("meth", align(getMeth(mdat), columns))
         store("unmeth", align(getUnmeth(mdat), columns))
@@ -275,7 +315,7 @@ se <- SummarizedExperiment(
         platform = opts[["platform"]],
         preprocessing = method,
         normalisation = normalisation,
-        detection = if (method == "combined") "SeSAMe masks (quality mask, pOOBAH)" else if (method == "minfi") "minfi detectionP" else "ENmix QCinfo",
+        detection = if (method == "combined") "SeSAMe masks (quality mask, pOOBAH)" else if (detection == "nonspecific") "non-specific signal (Heiss and Just 2019)" else if (method == "minfi") "minfi detectionP" else "ENmix QCinfo",
         minfi_version = as.character(packageVersion("minfi")),
         enmix_version = as.character(packageVersion("ENmix"))
     )

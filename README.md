@@ -46,7 +46,7 @@ The pipeline is built for the **Infinium MethylationEPIC v2.0 BeadChip** and han
    - SNP-based contamination score
    - SNP genotype identity checks against `replicate_group`
 
-   Every array gets a status (`PASS`, `FLAG`, `FAIL` or `EXCLUDED`) with its reasons. `PASS` and `FLAG` arrays go on to the analysis.
+   Every array gets a status (`PASS`, `FLAG`, `FAIL`, `REPLICATE` or `EXCLUDED`) with its reasons. `PASS` and `FLAG` arrays go on to the analysis.
 
 4. Annotate the probes from the Peters et al. (2024) extended EPIC v2 manifest and the Zhou lab InfiniumAnnotation masks, then remove, in order:
    - `rs`, `nv`, control and non-CG probes, and probes without an hg38 position
@@ -82,7 +82,7 @@ Select one with `--preprocessing`.
 
 | Option            | Route                                                                                                                           | When to use it                                                                                    |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `minfi` (default) | minfi import, minfi detection p-values, Noob (Funnorm, quantile or SWAN with `--minfi_norm`)                                    | Established route; comparable with most published array studies                                   |
+| `minfi` (default) | minfi import, detection p-values from the non-specific signal, Noob (Funnorm, quantile or SWAN with `--minfi_norm`)             | Established route; comparable with most published array studies                                   |
 | `sesame`          | SeSAMe per-array preprocessing (`prepSesame`, default `QCDPB`): quality mask, channel inference, dye bias, pOOBAH, noob         | Each array is processed on its own, so results do not depend on which other arrays are in the run |
 | `enmix`           | minfi import, ENmix out-of-band background with RELIC dye-bias correction, optional quantile normalisation, RCP probe-type step | ENmix background and probe-type correction                                                        |
 | `combined`        | the `enmix` route, with the SeSAMe quality mask and pOOBAH detection mask applied to it                                         | ENmix correction with SeSAMe masking                                                              |
@@ -134,20 +134,20 @@ S001,/data/idat/200000000001/200000000001_R01C01_Red.idat,/data/idat/20000000000
 S002,/data/idat/200000000001/200000000001_R02C01_Red.idat,/data/idat/200000000001/200000000001_R02C01_Grn.idat,P01,M
 ```
 
-| Column                      | Required | Description                                                                |
-| --------------------------- | -------- | -------------------------------------------------------------------------- |
-| `sample`                    | yes      | Unique sample identifier                                                   |
-| `idat_red`                  | yes      | Red channel IDAT (`_Red.idat` or `_Red.idat.gz`), local path or URL        |
-| `idat_grn`                  | yes      | Green channel IDAT with the same prefix as the red file                    |
-| `sentrix_id`                | no       | Chip barcode. Derived from the file name if omitted                        |
-| `sentrix_position`          | no       | Position such as `R01C01`. Derived from the file name if omitted           |
-| `plate`                     | no       | Processing plate, used as a technical covariate                            |
-| `well`                      | no       | Plate well                                                                 |
-| `batch`                     | no       | Any further processing batch                                               |
-| `reported_sex`              | no       | `M` or `F`, compared with the sex predicted from the array                 |
-| `reported_age`              | no       | Age in years, used for age acceleration and the PCA associations           |
-| `replicate_group`           | no       | Shared value for technical replicates, used by the genotype identity check |
-| `exclude`, `exclude_reason` | no       | Manual exclusion; an excluded array needs a reason and is never processed  |
+| Column                      | Required | Description                                                               |
+| --------------------------- | -------- | ------------------------------------------------------------------------- |
+| `sample`                    | yes      | Unique sample identifier                                                  |
+| `idat_red`                  | yes      | Red channel IDAT (`_Red.idat` or `_Red.idat.gz`), local path or URL       |
+| `idat_grn`                  | yes      | Green channel IDAT with the same prefix as the red file                   |
+| `sentrix_id`                | no       | Chip barcode. Derived from the file name if omitted                       |
+| `sentrix_position`          | no       | Position such as `R01C01`. Derived from the file name if omitted          |
+| `plate`                     | no       | Processing plate, used as a technical covariate                           |
+| `well`                      | no       | Plate well                                                                |
+| `batch`                     | no       | Any further processing batch                                              |
+| `reported_sex`              | no       | `M` or `F`, compared with the sex predicted from the array                |
+| `reported_age`              | no       | Age in years, used for age acceleration and the PCA associations          |
+| `replicate_group`           | no       | Shared value for arrays of one person; one of them is analysed            |
+| `exclude`, `exclude_reason` | no       | Manual exclusion; an excluded array needs a reason and is never processed |
 
 ### Phenotypes
 

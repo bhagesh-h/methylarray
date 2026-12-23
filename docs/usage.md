@@ -40,7 +40,7 @@ S002,/data/idat/207059430159/207059430159_R02C01_Red.idat,/data/idat/20705943015
 | `batch`            | no          | Any further processing batch                                                                                     |
 | `reported_sex`     | no          | `M` or `F`. Compared with the sex predicted from the array                                                       |
 | `reported_age`     | no          | Age in years                                                                                                     |
-| `replicate_group`  | no          | Technical replicates share a value; used by the genotype identity check                                          |
+| `replicate_group`  | no          | Arrays of one person share a value; one of them is analysed (see [Sample QC](#sample-qc))                        |
 | `exclude`          | no          | `true` to exclude an array before analysis                                                                       |
 | `exclude_reason`   | conditional | Required when `exclude` is `true`; recorded in `qc/sample_qc.tsv`                                                |
 
@@ -127,24 +127,27 @@ A model stops the run before any task starts when it names a column found in non
 
 Select the method with `--preprocessing`. Every method writes the same SummarizedExperiment (see [docs/output.md](output.md)), so later steps do not depend on the choice.
 
-| Method            | Steps                                                                                                                                                      | Masking                                              |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `minfi` (default) | minfi import, `preprocessNoob` or `--minfi_norm funnorm`, `quantile` or `swan`                                                                             | minfi detection p-value, bead count                  |
-| `sesame`          | SeSAMe `prepSesame` per array (`--sesame_prep`, default `QCDPB`)                                                                                           | SeSAMe quality mask, pOOBAH detection, bead count    |
-| `enmix`           | minfi import, ENmix out-of-band background with RELIC dye-bias correction, optional quantile normalisation (`--enmix_quantile`), RCP probe-type correction | ENmix detection p-value, bead count                  |
-| `combined`        | the `enmix` steps, with the SeSAMe result computed on the same arrays                                                                                      | SeSAMe quality mask and pOOBAH detection, bead count |
+| Method            | Steps                                                                                                                                                      | Masking                                                    |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `minfi` (default) | minfi import, `preprocessNoob` or `--minfi_norm funnorm`, `quantile` or `swan`                                                                             | Detection p-value from the non-specific signal, bead count |
+| `sesame`          | SeSAMe `prepSesame` per array (`--sesame_prep`, default `QCDPB`)                                                                                           | SeSAMe quality mask, pOOBAH detection, bead count          |
+| `enmix`           | minfi import, ENmix out-of-band background with RELIC dye-bias correction, optional quantile normalisation (`--enmix_quantile`), RCP probe-type correction | Detection p-value from the non-specific signal, bead count |
+| `combined`        | the `enmix` steps, with the SeSAMe result computed on the same arrays                                                                                      | SeSAMe quality mask and pOOBAH detection, bead count       |
+
+The detection p-value asks whether a signal is above the background. The usual background, the negative control probes, is too low: with it, most chrY probes are called detected in women, who have no Y chromosome. The `minfi` and `enmix` routes therefore take the background from the non-specific signal, the methylated signal at fully unmethylated probes and the unmethylated signal at fully methylated ones (Heiss and Just 2019). `--minfi_detection negative` gives minfi's `detectionP` (`QCinfo` for `enmix`). SeSAMe's pOOBAH, used by the `sesame` and `combined` routes, is stricter than both: it sets several times more values to missing.
 
 SeSAMe processes each array on its own, so its results do not change when arrays are added to or removed from a run. The minfi-based methods (`minfi`, `enmix`, `combined`) read and correct the arrays in chunks of equal size, each with at least `--minfi_chunk_size` arrays (hidden, default 40; a smaller run is one chunk), on parallel worker processes when the task has several CPUs, which limits memory use and run time; Noob, SWAN, detection p-values and the ENmix background, RELIC and RCP steps work array by array, so the chunk size does not change the result. Funnorm, quantile normalisation and the ENmix quantile step need all arrays together and run in a second pass. minfi detection p-values mask far fewer values than SeSAMe, which also removes probes with known design problems; the `combined` method keeps the ENmix correction and applies the SeSAMe masks.
 
-| Parameter            | Default  | Meaning                                                                                                               |
-| -------------------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
-| `--platform`         | `EPICv2` | Array platform. The platform of every array is detected from its IDATs and must match                                 |
-| `--sesame_prep`      | `QCDPB`  | `prepSesame` steps in order: quality mask, channel inference, non-linear dye bias, pOOBAH detection, noob             |
-| `--minfi_norm`       | `noob`   | Normalisation of the `minfi` method: `noob`, `funnorm`, `quantile` or `swan`                                          |
-| `--enmix_quantile`   | `false`  | Add ENmix quantile normalisation to the `enmix` and `combined` methods                                                |
-| `--detection_pval`   | `0.05`   | Detection p-value threshold; values above it are set to `NA`                                                          |
-| `--min_beads`        | `3`      | Values measured by fewer beads are set to `NA`                                                                        |
-| `--minfi_chunk_size` | `40`     | Hidden. Minimum number of arrays read and corrected together by the minfi-based methods; lower values use less memory |
+| Parameter            | Default       | Meaning                                                                                                               |
+| -------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `--platform`         | `EPICv2`      | Array platform. The platform of every array is detected from its IDATs and must match                                 |
+| `--sesame_prep`      | `QCDPB`       | `prepSesame` steps in order: quality mask, channel inference, non-linear dye bias, pOOBAH detection, noob             |
+| `--minfi_norm`       | `noob`        | Normalisation of the `minfi` method: `noob`, `funnorm`, `quantile` or `swan`                                          |
+| `--enmix_quantile`   | `false`       | Add ENmix quantile normalisation to the `enmix` and `combined` methods                                                |
+| `--detection_pval`   | `0.05`        | Detection p-value threshold; values above it are set to `NA`                                                          |
+| `--minfi_detection`  | `nonspecific` | Background of the detection p-values (`minfi`, `enmix`): `nonspecific` or `negative`                                  |
+| `--min_beads`        | `3`           | Values measured by fewer beads are set to `NA`                                                                        |
+| `--minfi_chunk_size` | `40`          | Hidden. Minimum number of arrays read and corrected together by the minfi-based methods; lower values use less memory |
 
 The masked beta values are used for association testing, clocks and DNA methylation scores (association testing and clocks after the probe filter). The unmasked beta values are kept as a separate assay for steps that need complete data, such as cell-type deconvolution. No array or probe is removed during preprocessing; ENmix quality flags are reported in the QC table (`enmix_low_quality`) instead of being applied.
 
@@ -191,18 +194,20 @@ Nextflow prints an "Unrecognized config option" warning for these two settings, 
 
 ## Sample QC
 
-After preprocessing, every array gets a QC status (`PASS`, `FLAG`, `FAIL` or `EXCLUDED`) with the reasons, in `qc/sample_qc.tsv`. No array is removed without a recorded reason. The checks:
+After preprocessing, every array gets a QC status (`PASS`, `FLAG`, `FAIL`, `REPLICATE` or `EXCLUDED`) with the reasons, in `qc/sample_qc.tsv`. No array is removed without a recorded reason. The checks:
 
 - **Detection**: the fraction of probes with a detection p-value above `--detection_pval`. More than `--max_undetected_fraction` (default 10%) fails the array.
 - **Sex**: the sex predicted by the preprocessing method and by ewastools from the normalised X and Y intensities, against `reported_sex`. If every prediction contradicts the reported sex, the array fails, since this usually means a sample swap. If the predictions disagree, or the ewastools X and Y intensities fall outside both the male and the female cluster (possible sex chromosome aneuploidy or contamination), the array is flagged. The ewastools prediction needs at least one reported female and one reported male.
 - **Control probes**: the 21 Illumina BeadArray Controls Reporter metrics (bisulfite conversion, extension, hybridisation, staining, specificity, target removal, non-polymorphic) against Illumina's thresholds. Arrays below a threshold are flagged, not failed: the thresholds are guidance for troubleshooting the assay, and arrays with good data can miss a single background ratio.
 - **Contamination**: the ewastools SNP outlier score, the average log odds that the SNP probe beta values fit none of the three genotypes. Arrays above `--snp_outlier_threshold` (default -4, as recommended by the ewastools authors) fail.
 - **Identity**: SNP genotypes of all arrays below the contamination threshold are compared. Arrays of one `replicate_group` with different genotypes, and arrays of different donors with the same genotypes (agreement above 0.9), are flagged.
+- **Replicates**: two arrays of one person are not two independent observations; counted as such, they make P-values too small. Of the arrays of one `replicate_group`, only the one with status `PASS` and the most detected probes is analysed (a `FLAG` array when none passed); the others get the status `REPLICATE`. Arrays of a group whose genotypes differ are not replicates and stay in, flagged. Arrays that have the same genotypes without a shared `replicate_group` also stay in, flagged, since they can be a sample swap or identical twins: give them one `replicate_group` if they are one person. To analyse every array, use `--replicate_handling all`, with `block: replicate_group` in the association models.
 
 | Parameter                   | Default                | Meaning                                                                |
 | --------------------------- | ---------------------- | ---------------------------------------------------------------------- |
 | `--max_undetected_fraction` | `0.1`                  | Largest fraction of undetected probes for a passing array              |
 | `--snp_outlier_threshold`   | `-4`                   | Arrays with a higher SNP outlier score fail as possibly contaminated   |
+| `--replicate_handling`      | `one_per_donor`        | One array per `replicate_group`, or `all`                              |
 | `--skip_ewastools`          | `false`                | Skip the control-probe, X/Y sex, contamination and identity checks     |
 | `--ewastools_source`        | ewastools 1.8.2 source | ewastools source package (URL or local path), installed by the QC task |
 
@@ -246,10 +251,10 @@ Illumina lists about 49,000 EPIC v2 probes that did not meet its performance exp
 
 | Rule of Qi et al.                                                                | In the profile                                                                                                                        |
 | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Arrays with a call rate of at most 96% (detection P 0.01) removed                | `--detection_pval 0.01 --max_undetected_fraction 0.04`                                                                                |
+| Arrays with a call rate of at most 96% (detection P 0.01) removed                | `--detection_pval 0.01 --minfi_detection negative --max_undetected_fraction 0.04`                                                     |
 | Arrays with mismatched sex removed                                               | Sample QC, always on                                                                                                                  |
 | Sample mix-ups by the correlation of the SNP probes                              | Genotype agreement of every pair of arrays (ewastools)                                                                                |
-| Probes with detection P above 0.01 in 10% of the arrays removed                  | `--detection_pval 0.01 --probe_fail_fraction 0.1`                                                                                     |
+| Probes with detection P above 0.01 in 10% of the arrays removed                  | `--detection_pval 0.01 --minfi_detection negative --probe_fail_fraction 0.1`                                                          |
 | Probes with fewer than 3 beads in 10% of the arrays removed                      | `--min_beads 3 --bead_fail_fraction 0.1`                                                                                              |
 | Cross-reactive probes of Pidsley et al. 2016 removed                             | The same list (`--exclude_probes`, for probes shared with EPIC v1) and the BLAT hits of Peters et al. 2024 (`--crosshyb_filter blat`) |
 | Probes of the Zhou masks `MASK_general_EUR` and `MASK_snp5_EUR` removed          | The EPIC v2 general mask and `--snp_mask eur`                                                                                         |
@@ -258,6 +263,7 @@ Illumina lists about 49,000 EPIC v2 probes that did not meet its performance exp
 | Noob values (last step of the script)                                            | `--minfi_norm noob`; their article names stratified quantile normalisation (`--minfi_norm quantile`)                                  |
 | IDOL cell fractions as covariates                                                | `--ewas_cells idol`                                                                                                                   |
 | M-values beyond 3 interquartile ranges set to missing                            | `--ewas_outlier_iqr 3`                                                                                                                |
+| Benjamini-Hochberg on the uncorrected P-values                                   | `--ewas_correction none`                                                                                                              |
 
 Differences that remain:
 
@@ -330,7 +336,9 @@ Arrays far from the others on PC1 and PC2 are flagged in `pca_outliers.tsv` and 
 
 ## Association models
 
-Each model of `--models` is tested at every CpG of the filtered data with limma: a linear model on M-values with the trait and the covariates, moderated with `eBayes(trend = TRUE, robust = TRUE)`, and `duplicateCorrelation` when `block` is set (its consensus correlation is one value per model, estimated on a fixed random set of 50,000 CpGs). The same model on beta values gives the effect as a difference in beta (`delta_beta`). Test statistics are corrected for bias and inflation with bacon, and the genomic lambda is reported before and after.
+Each model of `--models` is tested at every CpG of the filtered data with limma: a linear model on M-values with the trait and the covariates, moderated with `eBayes(trend = TRUE, robust = TRUE)`, and `duplicateCorrelation` when `block` is set (its consensus correlation is one value per model, estimated on a fixed random set of 50,000 CpGs). The same model on beta values gives the effect as a difference in beta (`delta_beta`). Test statistics are corrected for bias and inflation with bacon (van Iterson et al. 2017), and the genomic lambda is reported before and after.
+
+`--ewas_correction` decides which statistics define the hits: `bacon` (default) or `none` (the uncorrected P-values). The summary, the report, the regions and the enrichment all follow it, so their hits agree. `ewas_<model>_stats.tsv.gz` has both versions. bacon estimates the null distribution from the data: when a large share of all CpGs is truly associated with the trait (age, for example), part of that signal can be taken for inflation; compare the two versions then. The cell-type-specific tests are not corrected.
 
 - Covariate tokens: `@cells` adds five cell lineages (CD4 T, CD8 T, B, NK cells and monocytes; granulocytes are the reference; with `--ewas_cells idol` the IDOL fractions, neutrophils being the reference), `@ctrlpcs` the kept control-probe PCs, `@ancestry` the genetic ancestry components, `@technical` plate and Sentrix row, `@sex` the predicted sex, `@smoking` the DNA methylation smoking score (`dnam_smoking`).
 - Arrays with a missing trait or covariate are left out of that model and listed with their reason. A model with fewer complete cases than its `min_n` is reported as not tested.
@@ -341,7 +349,7 @@ Each model of `--models` is tested at every CpG of the filtered data with limma:
 
 ## Differentially methylated regions
 
-For every tested model, regions are called from the same statistics as the CpG-level analysis, by two methods:
+For every tested model, regions are called from the same statistics as the hits of the CpG-level analysis (`--ewas_correction`; with `bacon` also the estimates and standard errors are corrected), by two methods:
 
 - DMRcate (Peters et al. 2015): kernel smoothing of the moderated t-statistics along the genome (`--dmr_lambda` 1000 bp, `--dmr_c` 2). DMRcate's own EPIC v2 annotation step is not used, because it downloads the probe manifest and gene annotation during the run; the pipeline's probe annotation provides the positions and genes. Cross-hybridising probes, which DMRcate can remap to their off-target locus, are removed by the probe filter by default.
 - dmrff (Suderman et al. 2018): regions of neighbouring CpGs (at most 500 bp apart) whose combined effect is significant after Bonferroni correction, accounting for the correlation between CpGs.

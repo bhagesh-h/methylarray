@@ -47,7 +47,7 @@ Rows are probes (EPIC v2 probe IDs such as `cg00000029_TC21`; `rowData(se)$cpg_i
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `beta`           | Beta values after preprocessing; values failing detection or the bead count (and the SeSAMe quality mask for `sesame` and `combined`) are `NA`                                                                                |
 | `beta_unmasked`  | The same beta values without masking, for methods that need complete data                                                                                                                                                     |
-| `detp`           | Detection p-values: minfi `detectionP` for `minfi`, ENmix `QCinfo` for `enmix`, SeSAMe pOOBAH for `sesame` and `combined`                                                                                                     |
+| `detp`           | Detection p-values: from the non-specific signal for `minfi` and `enmix` (`--minfi_detection`), SeSAMe pOOBAH for `sesame` and `combined`                                                                                     |
 | `meth`, `unmeth` | Methylated and unmethylated intensities: after `prepSesame` for `sesame`, after Noob for every `--minfi_norm`, after ENmix background and RELIC correction (before quantile normalisation and RCP) for `enmix` and `combined` |
 
 `colData(se)` holds the samplesheet metadata and the QC statistics described below. `metadata(se)` records the platform, the preprocessing method, its settings and the software versions.
@@ -65,7 +65,7 @@ Rows are probes (EPIC v2 probe IDs such as `cg00000029_TC21`; `rowData(se)$cpg_i
 ### Sample QC
 
 - `qc/sample_qc.tsv`: one row per samplesheet row, including excluded arrays:
-  - `status`: `PASS`, `FLAG`, `FAIL` or `EXCLUDED`
+  - `status`: `PASS`, `FLAG`, `FAIL`, `REPLICATE` or `EXCLUDED`
   - `reasons`: why an array was flagged or failed, separated by `;`
   - `frac_detected`: fraction of probes with a detection p-value at or below `--detection_pval`
   - `reported_sex`, `predicted_sex_<method>` (from the preprocessing), `predicted_sex_ewastools` and `sex_check` (`match`, `mismatch`, `inconsistent` when the predictions disagree, `not_reported`, `not_predicted`)
@@ -87,12 +87,13 @@ Rows are probes (EPIC v2 probe IDs such as `cg00000029_TC21`; `rowData(se)$cpg_i
 
 How the status is set:
 
-| Status     | Reason                                                                                                                                                             |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `FAIL`     | more than `--max_undetected_fraction` of probes undetected; every sex prediction contradicts the reported sex; SNP outlier score above `--snp_outlier_threshold`   |
-| `FLAG`     | control metrics below Illumina's thresholds; sex predictions disagree with each other; X and Y intensities between the male and female clusters; genotype conflict |
-| `PASS`     | none of the above                                                                                                                                                  |
-| `EXCLUDED` | `exclude` set in the samplesheet; the array was not processed                                                                                                      |
+| Status      | Reason                                                                                                                                                             |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `FAIL`      | more than `--max_undetected_fraction` of probes undetected; every sex prediction contradicts the reported sex; SNP outlier score above `--snp_outlier_threshold`   |
+| `FLAG`      | control metrics below Illumina's thresholds; sex predictions disagree with each other; X and Y intensities between the male and female clusters; genotype conflict |
+| `PASS`      | none of the above                                                                                                                                                  |
+| `REPLICATE` | another array of the same `replicate_group` is analysed instead (`--replicate_handling one_per_donor`)                                                             |
+| `EXCLUDED`  | `exclude` set in the samplesheet; the array was not processed                                                                                                      |
 
 ### Probe filtering
 
@@ -154,15 +155,15 @@ Only with `--models`.
 - `ewas/ewas_summary_meqtl.tsv` (with `--meqtl`): per model and contrast, the tested CpGs and the CpGs at FDR < 0.05 with a cis-meQTL, their shares, the odds ratio and Fisher's exact P. Hits with a cis-meQTL are candidates for genetic confounding.
 - `ewas/ewas_summary_comparison.tsv`: every pair of tested model contrasts: hits of each at FDR < 0.05, shared hits, the share of the first contrast's hits found by the second, the share of shared hits with the same direction, Fisher's odds ratio and P of the overlap against chance, and the Pearson correlation of the t statistics over all CpGs and over the hits of either.
 - `ewas/ewas_summary_cells.tsv` (not with `--skip_cell_ewas`): one row per model and blood cell lineage: CpGs at FDR < 0.05 within the lineage, with higher and lower methylation, genomic lambda, the median fraction of the lineage, its `status` (`ok`, or `unreliable` with the reason: median fraction below 5% or lambda above 1.3) and the top CpG.
-- `ewas/ewas_summary.tsv`: one row per model and contrast: status (`tested`, or why not), complete cases, CpGs tested, genomic lambda before and after bacon, bacon inflation and bias, CpGs at FDR < 0.05, at `--p_epigenome_wide` and at `--p_suggestive` (raw, and after bacon), the hits at FDR < 0.05 with higher and with lower methylation (`hits_higher`, `hits_lower`), the top CpG, and `design_flags`, the design checks of the model that were flagged (see `ewas_<model>_design_check.tsv`). With more than one tested model or contrast: `meff`, the effective number of independent tests across them (Galwey 2009, from the correlation of their t statistics over the CpGs), `p_study_wide` (`--p_epigenome_wide` / Meff) and `hits_study_wide`, the CpGs below it.
+- `ewas/ewas_summary.tsv`: one row per model and contrast: status (`tested`, or why not), complete cases, CpGs tested, genomic lambda before and after bacon, bacon inflation and bias, CpGs at FDR < 0.05, at `--p_epigenome_wide` and at `--p_suggestive` (raw, and after bacon), `correction` (the statistics that define the hits, `--ewas_correction`), the hits at FDR < 0.05 with higher and with lower methylation (`hits_higher`, `hits_lower`) and the top CpG by these statistics, and `design_flags`, the design checks of the model that were flagged (see `ewas_<model>_design_check.tsv`). With more than one tested model or contrast: `meff`, the effective number of independent tests across them (Galwey 2009, from the correlation of their t statistics over the CpGs), `p_study_wide` (`--p_epigenome_wide` / Meff) and `hits_study_wide`, the CpGs below it.
 - `ewas/<model>/`
   - `ewas_<model>_stats.tsv.gz`: every CpG: `cpg_id`, position and gene context, `contrast`, `logfc_m` and `se_m` (coefficient and standard error on the M-value scale, per unit of the transformed trait or for the level against the reference), `delta_beta` (the same coefficient on beta values), moderated `t`, `p_value`, `fdr` (Benjamini-Hochberg), `p_bacon` and `fdr_bacon` (after bacon correction of bias and inflation), `mean_beta` and `n`.
-  - `ewas_<model>_top.tsv`: the 1,000 CpGs with the smallest P per contrast.
+  - `ewas_<model>_top.tsv`: the 1,000 CpGs with the smallest P per contrast (after bacon, unless `--ewas_correction none`).
   - `ewas_<model>_cells.tsv.gz`: the cell-type-specific association of every CpG (not with `--skip_cell_ewas`; header only when the model has a categorical trait with more than two levels or no cell fractions). The CellDMC design of EpiDISH (Zheng et al. 2018) models beta values on the six blood cell lineages, the trait times each lineage and the other covariates of the model, without an intercept; one row per CpG and lineage with `estimate` (change in beta within the lineage per unit of the trait, or between the groups), `se`, `t`, `p_value` (ordinary t-test, as CellDMC), `fdr` (Benjamini-Hochberg within the lineage) and `lineage_status`. Lineages with a median fraction below 5% or a genomic lambda above 1.3 are `unreliable`: with small fractions the interaction estimate is unstable and can give thousands of hits even for traits without a hit in the main model. Treat their hits as artefacts.
   - `ewas_<model>_design_check.tsv`: association of the trait with plate and Sentrix row (`confounded` below P = 0.01), the variance inflation factor of each design column (`collinear` above 10), and every numeric covariate against the trait (Spearman rho for a continuous trait, R-squared otherwise); methylation-derived covariates (cell fractions, control-probe and ancestry PCs, DNA methylation scores, PCs) are flagged `follows the trait` below P = 0.001, because adjusting for an axis that the trait drives can absorb its association.
   - `ewas_<model>_characteristics.tsv`: the arrays of the model described by trait group (binary or categorical trait) or overall (continuous trait): the number of arrays, mean (SD) of numeric covariates and n (%) of categorical ones, with a Kruskal-Wallis or Fisher's exact P between the groups. Aggregates only: counts from 1 to 4 are shown as `<5`.
   - `ewas_<model>_missing.tsv`: the arrays per combination of missing model variables (`missing`, separated by semicolons; empty for arrays with every value), after the subset and before complete cases are taken.
-  - `ewas_<model>_resolved.json`: the model with its covariate tokens expanded, the number of complete cases, and every array left out with its reason.
+  - `ewas_<model>_resolved.json`: the model with its covariate tokens expanded, the number of complete cases, every array left out with its reason, and the bias and inflation that bacon estimated per contrast.
   - `ewas_<model>_summary.json`: the per-model values of `ewas_summary.tsv`.
 
 ### Differentially methylated regions

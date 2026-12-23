@@ -345,6 +345,9 @@ def validateModels(models, samplesheet_rows, phenotype_columns) {
         if (model.block && model.block in fixed) {
             problems << "model '${model.name}' uses '${model.block}' both as block and as covariate"
         }
+        if (model.block == 'replicate_group' && params.replicate_handling == 'one_per_donor') {
+            problems << "model '${model.name}' has replicate_group as its block, but only one array per replicate group is analysed (set --replicate_handling all, or remove the block)"
+        }
         return model
     }
     def duplicated = resolved.collect { model -> model.name }.countBy { name -> name }.findAll { _name, n -> n > 1 }.keySet()
@@ -426,7 +429,8 @@ def toolCitationText() {
         swan: "SWAN normalisation (Maksimovic et al. 2012) of the Noob-corrected intensities (Triche et al. 2013)"
     ]
     def enmix_text = "ENmix out-of-band background correction (Xu et al. 2016) with RELIC dye-bias correction (Xu et al. 2017)${params.enmix_quantile ? ', quantile normalisation' : ''} and RCP probe-type correction (Niu et al. 2016)"
-    def masks = "values with a detection p-value above ${params.detection_pval} or fewer than ${params.min_beads} beads were set to missing"
+    def background = params.minfi_detection == 'nonspecific' ? "the non-specific signal (Heiss and Just 2019)" : "the negative control probes"
+    def masks = "values with a detection p-value above ${params.detection_pval}, computed against ${background}, or fewer than ${params.min_beads} beads were set to missing"
     def preprocessing = [
         sesame: "Arrays were preprocessed per sample with SeSAMe (Zhou et al. 2018) using prepSesame code ${params.sesame_prep}, with pOOBAH detection masking at p > ${params.detection_pval}, noob background correction (Triche et al. 2013) and probes with fewer than ${params.min_beads} beads masked.",
         minfi: "Arrays were read with minfi (Aryee et al. 2014; Fortin et al. 2017) and preprocessed with ${norm_text[params.minfi_norm]}; ${masks}.",
@@ -453,7 +457,7 @@ def toolCitationText() {
     def cells = params.tissue == 'blood' ? "Leukocyte fractions were estimated with EpiDISH robust partial correlations (Teschendorff et al. 2017) using the 12-cell-type reference of Luo et al. (2023)." : ''
     def clocks = params.skip_clocks ? '' : "Epigenetic clocks were computed with dnaMethyAge (Wang et al. 2024)${params.clocks.tokenize(',').contains('DunedinPACE') ? ' and DunedinPACE (Belsky et al. 2022)' : ''} on the detection-masked beta values after the probe filter, averaged per CpG; values that failed detection were set to the CpG mean over the other arrays, and clock CpGs that were removed or not measured took the reference means of dnaMethyAge."
     def exploration = "Technical variation was summarised with principal components of the control-probe intensities (Lehne et al. 2015), and the principal components of the most variable CpGs were tested for association with technical and biological variables${params.n_pcs == 'auto' ? ', their number estimated by random matrix theory (isva, Teschendorff et al. 2011)' : ''}."
-    def ewas = params.models ? "Each association model was fitted at every CpG with limma (Ritchie et al. 2015) on M-values with eBayes moderation (trend and robust), effect sizes were taken from the same model on beta values, and test statistics were corrected for bias and inflation with bacon (van Iterson et al. 2017). CpGs were reported at FDR < 0.05 and at P < ${params.p_epigenome_wide} (Mansell et al. 2019); across several models, this threshold was divided by the effective number of independent tests, estimated from the correlation of the model statistics (Galwey 2009).${(params.ewas_outlier_iqr as double) > 0 ? ' M-values further than ' + params.ewas_outlier_iqr + ' interquartile ranges from the quartiles of their CpG were set to missing.' : ''}${params.ewas_cells == 'idol' ? ' The cell fractions of the models were the six IDOL cell types.' : ''}" : ''
+    def ewas = params.models ? "Each association model was fitted at every CpG with limma (Ritchie et al. 2015) on M-values with eBayes moderation (trend and robust), effect sizes were taken from the same model on beta values, and test statistics were corrected for bias and inflation with bacon (van Iterson et al. 2017). ${params.ewas_correction == 'bacon' ? 'Hits, regions and enrichment are based on the corrected statistics.' : 'Hits, regions and enrichment are based on the uncorrected statistics.'} CpGs were reported at FDR < 0.05 and at P < ${params.p_epigenome_wide} (Mansell et al. 2019); across several models, this threshold was divided by the effective number of independent tests, estimated from the correlation of the model statistics (Galwey 2009).${(params.ewas_outlier_iqr as double) > 0 ? ' M-values further than ' + params.ewas_outlier_iqr + ' interquartile ranges from the quartiles of their CpG were set to missing.' : ''}${params.ewas_cells == 'idol' ? ' The cell fractions of the models were the six IDOL cell types.' : ''}" : ''
     def cell_ewas = params.models && params.tissue == 'blood' && !params.skip_cell_ewas ? "Cell-type-specific associations were tested with the CellDMC design (Zheng et al. 2018): beta values on the six leukocyte lineages, the trait times each lineage and the other covariates, fitted with limma, with an ordinary t-test of each interaction and FDR within each lineage." : ''
     def dmr = params.models && !params.skip_dmr ? "Differentially methylated regions were called with DMRcate (Peters et al. 2015; lambda ${params.dmr_lambda}, C ${params.dmr_c}) and dmrff (Suderman et al. 2018) from the same model statistics, and regions found by both methods in the same direction were reported as consensus regions." : ''
     def enrichment = params.models && !params.skip_enrichment ? "Gene set enrichment of the CpGs at FDR < 0.05 against all tested CpGs was tested with missMethyl (Maksimovic et al. 2021), which accounts for the number of CpGs per gene, for Gene Ontology and KEGG terms and the MSigDB gene set collections." : ''
@@ -494,6 +498,7 @@ def toolBibliographyText() {
         enmix: referenceHtml('Xu, Z., Niu, L., Li, L., & Taylor, J. A.', 2016, 'ENmix: a novel background correction method for Illumina HumanMethylation450 BeadChip', 'Nucleic Acids Research, 44(3), e20', '10.1093/nar/gkv907'),
         relic: referenceHtml('Xu, Z., Langie, S. A., De Boever, P., Taylor, J. A., & Niu, L.', 2017, 'RELIC: a novel dye-bias correction method for Illumina Methylation BeadChip', 'BMC Genomics, 18, 4', '10.1186/s12864-016-3426-3'),
         rcp: referenceHtml('Niu, L., Xu, Z., & Taylor, J. A.', 2016, 'RCP: a novel probe design bias correction method for Illumina Methylation BeadChip', 'Bioinformatics, 32(17), 2659-2663', '10.1093/bioinformatics/btw285'),
+        heiss2019: referenceHtml('Heiss, J. A., & Just, A. C.', 2019, 'Improved filtering of DNA methylation microarray data by detection p values and its impact on downstream analyses', 'Clinical Epigenetics, 11, 15', '10.1186/s13148-019-0615-3'),
         ewastools: referenceHtml('Heiss, J. A., & Just, A. C.', 2018, 'Identifying mislabeled and contaminated DNA methylation microarray data: an extended quality control toolset with examples from GEO', 'Clinical Epigenetics, 10, 73', '10.1186/s13148-018-0504-1'),
         peters2024: referenceHtml('Peters, T. J., Meyer, B., Ryan, L., et al.', 2024, 'Characterisation and reproducibility of the HumanMethylationEPIC v2.0 BeadChip for DNA methylation profiling', 'BMC Genomics, 25, 251', '10.1186/s12864-024-10027-5'),
         zhou2017: referenceHtml('Zhou, W., Laird, P. W., & Shen, H.', 2017, 'Comprehensive characterization, annotation and innovative use of Infinium DNA methylation BeadChip probes', 'Nucleic Acids Research, 45(4), e22', '10.1093/nar/gkw967'),
@@ -515,11 +520,12 @@ def toolBibliographyText() {
         stevenson2021: referenceHtml('Stevenson, A. J., Gadd, D. A., Hillary, R. F., et al.', 2021, 'Creating and validating a DNA methylation-based proxy for interleukin-6', 'The Journals of Gerontology: Series A, 76(12), 2284-2292', '10.1093/gerona/glab046'),
         multiqc: referenceHtml('Ewels, P., Magnusson, M., Lundin, S., & Käller, M.', 2016, 'MultiQC: summarize analysis results for multiple tools and samples in a single report', 'Bioinformatics, 32(19), 3047-3048', '10.1093/bioinformatics/btw354')
     ]
+    def detection_refs = params.minfi_detection == 'nonspecific' ? ['heiss2019'] : []
     def minfi_norm_refs = [ noob: ['noob'], funnorm: ['funnorm'], quantile: ['quantile'], swan: ['swan', 'noob'] ]
     def keys = [
         sesame: ['sesame', 'noob'],
-        minfi: ['minfi', 'minfi_epic'] + minfi_norm_refs[params.minfi_norm],
-        enmix: ['minfi', 'enmix', 'relic', 'rcp'],
+        minfi: ['minfi', 'minfi_epic'] + minfi_norm_refs[params.minfi_norm] + detection_refs,
+        enmix: ['minfi', 'enmix', 'relic', 'rcp'] + detection_refs,
         combined: ['minfi', 'enmix', 'relic', 'rcp', 'sesame']
     ][params.preprocessing] ?: []
     def qc_keys = params.skip_ewastools ? [] : ['ewastools']

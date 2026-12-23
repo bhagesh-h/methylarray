@@ -1,6 +1,6 @@
 //
 // Sample QC: ewastools control metrics, sex and SNP genotypes (optional), then
-// one summary with a PASS, FLAG, FAIL or EXCLUDED status for every array
+// one summary with a PASS, FLAG, FAIL, REPLICATE or EXCLUDED status for every array
 //
 
 include { EWASTOOLS_QC     } from '../../../modules/local/ewastools/qc'

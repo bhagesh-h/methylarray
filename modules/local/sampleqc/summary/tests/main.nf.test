@@ -44,6 +44,7 @@ nextflow_process {
                 { assert rows.A2.reasons.contains('control metrics below Illumina thresholds: Bisulfite Conversion II, Extension Red') },
                 { assert rows.A3.sex_check == 'mismatch' && rows.A3.reasons.contains('possible contamination') },
                 { assert rows.A4.reasons == 'genotypes differ from A5 in the same replicate group (agreement 0.41)' },
+                // different genotypes: not replicates of each other, so both stay in
                 { assert rows.A5.reasons.contains('outside the male and female clusters') },
                 { assert rows.A7.sex_check == 'not_reported' },
                 // relatives are reported, but do not change the status
@@ -77,7 +78,10 @@ nextflow_process {
             def rows = qc.drop(1).collect { values -> [qc[0], values].transpose().collectEntries() }.collectEntries { row -> [row.sample, row] }
             assertAll(
                 { assert process.success },
-                { assert rows.collectEntries { id, row -> [id, row.status] } == [A1: 'PASS', A2: 'FAIL', A3: 'FAIL', A4: 'PASS', A5: 'PASS', A6: 'EXCLUDED', A7: 'PASS'] },
+                { assert rows.collectEntries { id, row -> [id, row.status] } == [A1: 'PASS', A2: 'FAIL', A3: 'FAIL', A4: 'PASS', A5: 'REPLICATE', A6: 'EXCLUDED', A7: 'PASS'] },
+                // one array per replicate group
+                { assert rows.A5.reasons == 'replicate of A4 (kept)' },
+                { assert path(process.out.retained[0][1]).readLines() == ['A1', 'A4', 'A7'] },
                 { assert process.out.multiqc[0][1].collect { f -> file(f).name }.sort() == ['sample_qc_mqc.tsv', 'sample_qc_status_mqc.tsv'] },
                 { assert snapshot(process.out).match() }
             )

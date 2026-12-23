@@ -11,6 +11,10 @@
 #   - dmrff (Suderman et al. 2018): regions from the M-value estimates, standard
 #     errors and P-values, with the CpG correlation from the M-values of the
 #     arrays in the model; Bonferroni-adjusted P across candidate regions.
+#   - With --correction bacon (default) both methods get the statistics after the
+#     correction of bias and inflation: P and FDR of bacon, the estimate minus
+#     bias times its standard error, and the standard error times the inflation
+#     (van Iterson et al. 2017).
 #   - Consensus: regions of both methods that overlap and agree in direction.
 #
 
@@ -20,7 +24,7 @@ resolved_file <- "${resolved}"
 se_dir <- "${se}"
 dmrff_source <- "${dmrff_source}"
 
-defaults <- list(lambda = "1000", C = "2", min_cpgs = "2", fdr = "0.05", maxgap = "500", p_cutoff = "0.05")
+defaults <- list(lambda = "1000", C = "2", min_cpgs = "2", fdr = "0.05", maxgap = "500", p_cutoff = "0.05", correction = "bacon")
 parse_args <- function(x, defaults) {
     tokens <- strsplit(trimws(x), "[[:space:]]+")[[1]]
     tokens <- tokens[nzchar(tokens)]
@@ -40,6 +44,9 @@ min_cpgs <- as.integer(opts[["min_cpgs"]])
 fdr_level <- as.numeric(opts[["fdr"]])
 maxgap <- as.numeric(opts[["maxgap"]])
 p_cutoff <- as.numeric(opts[["p_cutoff"]])
+# --correction bacon: hits and P-values after the correction of bias and inflation
+# (bacon), as in the summary, the report and the other downstream steps
+if (!opts[["correction"]] %in% c("bacon", "none")) stop("Unknown --correction: ", opts[["correction"]])
 
 # dmrff is not on conda or CRAN: install the staged source (pure R, a pinned
 # GitHub commit) into the task directory; never install from the network
@@ -96,7 +103,7 @@ write_outputs <- function(dmrcate_table, dmrff_table, consensus, status) {
     writeLines(c(
         "# id: 'dmr_summary'",
         "# section_name: 'Differentially methylated regions'",
-        "# description: 'One row per model and contrast: CpGs tested, CpGs at FDR < 0.05, regions found by DMRcate and by dmrff, and the consensus regions found by both (same direction, overlapping by at least 1 bp).'",
+        "# description: 'One row per model and contrast: CpGs tested, CpGs at FDR < 0.05 (after bacon unless --ewas_correction none), regions found by DMRcate and by dmrff, and the consensus regions found by both (same direction, overlapping by at least 1 bp).'",
         "# plot_type: 'table'"
     ), paste0(prefix, "_mqc.tsv"))
     write.table(rows, paste0(prefix, "_mqc.tsv"), sep = "\\t", quote = FALSE, row.names = FALSE, append = TRUE, na = "")
@@ -106,6 +113,15 @@ stats <- fread(text = readLines(gzfile(stats_file)), na.strings = c("", "NA"))
 if (isTRUE(model[["skip_dmr"]]) || nrow(stats) == 0) {
     write_outputs(empty_dmrcate, empty_dmrff, data.table(), if (isTRUE(model[["skip_dmr"]])) "skipped: skip_dmr" else "not run: the model was not tested")
     quit(save = "no", status = 0)
+}
+
+if (opts[["correction"]] == "bacon") {
+    for (k in unique(stats[["contrast"]])) {
+        values <- resolved[["bacon"]][[k]]
+        if (is.null(values)) stop("No bias and inflation of bacon for contrast ", k)
+        stats[contrast == k, `:=`(logfc_m = logfc_m - values[["bias"]] * se_m, se_m = se_m * values[["inflation"]],
+                                  t = (t - values[["bias"]]) / values[["inflation"]], p_value = p_bacon, fdr = fdr_bacon)]
+    }
 }
 
 # M-values of the arrays in the model, for the dmrff correlation
