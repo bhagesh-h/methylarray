@@ -596,7 +596,7 @@ if (!is.null(ewas)) {
 if (length(key) > 0) cat("\n\n", paste(knitr::kable(rbindlist(key), format = "pipe"), collapse = "\n"), "\n\n", sep = "")
 settings <- c(preprocessing = "Preprocessing", minfi_norm = "Normalisation (minfi)", platform = "Platform", detection_pval = "Detection P", min_beads = "Beads per value (minimum)",
               probe_filters = "Probe filters", crosshyb_filter = "Cross-hybridisation filter", snp_mask = "SNP mask", keep_sex_chr = "Sex chromosomes kept", illumina_filter = "Illumina lists removed",
-              replicate_probe_strategy = "Replicate probes", ewas_cells = "Cell fractions of the models", ewas_outlier_iqr = "Outlier fence (IQR, 0 = none)")
+              replicate_probe_strategy = "Replicate probes", clock_covariates = "Covariates of the clock tests", ewas_cells = "Cell fractions of the models", ewas_outlier_iqr = "Outlier fence (IQR, 0 = none)")
 settings <- settings[vapply(names(settings), function(name) nzchar(param(name)), logical(1))]
 if (length(settings) > 0) print(kable(data.table(Setting = unname(settings), Value = vapply(names(settings), param, character(1))), caption = "Main settings of the run"))
 ```
@@ -986,7 +986,7 @@ if (nrow(pt) > 0) {
             show_plot(ggplot(pt[trait == t], aes(estimate, measure_name(measure), colour = version, shape = q < 0.05)) + geom_vline(xintercept = 0, colour = "grey60") +
                 geom_point(size = 2.6, position = position_dodge(width = 0.6)) +
                 scale_shape_manual(values = c(`TRUE` = 16, `FALSE` = 1), labels = c(`TRUE` = "q < 0.05", `FALSE` = "q >= 0.05")) +
-                scale_colour_manual(values = c(plain = "#4c72b0", `cells held` = "#dd8452", `ancestry held` = "#8172b3", `genotype-robust` = "#937860", `low contamination` = "#55a868")) +
+                scale_colour_manual(values = c(plain = "#4c72b0", `cells held` = "#dd8452", `covariates held` = "#c44e52", `ancestry held` = "#8172b3", `genotype-robust` = "#937860", `low contamination` = "#55a868")) +
                 labs(x = "Difference between the groups (SD)", y = NULL, colour = "Adjustment", shape = "Significance", title = paste0(t, ": clocks and scores"), subtitle = "Filled points: q < 0.05."))
         }), binary))
     }

@@ -1,5 +1,5 @@
 name: biomarkers_associate
-description: Epigenetic clocks, DNA methylation scores and blood cell fractions related to each other, to the technical batches and to the phenotypes (agreement, cell fractions, batch tests, phenotype associations plain and with cells held, quartile groups of acceleration), as aggregate tables and MultiQC heatmaps
+description: Epigenetic clocks, DNA methylation scores and blood cell fractions related to each other, to the technical batches and to the phenotypes (agreement, cell fractions, batch tests, phenotype associations plain, with cells held and with chosen covariates held, quartile groups of acceleration), as aggregate tables and MultiQC heatmaps
 keywords:
   - dna methylation
   - epigenetic clock
@@ -113,7 +113,7 @@ output:
           description: Groovy Map with the id 'biomarkers'
       - "${prefix}_phenotypes.tsv":
           type: file
-          description: Each acceleration and score against every phenotype, plain and with cells held
+          description: Each acceleration and score against every phenotype, plain, with cells held and with chosen covariates held
           pattern: "*_phenotypes.tsv"
           ontologies:
             - edam: http://edamontology.org/format_3475

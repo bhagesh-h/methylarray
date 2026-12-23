@@ -29,6 +29,12 @@
 #     from the same clock without the CpGs with a common SNP or cis-meQTL
 #     (Spearman), and the phenotype associations with the robust accelerations
 #     ('genotype-robust')
+#   - covariates (--covariates): the phenotype associations again with chosen
+#     covariates held ('covariates held'), from one model per test: a binary
+#     phenotype and the covariates in a linear model of the measure (difference
+#     in SD), a continuous one as a partial Spearman correlation. Age is always
+#     held for accelerations; a covariate that is the tested phenotype or
+#     measure is left out of that test
 #   - quartile groups: bottom quarter (decelerated), middle half (normal) and top
 #     quarter (accelerated) of each acceleration, with the median (or percentage)
 #     of every characteristic per group and a trend test across the ordered
@@ -50,7 +56,7 @@ phenotypes_file <- "${phenotypes}"
 ancestry_file <- "${ancestry_pcs}"
 robust_file <- "${clocks_robust}"
 
-defaults <- list(min_n = "20")
+defaults <- list(min_n = "20", covariates = "")
 parse_args <- function(x, defaults) {
     tokens <- strsplit(trimws(x), "[[:space:]]+")[[1]]
     tokens <- tokens[nzchar(tokens)]
@@ -65,6 +71,7 @@ parse_args <- function(x, defaults) {
 }
 opts <- parse_args("${task.ext.args ?: ''}", defaults)
 min_n <- as.integer(opts[["min_n"]])
+covariate_names <- strsplit(opts[["covariates"]], ",", fixed = TRUE)[[1]]
 
 suppressPackageStartupMessages(library(jsonlite))
 writeLines(c('"${task.process}":', paste0("    R: ", getRversion()), paste0("    jsonlite: ", packageVersion("jsonlite"))), "versions.yml")
@@ -140,8 +147,8 @@ reference_level <- function(levels) {
     if (length(known) > 0) known[1] else sort(levels)[1]
 }
 traits <- list()
-if (sum(is.finite(age)) >= min_n) traits[["Age"]] <- list(values = age, type = "continuous")
-if (sum(!is.na(men)) >= min_n && length(unique(na.omit(men))) == 2) traits[["Men"]] <- list(values = men, type = "binary")
+if (sum(is.finite(age)) >= min_n) traits[["Age"]] <- list(values = age, type = "continuous", column = "reported_age")
+if (sum(!is.na(men)) >= min_n && length(unique(na.omit(men))) == 2) traits[["Men"]] <- list(values = men, type = "binary", column = "reported_sex")
 for (column in phenotype_columns) {
     x <- data[[column]]
     values <- unique(na.omit(x))
@@ -150,9 +157,9 @@ for (column in phenotype_columns) {
     if (length(values) == 2) {
         reference <- reference_level(as.character(values))
         other <- setdiff(as.character(values), reference)
-        traits[[paste0(column, " (", other, ")")]] <- list(values = ifelse(is.na(x), NA, as.numeric(as.character(x) == other)), type = "binary")
+        traits[[paste0(column, " (", other, ")")]] <- list(values = ifelse(is.na(x), NA, as.numeric(as.character(x) == other)), type = "binary", column = column)
     } else if (all(is.na(numeric) == is.na(x))) {
-        traits[[column]] <- list(values = numeric, type = "continuous")
+        traits[[column]] <- list(values = numeric, type = "continuous", column = column)
     }
 }
 bh <- function(p) p.adjust(p, "BH")
@@ -337,7 +344,50 @@ association <- function(a, trait) {
     if (is.na(r[["p"]])) return(NULL)
     c(estimate = r[["rho"]], p = r[["p"]], n = r[["n"]])
 }
+# The same with the chosen covariates in the model. Residualising only the measure
+# would shrink the estimate when the phenotype goes with a covariate
+held <- list()
+hold <- function(column, values) {
+    if (is.null(values)) stop("--clock_covariates: '", column, "' has no data in this run")
+    number <- suppressWarnings(as.numeric(as.character(values)))
+    held[[column]] <<- if (all(is.na(number) == is.na(values))) number else factor(as.character(values))
+}
+for (covariate in covariate_names) {
+    if (covariate == "@sex") {
+        hold("reported_sex", data[["reported_sex"]])
+    } else if (covariate == "@cells") {
+        if (length(held_cells) == 0) stop("--clock_covariates: '@cells' needs the blood cell fractions")
+        for (column in held_cells) hold(column, data[[column]])
+    } else if (covariate == "@smoking") {
+        hold("dnam_smoking", data[["dnam_smoking"]])
+    } else if (covariate == "@ancestry") {
+        if (length(ancestry_pcs) == 0) stop("--clock_covariates: '@ancestry' needs the ancestry components")
+        for (column in ancestry_pcs) hold(column, ancestry[[column]][match(data[["sample"]], ancestry[["sample"]])])
+    } else {
+        hold(covariate, data[[covariate]])
+    }
+}
+association_held <- function(a, trait, measure) {
+    covariates <- held[setdiff(names(held), c(trait[["column"]], measure))]
+    if (grepl("acceleration\$", measure)) covariates[["reported_age"]] <- age
+    if (length(covariates) == 0) return(NULL)
+    d <- data.frame(y = a / sd(a, na.rm = TRUE), x = trait[["values"]], covariates, check.names = FALSE)
+    d <- droplevels(d[complete.cases(d), , drop = FALSE])
+    if (nrow(d) < min_n || length(unique(d[["x"]])) < 2) return(NULL)
+    if (trait[["type"]] == "binary" && min(table(d[["x"]])) < 3) return(NULL)
+    if (trait[["type"]] == "continuous") for (column in names(d)) if (is.numeric(d[[column]])) d[[column]] <- rank(d[[column]])
+    # covariates with a single value among these arrays carry no information
+    d <- d[, vapply(d, function(v) length(unique(v)) > 1, logical(1)), drop = FALSE]
+    if (!"y" %in% names(d)) return(NULL)
+    fit <- lm(y ~ ., data = d)
+    table <- summary(fit)[["coefficients"]]
+    if (fit[["df.residual"]] < 10 || !"x" %in% rownames(table)) return(NULL)
+    t <- table["x", "t value"]
+    estimate <- if (trait[["type"]] == "binary") table["x", "Estimate"] else t / sqrt(t^2 + fit[["df.residual"]])
+    c(estimate = estimate, p = table["x", "Pr(>|t|)"], n = nrow(d))
+}
 versions <- list(plain = measures, `cells held` = measures_cells)
+if (length(held) > 0) versions[["covariates held"]] <- measures
 if (length(measures_ancestry) > 0) versions[["ancestry held"]] <- measures_ancestry
 if (length(measures_robust) > 0) versions[["genotype-robust"]] <- measures_robust
 if (any(above_cutoff)) versions[["low contamination"]] <- lapply(measures, function(a) replace(a, above_cutoff, NA))
@@ -345,7 +395,7 @@ measure_traits <- empty(c("measure", "trait", "type", "version", "estimate", "p"
 rows <- list()
 for (version in names(versions)) for (m in names(versions[[version]])) for (t in names(traits)) {
     if (t == "Age" && grepl("acceleration\$", m)) next
-    r <- association(versions[[version]][[m]], traits[[t]])
+    r <- if (version == "covariates held") association_held(measures[[m]], traits[[t]], m) else association(versions[[version]][[m]], traits[[t]])
     if (is.null(r)) next
     rows[[length(rows) + 1]] <- data.frame(measure = m, trait = t, type = traits[[t]][["type"]], version = version,
                                            estimate = r[["estimate"]], p = r[["p"]], n = r[["n"]])

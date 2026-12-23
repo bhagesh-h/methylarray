@@ -71,6 +71,49 @@ nextflow_process {
         }
     }
 
+    test("covariates held") {
+
+        tag "fast"
+
+        when {
+            params {
+                clock_covariates = '@sex,bmi,@smoking,plate'
+            }
+            process {
+                """
+                input[0] = [
+                    [ id: 'biomarkers' ],
+                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
+                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
+                    file("$moduleTestDir/clocks.tsv", checkIfExists: true),
+                    file("$moduleTestDir/cell_fractions.tsv", checkIfExists: true),
+                    file("$moduleTestDir/dnam_scores.tsv", checkIfExists: true),
+                    file("$moduleTestDir/phenotypes.tsv", checkIfExists: true),
+                    [], []
+                ]
+                """
+            }
+        }
+
+        then {
+            def lines = path(process.out.phenotypes[0][1]).readLines().collect { line -> line.split('\t', -1) as List }
+            def rows = lines.drop(1).collect { values -> [lines[0], values].transpose().collectEntries() }
+            def pick = { measure, trait, version -> rows.find { row -> row.measure == measure && row.trait == trait && row.version == version } }
+            def horvath = 'HorvathS2013 acceleration'
+            assertAll(
+                { assert process.success },
+                // metabolic syndrome goes with a higher Horvath acceleration only through BMI: not with BMI held
+                { assert pick(horvath, 'mets (yes)', 'plain').estimate as double > 0.4 },
+                { assert pick(horvath, 'mets (yes)', 'covariates held').estimate as double < 0 },
+                // BMI is a covariate and a phenotype: it is still tested, with the other covariates held
+                { assert pick(horvath, 'bmi', 'covariates held').p as double < 0.05 },
+                // a score is not held in its own test
+                { assert pick('dnam_smoking', 'bmi', 'covariates held') != null },
+                { assert snapshot(rows.findAll { row -> row.version == 'covariates held' }.collect { row -> row.values().join(' | ') }).match() }
+            )
+        }
+    }
+
     test("no phenotype table or ages - sex is the only phenotype") {
 
         tag "fast"
