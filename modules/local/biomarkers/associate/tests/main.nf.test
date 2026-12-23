@@ -60,7 +60,7 @@ nextflow_process {
                 { assert phenotypes.findAll { row -> row.version == 'low contamination' && row.trait == 'bmi' }.every { row -> row.n == '75' } },
                 // ancestry: the planted correlation, and the 'ancestry held' version of the phenotype tests
                 { assert ancestry.find { row -> row.measure == 'HorvathS2013 acceleration' && row.pc == 'ancestry_pc1' }.q as double < 0.05 },
-                { assert phenotypes.collect { row -> row.version }.unique().sort() == ['ancestry held', 'cells held', 'genotype-robust', 'low contamination', 'plain'] },
+                { assert phenotypes.collect { row -> row.version }.unique().sort() == ['ancestry held', 'cells held', 'covariates held', 'genotype-robust', 'low contamination', 'plain'] },
                 // genotype-robust clocks: the Horvath acceleration agrees more closely than the Hannum one
                 { assert robust.collect { row -> row.measure } == ['HorvathS2013 acceleration', 'HannumG2013 acceleration'] },
                 { assert (robust[0].rho as double) > 0.8 && (robust[1].rho as double) < (robust[0].rho as double) },
@@ -109,7 +109,41 @@ nextflow_process {
                 { assert pick(horvath, 'bmi', 'covariates held').p as double < 0.05 },
                 // a score is not held in its own test
                 { assert pick('dnam_smoking', 'bmi', 'covariates held') != null },
+                // the trend over the quartile groups holds the covariates too
+                { assert path(process.out.quartiles[0][1]).readLines().find { line -> line.startsWith('HorvathS2013 acceleration\tmets (yes)\tbinary\taccelerated') }.split('\t')[6] as double > 0.05 },
                 { assert snapshot(rows.findAll { row -> row.version == 'covariates held' }.collect { row -> row.values().join(' | ') }).match() }
+            )
+        }
+    }
+
+    test("no covariates - Kendall trend and the plain version") {
+
+        tag "fast"
+
+        when {
+            params {
+                clock_covariates = null
+            }
+            process {
+                """
+                input[0] = [
+                    [ id: 'biomarkers' ],
+                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
+                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
+                    file("$moduleTestDir/clocks.tsv", checkIfExists: true),
+                    [], [],
+                    file("$moduleTestDir/phenotypes.tsv", checkIfExists: true),
+                    [], []
+                ]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert !path(process.out.phenotypes[0][1]).text.contains('covariates held') },
+                { assert snapshot(process.out.quartiles).match() }
             )
         }
     }
@@ -140,6 +174,8 @@ nextflow_process {
             assertAll(
                 { assert process.success },
                 { assert heatmap.xcats == ['Men'] },
+                // the raw DNAm ages follow age: only the pace clock and the scores are tested
+                { assert heatmap.ycats == ['DunedinPACE', 'dnam_smoking'] },
                 { assert heatmap.ycats instanceof List },
                 { assert heatmap.data.every { row -> row instanceof List && row.size() == 1 } }
             )

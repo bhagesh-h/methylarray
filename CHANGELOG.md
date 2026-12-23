@@ -7,7 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### `Added`
 
-- `--clock_covariates`: test the clocks and scores against the phenotypes with chosen covariates held, such as sex, smoking and pack-years. Adds the version `covariates held` to `biomarkers/biomarkers_phenotypes.tsv` and, for binary phenotypes, to the report (off by default; no other result changes).
+- `--clock_covariates`: test the clocks and scores against the phenotypes with covariates held, such as sex, smoking and pack-years. The default is `@sex`. `biomarkers/biomarkers_phenotypes.tsv` gets the version `covariates held`, which the main phenotype figure of the report and MultiQC now show.
+
+### `Changed`
+
+- The trend test of the quartile groups of acceleration holds the covariates of `--clock_covariates`.
+- Without reported ages, the clocks that estimate age, telomere length or cell divisions are left out of the phenotype, cell and batch tests: their raw values follow age. DunedinPACE and the DNA methylation scores are kept.
 
 ## v1.1.1 - [2026-11-26]
 

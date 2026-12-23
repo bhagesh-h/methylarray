@@ -393,9 +393,10 @@
                 },
                 "clock_covariates": {
                     "type": "string",
+                    "default": "@sex",
                     "pattern": "^@?[A-Za-z0-9_.]+(,@?[A-Za-z0-9_.]+)*$",
                     "description": "Comma-separated covariates to hold when the clocks and scores are tested against the phenotypes.",
-                    "help_text": "Samplesheet or phenotype columns (e.g. `smoking,pack_years`) and the tokens `@sex` (reported sex), `@cells` (blood cell lineages), `@smoking` (DNA methylation smoking score) and `@ancestry` (genetic ancestry components). Adds the version `covariates held` to `biomarkers/biomarkers_phenotypes.tsv` and, for binary phenotypes, to the report; the other versions do not change. Age is always held for accelerations.",
+                    "help_text": "Samplesheet or phenotype columns (e.g. `smoking,pack_years`) and the tokens `@sex` (reported sex), `@cells` (blood cell lineages), `@smoking` (DNA methylation smoking score) and `@ancestry` (genetic ancestry components). Gives the version `covariates held` of `biomarkers/biomarkers_phenotypes.tsv`, the trend test of the quartile groups and the main phenotype figure of the report. Age is always held for accelerations. A list replaces the default, so name `@sex` in it to keep sex held.",
                     "fa_icon": "fas fa-balance-scale"
                 },
                 "skip_dnam_scores": {

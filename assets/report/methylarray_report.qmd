@@ -550,6 +550,8 @@ One run of the [methylarray](https://github.com/bhagesh-h/methylarray) pipeline`
 ```{r summary, results = "asis"}
 qc <- if (has("^sample_qc\\.tsv$")) read(find("^sample_qc\\.tsv$")) else NULL
 ewas <- if (has("^ewas_summary\\.tsv$")) read(find("^ewas_summary\\.tsv$")) else NULL
+# The phenotype tests with covariates held when the run has them, else the plain ones
+main_tests <- function(d) d[version == if ("covariates held" %in% d[["version"]]) "covariates held" else "plain"]
 key <- list()
 add_key <- function(topic, result, section) key[[length(key) + 1]] <<- data.table(Topic = topic, Result = result, Section = section)
 if (!is.null(qc)) {
@@ -581,7 +583,7 @@ if (!is.null(clocks)) {
             "[Clocks and scores](#clocks-and-scores)")
 }
 if (has("^biomarkers_phenotypes\\.tsv$")) {
-    tested <- read(find("^biomarkers_phenotypes\\.tsv$"))[version == "plain" & !trait %in% c("Age", "Men")]
+    tested <- main_tests(read(find("^biomarkers_phenotypes\\.tsv$")))[!trait %in% c("Age", "Men")]
     if (nrow(tested) > 0) add_key("Phenotypes", sprintf("%d of %d tests of a clock or score against a phenotype at q < 0.05", sum(tested[["q"]] < 0.05, na.rm = TRUE), nrow(tested)),
                                   "[Phenotypes](#phenotypes)")
 }
@@ -928,6 +930,8 @@ if (has("^ewas_summary_meqtl\\.tsv$")) {
 ```{r biomarkers, results = "asis", fig.width = 11, fig.height = 8, eval = has("^biomarkers_agreement\\.tsv$")}
 part("Clocks, cells and phenotypes")
 stars <- function(q) ifelse(is.na(q), "", ifelse(q < 0.001, "***", ifelse(q < 0.01, "**", ifelse(q < 0.05, "*", ""))))
+if (!any(grepl("acceleration$", unlist(lapply(find("^biomarkers_(phenotypes|agreement)\\.tsv$"), function(f) unlist(read(f)[, 1]))))))
+    cat("Too few arrays have a reported age, so there is no age acceleration. Clocks that estimate age, telomere length or cell divisions are left out here, because their values follow age.\n\n")
 cat("Clocks enter as age acceleration (residual on the reported age), scores as they are. Stars: q < 0.05, 0.01, 0.001 (Benjamini-Hochberg).\n\n")
 agreement <- read(find("^biomarkers_agreement\\.tsv$"))
 if (nrow(agreement) > 0) {
@@ -974,10 +978,11 @@ pt <- read(find("^biomarkers_phenotypes\\.tsv$"))
 pt <- pt[trait != "Age"]
 if (nrow(pt) > 0) {
     heading("Phenotypes")
-    show_plot(ggplot(pt[version == "plain"], aes(measure_name(measure), factor(trait, levels = rev(unique(trait))), fill = estimate)) + geom_tile(colour = "white") +
+    show_plot(ggplot(main_tests(pt), aes(measure_name(measure), factor(trait, levels = rev(unique(trait))), fill = estimate)) + geom_tile(colour = "white") +
         geom_text(aes(label = paste0(sprintf("%.2f", estimate), stars(q))), size = 2.4) +
         scale_fill_gradient2(low = "#4c72b0", high = "#c44e52", limits = c(-0.6, 0.6), oob = scales::squish) +
-        theme(axis.text.x = element_text(angle = 40, hjust = 1)) + labs(x = NULL, y = NULL, fill = "Estimate", title = "Clocks and scores against the phenotypes", subtitle = "Continuous phenotype: Spearman rho. Binary phenotype: difference between the groups in SD."),
+        theme(axis.text.x = element_text(angle = 40, hjust = 1)) + labs(x = NULL, y = NULL, fill = "Estimate", title = "Clocks and scores against the phenotypes", subtitle = paste0("Continuous phenotype: Spearman rho. Binary phenotype: difference between the groups in SD.",
+                                                                                                     if ("covariates held" %in% pt[["version"]]) paste0("\nCovariates held: ", param("clock_covariates"), "; age for accelerations.") else "")),
         max(9, 3.5 + 0.55 * uniqueN(pt[["measure"]])), max(5, 2.5 + 0.25 * uniqueN(pt[["trait"]])))
     binary <- unique(pt[type == "binary", trait])
     if (length(binary) > 0) {
@@ -997,7 +1002,8 @@ if (nrow(pt) > 0) {
 qt <- read(find("^biomarkers_quartiles\\.tsv$"))
 if (nrow(qt) > 0) {
     heading("Quartile groups of acceleration")
-    cat("Low: bottom quarter of the acceleration; mid: middle half; high: top quarter. Numbers: medians, or percentages of a binary trait. Trend: Kendall's tau across the groups.\n\n")
+    cat("Low: bottom quarter of the acceleration; mid: middle half; high: top quarter. Numbers: medians, or percentages of a binary trait. ",
+        if (nzchar(param("clock_covariates"))) "Trend: test across the groups with the covariates of the clock tests held.\n\n" else "Trend: Kendall's tau across the groups.\n\n")
     qt[, group := factor(group, levels = c("decelerated", "normal", "accelerated"), labels = c("low", "mid", "high"))]
     qt[, measure := clock_name(sub(" acceleration$", "", measure))]
     # the stars sit in their own column inside each panel, so they never run into the next panel

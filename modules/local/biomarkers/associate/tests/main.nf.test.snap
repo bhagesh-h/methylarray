@@ -1,4 +1,21 @@
 {
+    "no covariates - Kendall trend and the plain version": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "biomarkers"
+                    },
+                    "biomarkers_quartiles.tsv:md5,ef3c9364dffc2a1f3e8473c263164e8e"
+                ]
+            ]
+        ],
+        "timestamp": "2026-12-23T22:25:12.565038934",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    },
     "clocks, scores, cells and phenotypes": {
         "content": [
             [
@@ -38,7 +55,7 @@
                     {
                         "id": "biomarkers"
                     },
-                    "biomarkers_phenotypes.tsv:md5,9d8f75b1b6b9e40fc1c9fcf8942c2da0"
+                    "biomarkers_phenotypes.tsv:md5,ec0ada03b2331264f7e273a82424bc41"
                 ]
             ],
             [
@@ -46,7 +63,7 @@
                     {
                         "id": "biomarkers"
                     },
-                    "biomarkers_quartiles.tsv:md5,ef3c9364dffc2a1f3e8473c263164e8e"
+                    "biomarkers_quartiles.tsv:md5,6a9f4e894ed0346808a15b85fb9cddfb"
                 ]
             ],
             [
@@ -77,7 +94,7 @@
                 "versions.yml:md5,fb3eefae1ceb2b6012eb2dda1c4d160d"
             ]
         ],
-        "timestamp": "2026-11-16T14:55:16.16664031",
+        "timestamp": "2026-12-23T22:25:35.134165774",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.6"

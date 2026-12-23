@@ -371,7 +371,7 @@ def validateClockCovariates(clock_covariates, available) {
         problems << "not in the samplesheet or the phenotype table: ${missing.join(', ')}".toString()
     }
     if ('@sex' in names && !('reported_sex' in available)) {
-        problems << "'@sex' needs reported_sex in the samplesheet"
+        log.warn("--clock_covariates: the samplesheet has no reported_sex, so the clocks and scores are tested without sex held")
     }
     if ('@cells' in names && params.tissue != 'blood') {
         problems << "'@cells' needs --tissue blood"
@@ -457,11 +457,13 @@ def toolCitationText() {
     def cell_ewas = params.models && params.tissue == 'blood' && !params.skip_cell_ewas ? "Cell-type-specific associations were tested with the CellDMC design (Zheng et al. 2018): beta values on the six leukocyte lineages, the trait times each lineage and the other covariates, fitted with limma, with an ordinary t-test of each interaction and FDR within each lineage." : ''
     def dmr = params.models && !params.skip_dmr ? "Differentially methylated regions were called with DMRcate (Peters et al. 2015; lambda ${params.dmr_lambda}, C ${params.dmr_c}) and dmrff (Suderman et al. 2018) from the same model statistics, and regions found by both methods in the same direction were reported as consensus regions." : ''
     def enrichment = params.models && !params.skip_enrichment ? "Gene set enrichment of the CpGs at FDR < 0.05 against all tested CpGs was tested with missMethyl (Maksimovic et al. 2021), which accounts for the number of CpGs per gene, for Gene Ontology and KEGG terms and the MSigDB gene set collections." : ''
+    def held = params.clock_covariates ? params.clock_covariates.tokenize(',').collect { name -> ['@sex': 'reported sex', '@cells': 'blood cell fractions', '@smoking': 'the DNA methylation smoking score', '@ancestry': 'genetic ancestry components'][name] ?: name } : []
+    def clock_tests = params.skip_clocks && params.skip_dnam_scores ? '' : "Clock accelerations (residuals on reported age) and scores were tested against each phenotype${held ? ' in one model per test with these covariates held: ' + held.join(', ') + ' (and age for accelerations); differences between groups are in SD, continuous phenotypes as partial Spearman correlations' : ' without covariates (t-test or Spearman correlation)'}."
     def scores = params.skip_dnam_scores ? '' : "DNA methylation scores for smoking, alcohol and BMI (McCartney et al. 2018) and IL-6 (Stevenson et al. 2021) were computed as weighted sums of the published CpG sets."
     // One point per step, so that the methods read as a list rather than one long paragraph
     def steps = [
         'Preprocessing': preprocessing[params.preprocessing] ?: '', 'Sample quality control': sample_qc, 'Probe filtering': probe_filter,
-        'Cell composition': cells, 'Epigenetic clocks': clocks, 'DNA methylation scores': scores, 'Exploration': exploration,
+        'Cell composition': cells, 'Epigenetic clocks': clocks, 'DNA methylation scores': scores, 'Clocks, scores and phenotypes': clock_tests, 'Exploration': exploration,
         'Association models': ewas, 'Cell-type-specific associations': cell_ewas, 'Regions': dmr, 'Enrichment': enrichment,
         'Reporting': "Results were summarised with MultiQC (Ewels et al. 2016) and a Quarto report."
     ].findAll { _name, text -> text }
