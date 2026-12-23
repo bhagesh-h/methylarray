@@ -113,6 +113,9 @@ workflow PIPELINE_INITIALISATION {
     //
     def phenotype_columns = phenotypes ? validatePhenotypes(phenotypes, validated_rows) : []
     def model_list = models ? validateModels(models, validated_rows, phenotype_columns) : []
+    if (params.clock_covariates) {
+        validateClockCovariates(params.clock_covariates, samplesheetColumns(validated_rows) + phenotype_columns)
+    }
     ch_phenotypes = channel.value(phenotypes ? file(phenotypes, checkIfExists: true) : [])
     ch_models = channel.fromList(model_list)
 
@@ -353,6 +356,35 @@ def validateModels(models, samplesheet_rows, phenotype_columns) {
     }
     log.info("Models: ${resolved.size()} defined (${resolved.collect { model -> model.name }.join(', ')})")
     return resolved
+}
+
+//
+// Covariates of the clock and score tests: tokens whose data this run computes,
+// or columns of the samplesheet or the phenotype table
+//
+def validateClockCovariates(clock_covariates, available) {
+    def names = clock_covariates.tokenize(',')
+    def problems = names.findAll { name -> name.startsWith('@') && !(name in ['@sex', '@cells', '@smoking', '@ancestry']) }
+        .collect { name -> "unknown token '${name}' (use @sex, @cells, @smoking or @ancestry)".toString() }
+    def missing = names.findAll { name -> !name.startsWith('@') && !(name in available) }
+    if (missing) {
+        problems << "not in the samplesheet or the phenotype table: ${missing.join(', ')}".toString()
+    }
+    if ('@sex' in names && !('reported_sex' in available)) {
+        problems << "'@sex' needs reported_sex in the samplesheet"
+    }
+    if ('@cells' in names && params.tissue != 'blood') {
+        problems << "'@cells' needs --tissue blood"
+    }
+    if ('@smoking' in names && (params.skip_dnam_scores || !('smoking' in params.dnam_scores.tokenize(',')))) {
+        problems << "'@smoking' needs the DNA methylation smoking score (not with --skip_dnam_scores)"
+    }
+    if ('@ancestry' in names && params.skip_ancestry) {
+        problems << "'@ancestry' cannot be used with --skip_ancestry"
+    }
+    if (problems) {
+        error("--clock_covariates:\n  - " + problems.join('\n  - '))
+    }
 }
 
 //

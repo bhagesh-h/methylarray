@@ -307,6 +307,14 @@ Then run with `--meqtl godmc_cis.csv.gz`. Check the terms of use of the meQTL re
 
 After the clocks, scores and cell composition, the pipeline relates them to each other and to the data it has: how the accelerations of the clocks (residuals on reported age) and the scores agree, how they follow the cell fractions, whether the DNA plate or BeadChip explains part of them, how each goes with every phenotype column (plain, and with the cell fractions held), and what characterises the bottom and top quarters of each acceleration. Phenotype columns are used as they are: numeric columns with more than two values as continuous, two-value columns as binary. Code categorical traits with more levels as separate yes/no columns if they should be included. The tables are in `biomarkers/` and the plots in the report; neither shows values of single arrays.
 
+These tests are not adjusted for anything but age, unless you name covariates. Clocks can follow a trait only because both follow a third variable: GrimAge, for example, contains a DNA methylation estimate of pack-years (Lu et al. 2019), so any trait that is more common in smokers goes with it. `--clock_covariates` adds the tests again with covariates held:
+
+```bash
+--clock_covariates '@sex,smoking,pack_years'
+```
+
+It takes samplesheet and phenotype columns, and the tokens `@sex` (reported sex), `@cells` (blood cell lineages other than granulocytes), `@smoking` (DNA methylation smoking score) and `@ancestry` (genetic ancestry components). Each test is one model with the phenotype and the covariates together, on the arrays with complete values; age is always held for accelerations, and a covariate is left out of the test of itself. Prefer recorded smoking over `@smoking` for GrimAge: both are estimated from smoking-related DNA methylation, so holding the score can remove real signal. The names are checked before the first task starts.
+
 ## Exploratory analysis
 
 The arrays that passed QC are summarised with two principal component analyses:

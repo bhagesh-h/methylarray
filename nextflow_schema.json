@@ -391,6 +391,13 @@
                     "help_text": "The default is the cis threshold of GoDMC (Min et al. 2021).",
                     "fa_icon": "fas fa-filter"
                 },
+                "clock_covariates": {
+                    "type": "string",
+                    "pattern": "^@?[A-Za-z0-9_.]+(,@?[A-Za-z0-9_.]+)*$",
+                    "description": "Comma-separated covariates to hold when the clocks and scores are tested against the phenotypes.",
+                    "help_text": "Samplesheet or phenotype columns (e.g. `smoking,pack_years`) and the tokens `@sex` (reported sex), `@cells` (blood cell lineages), `@smoking` (DNA methylation smoking score) and `@ancestry` (genetic ancestry components). Adds the version `covariates held` to `biomarkers/biomarkers_phenotypes.tsv` and, for binary phenotypes, to the report; the other versions do not change. Age is always held for accelerations.",
+                    "fa_icon": "fas fa-balance-scale"
+                },
                 "skip_dnam_scores": {
                     "type": "boolean",
                     "description": "Skip the DNA methylation scores (smoking, alcohol, BMI, IL-6).",
