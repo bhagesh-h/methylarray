@@ -12,29 +12,40 @@ tools:
       licence: ["MIT"]
       identifier: ""
 input:
-  - qmd:
-      type: file
-      description: The report document (assets/report/methylarray_report.qmd)
-      pattern: "*.qmd"
-      ontologies: []
-  - inputs:
-      type: file
-      description: Result tables of the run (sample QC, attrition, cell fractions, clocks, scores, PCA, EWAS, DMRs, enrichment), software versions, methods description and parameters JSON; sections whose files are missing are left out
-      pattern: "*"
-      ontologies: []
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with the name of the report as id
+          e.g. [ id:'methylarray_report' ]
+    - qmd:
+        type: file
+        description: The report document (assets/report/methylarray_report.qmd or methods_comparison.qmd)
+        pattern: "*.qmd"
+        ontologies: []
+    - inputs:
+        type: file
+        description: Result tables of the run (sample QC, attrition, cell fractions, clocks, scores, PCA, EWAS, DMRs, enrichment), software versions, methods description and parameters JSON; sections whose files are missing are left out
+        pattern: "*"
+        ontologies: []
 output:
   report:
-    - methylarray_report.html:
-        type: file
-        description: Self-contained HTML report
-        pattern: "methylarray_report.html"
-        ontologies:
-          - edam: http://edamontology.org/format_2331
+    - - meta:
+          type: map
+          description: Groovy Map with the name of the report as id
+      - "${prefix}.html":
+          type: file
+          description: Self-contained HTML report
+          pattern: "*.html"
+          ontologies:
+            - edam: http://edamontology.org/format_2331
   figures:
-    - figures:
-        type: directory
-        description: Every figure of the report as a 300 dpi PNG and a vector PDF, numbered as in the report
-        pattern: "figures"
+    - - meta:
+          type: map
+          description: Groovy Map with the name of the report as id
+      - figures:
+          type: directory
+          description: Every figure of the report as a 300 dpi PNG and a vector PDF, numbered as in the report
+          pattern: "figures"
   versions:
     - versions.yml:
         type: file

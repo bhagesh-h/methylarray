@@ -1,13 +1,12 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/subworkflows/yaml-schema.json
 name: "probe_filter"
-description: "Probe annotation and probe filters, with the number of probes removed by each step"
+description: "Probe filters, with the number of probes removed by each step"
 keywords:
   - dna methylation
   - probe filter
   - annotation
   - quality control
 components:
-  - probes/annotate
   - probes/filter
 input:
   - ch_se:
@@ -16,24 +15,9 @@ input:
   - ch_retained:
       type: channel
       description: "[ meta, list of the arrays that passed sample QC ]"
-  - probe_annotation:
-      type: string
-      description: "saved probe annotation table, or null to build it"
-  - manifest_source:
-      type: string
-      description: "Peters et al. 2024 EPIC v2 manifest .Rda (URL or path)"
-  - probe_mask_source:
-      type: string
-      description: "Zhou lab EPIC v2 mask (URL or path)"
-  - platform:
-      type: string
-      description: "array platform"
-  - illumina_flagged:
-      type: string
-      description: "Illumina flagged-probe list (path), or null"
-  - illumina_mapping:
-      type: string
-      description: "Illumina mapping-inaccuracy list (path), or null"
+  - ch_annotation:
+      type: channel
+      description: "probe annotation table"
   - exclude_probes:
       type: string
       description: "list of probes or CpGs to remove (URL or path), or null"
@@ -50,9 +34,6 @@ output:
   - exclusions:
       type: channel
       description: "[ meta, removed probes with their reasons ]"
-  - annotation:
-      type: channel
-      description: "probe annotation table"
   - multiqc:
       type: channel
       description: "[ meta, MultiQC custom content ]"

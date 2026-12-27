@@ -7,11 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### `Added`
 
+- `--preprocessing parallel`: `minfi`, `sesame`, `enmix` and `combined` side by side (`--parallel_methods` selects two or more). Every method gets a folder with the full analysis and its reports. `comparison/` holds the agreement of the methods: beta values per array and per CpG, CpGs kept, replicate arrays (root mean square difference, intraclass correlation), sample QC, cell fractions, clocks, scores and the association models, with a report of its own. An array that fails sample QC with one method is left out for all, so every method analyses the same arrays.
 - `--genotypes`: the SNP probes of every array compared with the genotypes of the individuals in a VCF file, to find swapped samples (`qc/ewastools/ewastools_genotype_concordance.tsv`, MultiQC). The samplesheet column `genotype_id` names the individual of an array. An array that does not match its individual gets the QC status `FLAG`, with the individual it matches instead. `--snp_annotation_source` is the annotation of the SNP probes.
 
 ### `Changed`
 
 - SNP probes that do not genotype are left out of the relatedness, the genotype agreement and the comparison with `--genotypes`: more heterozygotes among the donors than Hardy-Weinberg allows (P < 1e-6, the limit of MethylGenotyper), or more than 90% of ten or more donors. `ewastools_snp_summary.tsv` counts them (`snps_left_out`).
+
+### `Fixed`
+
+- `--preprocessing enmix` and `combined` could stop with `creation of server socket failed` when two chunks of arrays reached ENmix at the same moment: every worker process now has a port of its own.
 
 ## v1.1.2 - [2026-12-27]
 

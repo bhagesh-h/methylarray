@@ -76,7 +76,8 @@ The pipeline is built for the **Infinium MethylationEPIC v2.0 BeadChip** and han
    - gene set enrichment with [missMethyl](https://bioconductor.org/packages/missMethyl/): GO, KEGG (downloaded at run time) and MSigDB collections
    - genomic context enrichment with [KnowYourCG](https://bioconductor.org/packages/knowYourCG/): chromatin states, transcription factor binding sites, histone marks and other features
 10. Optionally write GEO submission files (`--export_geo`).
-11. Build a [MultiQC](https://seqera.io/multiqc/) report and an HTML analysis report with [Quarto](https://quarto.org/), including a methods text with references.
+11. Optionally run several preprocessing routes side by side and compare their results (`--preprocessing parallel`).
+12. Build a [MultiQC](https://seqera.io/multiqc/) report and an HTML analysis report with [Quarto](https://quarto.org/), including a methods text with references.
 
 ## Preprocessing options
 
@@ -90,6 +91,8 @@ Select one with `--preprocessing`.
 | `combined`        | the `enmix` route, with the SeSAMe quality mask and pOOBAH detection mask applied to it                                         | ENmix correction with SeSAMe masking                                                              |
 
 The minfi-based routes read the arrays in chunks to limit memory use.
+
+`--preprocessing parallel` runs all four (or those of `--parallel_methods`) side by side on the same arrays. Each gets the full analysis in a folder of its own, and `comparison/` shows where the beta values, replicates, cell fractions, clocks, scores and association results agree.
 
 ## Requirements
 
@@ -201,6 +204,8 @@ results/
 ├── multiqc/            MultiQC report
 └── pipeline_info/      execution reports, parameters, software versions
 ```
+
+With `--preprocessing parallel`, the analysis folders are inside one folder per method (`minfi/`, `sesame/`, `enmix/`, `combined/`), and `comparison/` holds the agreement of the methods with its own report.
 
 Every file is described in [docs/output.md](docs/output.md).
 

@@ -42,6 +42,12 @@ input:
         pattern: "*_snp_conflicts.tsv"
         ontologies:
           - edam: http://edamontology.org/format_3475
+    - other_qc:
+        type: file
+        description: QC tables of the other preprocessing methods, named <method>_qc.tsv; [] when one method runs
+        pattern: "*_qc.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
 output:
   qc:
     - - meta:

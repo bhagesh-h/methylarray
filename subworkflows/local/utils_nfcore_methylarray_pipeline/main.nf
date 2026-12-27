@@ -91,6 +91,12 @@ workflow PIPELINE_INITIALISATION {
     if (!params.skip_cleanup && params.publish_dir_mode in ['symlink', 'rellink']) {
         error("--publish_dir_mode ${params.publish_dir_mode} links the results to the work directory, which is deleted after a successful run. Use --publish_dir_mode copy (the default) or link, or keep the work directory with --skip_cleanup.")
     }
+    if (params.preprocessing == 'parallel') {
+        def parallel_methods = params.parallel_methods.tokenize(',')
+        if (parallel_methods.size() < 2 || parallel_methods.unique(false).size() < parallel_methods.size()) {
+            error("--parallel_methods ${params.parallel_methods}: give two or more different methods")
+        }
+    }
     if (params.models && params.ewas_cells == 'idol' && params.tissue == 'blood' && params.skip_idol) {
         error("--ewas_cells idol needs the IDOL cell fractions: remove --skip_idol, or use --ewas_cells cent12ct.")
     }
@@ -475,7 +481,7 @@ def sampleTable(ch_arrays, with_idat_prefix, extra_columns = []) {
 //
 // Generate methods description for MultiQC
 //
-def toolCitationText() {
+def toolCitationText(methods) {
     def norm_text = [
         noob: "Noob background and dye-bias correction (Triche et al. 2013)",
         funnorm: "functional normalisation (Fortin et al. 2014)",
@@ -521,9 +527,10 @@ def toolCitationText() {
     def clock_tests = params.skip_clocks && params.skip_dnam_scores && !params.cpg_signatures ? '' : "Clock accelerations (residuals on reported age) and scores were tested against each phenotype${held ? ' in one model per test with these covariates held: ' + held.join(', ') + ' (and age for accelerations); differences between groups are in SD, continuous phenotypes as partial Spearman correlations' : ' without covariates (t-test or Spearman correlation)'}."
     def scores = params.skip_dnam_scores ? '' : "DNA methylation scores for smoking, alcohol and BMI (McCartney et al. 2018) and IL-6 (Stevenson et al. 2021) were computed as weighted sums of the published CpG sets."
     def signatures = params.cpg_signatures ? "CpG signatures from a supplied table were computed per array as the weighted sum of beta values or, for signatures with directions only, as the mean of the standardised beta values times the direction. The mean correlation between the CpGs of a signature was compared with that of 200 random CpG sets with the same mean methylation and directions." : ''
+    def comparison = params.preprocessing == 'parallel' ? "The data were preprocessed with ${params.parallel_methods.tokenize(',').join(', ')} side by side, and each version was analysed in full. An array that failed quality control with one method was left out for all. Cell fractions, clocks and scores were compared as paired differences with limits of agreement (Bland and Altman 1986), and the reliability of a CpG as the intraclass correlation of replicate arrays (Shrout and Fleiss 1979)." : ''
     // One point per step, so that the methods read as a list rather than one long paragraph
     def steps = [
-        'Preprocessing': preprocessing[params.preprocessing] ?: '', 'Sample quality control': sample_qc, 'Probe filtering': probe_filter,
+        'Preprocessing': methods.collect { method -> (methods.size() > 1 ? "${method}: " : '') + preprocessing[method] }.join(' '), 'Comparison of the preprocessing methods': comparison, 'Sample quality control': sample_qc, 'Probe filtering': probe_filter,
         'Cell composition': cells, 'Epigenetic clocks': clocks, 'DNA methylation scores': scores, 'CpG signatures': signatures, 'Clocks, scores and phenotypes': clock_tests, 'Exploration': exploration,
         'Association models': ewas, 'Cell-type-specific associations': cell_ewas, 'Regions': dmr, 'Enrichment': enrichment, 'Purified cell types': cell_types,
         'Reporting': "Results were summarised with MultiQC (Ewels et al. 2016) and a Quarto report."
@@ -543,7 +550,7 @@ def referenceHtml(authors, year, title, journal, doi) {
     return "<li>${shown} (${year}). ${title}. ${source}. <a href=\"https://doi.org/${doi}\">https://doi.org/${doi}</a></li>"
 }
 
-def toolBibliographyText() {
+def toolBibliographyText(methods) {
     def refs = [
         sesame: referenceHtml('Zhou, W., Triche, T. J., Laird, P. W., & Shen, H.', 2018, 'SeSAMe: reducing artifactual detection of DNA methylation by Infinium BeadChips in genomic deletions', 'Nucleic Acids Research, 46(20), e123', '10.1093/nar/gky691'),
         noob: referenceHtml('Triche, T. J., Weisenberger, D. J., Van Den Berg, D., Laird, P. W., & Siegmund, K. D.', 2013, 'Low-level processing of Illumina Infinium DNA Methylation BeadArrays', 'Nucleic Acids Research, 41(7), e90', '10.1093/nar/gkt090'),
@@ -575,6 +582,8 @@ def toolBibliographyText() {
         missmethyl: referenceHtml('Maksimovic, J., Oshlack, A., & Phipson, B.', 2021, 'Gene set enrichment analysis for genome-wide DNA methylation data', 'Genome Biology, 22, 173', '10.1186/s13059-021-02388-x'),
         mccartney2018: referenceHtml('McCartney, D. L., Hillary, R. F., Stevenson, A. J., et al.', 2018, 'Epigenetic prediction of complex traits and death', 'Genome Biology, 19, 136', '10.1186/s13059-018-1514-1'),
         stevenson2021: referenceHtml('Stevenson, A. J., Gadd, D. A., Hillary, R. F., et al.', 2021, 'Creating and validating a DNA methylation-based proxy for interleukin-6', 'The Journals of Gerontology: Series A, 76(12), 2284-2292', '10.1093/gerona/glab046'),
+        bland1986: referenceHtml('Bland, J. M., & Altman, D. G.', 1986, 'Statistical methods for assessing agreement between two methods of clinical measurement', 'Lancet, 1(8476), 307-310', '10.1016/S0140-6736(86)90837-8'),
+        shrout1979: referenceHtml('Shrout, P. E., & Fleiss, J. L.', 1979, 'Intraclass correlations: uses in assessing rater reliability', 'Psychological Bulletin, 86(2), 420-428', '10.1037/0033-2909.86.2.420'),
         multiqc: referenceHtml('Ewels, P., Magnusson, M., Lundin, S., & Käller, M.', 2016, 'MultiQC: summarize analysis results for multiple tools and samples in a single report', 'Bioinformatics, 32(19), 3047-3048', '10.1093/bioinformatics/btw354')
     ]
     def detection_refs = params.minfi_detection == 'nonspecific' ? ['heiss2019'] : []
@@ -584,16 +593,17 @@ def toolBibliographyText() {
         minfi: ['minfi', 'minfi_epic'] + minfi_norm_refs[params.minfi_norm] + detection_refs,
         enmix: ['minfi', 'enmix', 'relic', 'rcp'] + detection_refs,
         combined: ['minfi', 'enmix', 'relic', 'rcp', 'sesame']
-    ][params.preprocessing] ?: []
+    ]
+    def comparison_keys = params.preprocessing == 'parallel' ? ['bland1986', 'shrout1979'] : []
     def qc_keys = params.skip_ewastools ? [] : ['ewastools']
     def cell_keys = params.tissue == 'blood' ? ['epidish', 'luo2023'] : []
     def clock_keys = params.skip_clocks ? [] : ['dnamethyage'] + (params.clocks.tokenize(',').contains('DunedinPACE') ? ['dunedinpace'] : [])
     def exploration_keys = (params.skip_dnam_scores ? [] : ['mccartney2018', 'stevenson2021']) + ['lehne2015'] + (params.n_pcs == 'auto' ? ['rmt'] : [])
     def ewas_keys = params.models ? ['limma', 'bacon', 'mansell2019', 'galwey2009'] + (params.tissue == 'blood' && !params.skip_cell_ewas ? ['celldmc'] : []) + (params.skip_dmr ? [] : ['dmrcate', 'dmrff']) + (params.skip_enrichment ? [] : ['missmethyl']) : []
-    return (keys + qc_keys + ['peters2024', 'zhou2017'] + cell_keys + clock_keys + exploration_keys + ewas_keys + ['multiqc']).unique().collect { key -> refs[key] }.join(' ')
+    return (methods.collectMany { method -> keys[method] } + comparison_keys + qc_keys + ['peters2024', 'zhou2017'] + cell_keys + clock_keys + exploration_keys + ewas_keys + ['multiqc']).unique().collect { key -> refs[key] }.join(' ')
 }
 
-def methodsDescriptionText(mqc_methods_yaml) {
+def methodsDescriptionText(mqc_methods_yaml, methods) {
     // Convert  to a named map so can be used as with familiar NXF ${workflow} variable syntax in the MultiQC YML file
     def meta = [:]
     meta.workflow = workflow.toMap()
@@ -616,8 +626,8 @@ def methodsDescriptionText(mqc_methods_yaml) {
     meta["command_text"] = workflow.commandLine.replaceAll(/ (--?[A-Za-z])/, ' \\\\\n    $1')
 
     // Tool references
-    meta["tool_citations"] = toolCitationText()
-    meta["tool_bibliography"] = toolBibliographyText()
+    meta["tool_citations"] = toolCitationText(methods)
+    meta["tool_bibliography"] = toolBibliographyText(methods)
 
 
     def methods_text = mqc_methods_yaml.text

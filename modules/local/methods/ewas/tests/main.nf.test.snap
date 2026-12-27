@@ -1,0 +1,116 @@
+{
+    "two methods": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        [
+                            "methods_ewas_score_hits.tsv.gz:md5,e1bb49720a72068a9737eb3f9ec0d99f",
+                            "methods_ewas_score_methods.tsv:md5,d26e38b57c885caba4d72652a7652504",
+                            "methods_ewas_score_pairs.tsv:md5,4c36d7358cb6aa949245a80a47c05fdd"
+                        ]
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "methods_ewas_score_mqc.tsv:md5,a26ae811106c82c4c3405ea63128c521"
+                    ]
+                ],
+                "2": [
+                    "versions.yml:md5,7ec588ba4a53a32bf8c1a73b1e1007c1"
+                ],
+                "multiqc": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "methods_ewas_score_mqc.tsv:md5,a26ae811106c82c4c3405ea63128c521"
+                    ]
+                ],
+                "tables": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        [
+                            "methods_ewas_score_hits.tsv.gz:md5,e1bb49720a72068a9737eb3f9ec0d99f",
+                            "methods_ewas_score_methods.tsv:md5,d26e38b57c885caba4d72652a7652504",
+                            "methods_ewas_score_pairs.tsv:md5,4c36d7358cb6aa949245a80a47c05fdd"
+                        ]
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,7ec588ba4a53a32bf8c1a73b1e1007c1"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-27T21:25:40.416695454",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    },
+    "two methods - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        [
+                            "methods_ewas_score_hits.tsv.gz:md5,13239fc061eb069206447794dd895dc0",
+                            "methods_ewas_score_methods.tsv:md5,030b1184817c8ad25f0d9454fd08df4e",
+                            "methods_ewas_score_pairs.tsv:md5,d2fd7f5e74393ac11449bb38f82f7fa9"
+                        ]
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "methods_ewas_score_mqc.tsv:md5,6ba6c942d8344a78db3726bfaac690a5"
+                    ]
+                ],
+                "2": [
+                    "versions.yml:md5,d15f49c87f3db5609433b0d2ce5a05d5"
+                ],
+                "multiqc": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "methods_ewas_score_mqc.tsv:md5,6ba6c942d8344a78db3726bfaac690a5"
+                    ]
+                ],
+                "tables": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        [
+                            "methods_ewas_score_hits.tsv.gz:md5,13239fc061eb069206447794dd895dc0",
+                            "methods_ewas_score_methods.tsv:md5,030b1184817c8ad25f0d9454fd08df4e",
+                            "methods_ewas_score_pairs.tsv:md5,d2fd7f5e74393ac11449bb38f82f7fa9"
+                        ]
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,d15f49c87f3db5609433b0d2ce5a05d5"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-27T21:25:44.718970983",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    }
+}

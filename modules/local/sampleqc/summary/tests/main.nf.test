@@ -31,7 +31,8 @@ nextflow_process {
                     file("$testData/samples.tsv", checkIfExists: true),
                     file("$testData/preprocessing_qc.tsv", checkIfExists: true),
                     file("$testData/ewastools_qc.tsv", checkIfExists: true),
-                    file("$testData/snp_conflicts.tsv", checkIfExists: true)
+                    file("$testData/snp_conflicts.tsv", checkIfExists: true),
+                    []
                 ]
                 """
             }
@@ -72,7 +73,8 @@ nextflow_process {
                     file("$testData/samples.tsv", checkIfExists: true),
                     file("$testData/preprocessing_qc.tsv", checkIfExists: true),
                     file("$testData/ewastools_qc_genotypes.tsv", checkIfExists: true),
-                    file("$testData/snp_conflicts.tsv", checkIfExists: true)
+                    file("$testData/snp_conflicts.tsv", checkIfExists: true),
+                    []
                 ]
                 """
             }
@@ -103,6 +105,7 @@ nextflow_process {
                     file("$testData/samples.tsv", checkIfExists: true),
                     file("$testData/preprocessing_qc.tsv", checkIfExists: true),
                     [],
+                    [],
                     []
                 ]
                 """
@@ -124,6 +127,44 @@ nextflow_process {
         }
     }
 
+    // The SeSAMe table of the other tests, with the table of a second method: A1 fails only
+    // with minfi, minfi predicts another sex for A9, and A5 has more detected probes than A4
+    // over both methods
+    test("several preprocessing methods") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'sample_qc' ],
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/preprocessing_qc.tsv", checkIfExists: true),
+                    [],
+                    [],
+                    [ file("$testData/minfi_qc.tsv", checkIfExists: true) ]
+                ]
+                """
+            }
+        }
+
+        then {
+            def qc = path(process.out.qc[0][1]).readLines().collect { line -> line.split('\t', -1) as List }
+            def rows = qc.drop(1).collect { values -> [qc[0], values].transpose().collectEntries() }.collectEntries { row -> [row.sample, row] }
+            assertAll(
+                { assert process.success },
+                { assert rows.collectEntries { id, row -> [id, row.status] } == [A1: 'FAIL', A2: 'FAIL', A3: 'FAIL', A4: 'REPLICATE', A5: 'PASS', A6: 'EXCLUDED', A7: 'PASS', A8: 'PASS', A9: 'FAIL'] },
+                { assert rows.collectEntries { id, row -> [id, row.status_method] } == [A1: 'PASS', A2: 'FAIL', A3: 'FAIL', A4: 'PASS', A5: 'PASS', A6: 'EXCLUDED', A7: 'PASS', A8: 'PASS', A9: 'PASS'] },
+                { assert rows.A1.reasons == '12.0% of probes undetected (maximum 10.0%) (minfi)' },
+                { assert rows.A3.reasons == 'predicted sex male, reported female (sesame, minfi)' },
+                { assert rows.A9.reasons == 'predicted sex female, reported male (minfi)' },
+                { assert path(process.out.retained[0][1]).readLines() == ['A5', 'A7', 'A8'] },
+                { assert snapshot(process.out.qc, process.out.retained).match() }
+            )
+        }
+    }
+
     test("all checks - stub") {
 
         tag "fast"
@@ -137,6 +178,7 @@ nextflow_process {
                     [ id: 'sample_qc' ],
                     file("$testData/samples.tsv", checkIfExists: true),
                     file("$testData/preprocessing_qc.tsv", checkIfExists: true),
+                    [],
                     [],
                     []
                 ]

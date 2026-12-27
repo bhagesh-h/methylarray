@@ -1,0 +1,53 @@
+nextflow_pipeline {
+
+    name "Test pipeline - parallel preprocessing"
+    script "../main.nf"
+    tag "pipeline"
+    tag "pipeline_parallel"
+
+    // Stub run: every method has its own folder with the full analysis, the steps that do
+    // not depend on the method run once, and the comparison has a folder of its own. The
+    // module tests of methods/concordance and methods/ewas check the comparison itself.
+    test("-profile test --preprocessing parallel - stub") {
+
+        tag "fast"
+
+        options "-stub"
+
+        when {
+            params {
+                outdir                       = "$outputDir"
+                pipelines_testdata_base_path = TestData.basePath()
+                preprocessing                = 'parallel'
+                models                       = TestData.basePath() + 'pipeline/models_options_test.yml'
+                phenotypes                   = TestData.basePath() + 'pipeline/phenotypes_test.tsv'
+                meqtl                        = TestData.basePath() + 'modules/meqtl/prepare/meqtl.csv.gz'
+            }
+        }
+
+        then {
+            def methods = ['minfi', 'sesame', 'enmix', 'combined']
+            def tasks = workflow.trace.tasks().collect { task -> task.name.tokenize(' ')[0] }
+            def runs = { process -> tasks.count { name -> name == process || name.endsWith(":${process}") } }
+            def folder = { name -> getAllFilesFromDir("$outputDir/${name}", relative: true, includeDir: false).collect { f -> f.toString().replace(name, '<method>') } }
+            assertAll(
+                { assert workflow.success },
+                // shared steps once, the steps of the analysis once per method
+                { assert ['EWASTOOLS_QC', 'PROBES_ANNOTATE', 'MEQTL_PREPARE', 'KYCG_CACHE', 'SESAME_BUILDSE', 'METHODS_CONCORDANCE'].every { process -> runs(process) == 1 } },
+                { assert runs('MINFI_PREPROCESS') == 3 },
+                { assert ['SAMPLEQC_SUMMARY', 'PROBES_FILTER', 'EPIDISH_RPC', 'CLOCKS_COMPUTE', 'BIOMARKERS_ASSOCIATE', 'EWAS_SUMMARY'].every { process -> runs(process) == 4 } },
+                { assert runs('REPORT_QUARTO') == 5 && runs('MULTIQC') == 5 },
+                { assert runs('EWAS_LIMMA') == 4 * runs('METHODS_EWAS') && runs('METHODS_EWAS') > 0 },
+                { assert methods.every { method -> path("$outputDir/preprocessing/${method}/${method}_se").exists() } },
+                // the four method folders have the same files
+                { assert methods.collect { method -> folder(method) }.unique().size() == 1 },
+                { assert path("$outputDir/comparison/report/methods_comparison.html").exists() },
+                { assert ['clocks', 'ewas', 'probe_filter', 'report', 'multiqc'].every { step -> !file("$outputDir/${step}").exists() } },
+                { assert snapshot(
+                    removeNextflowVersion("$outputDir/pipeline_info/methylarray_software_mqc_versions.yml"),
+                    getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}', '*/report/figures/*'])
+                ).match() }
+            )
+        }
+    }
+}

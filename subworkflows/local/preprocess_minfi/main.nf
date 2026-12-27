@@ -1,6 +1,6 @@
 //
-// minfi-based preprocessing (routes minfi, enmix and combined): all arrays are
-// read together and written to one HDF5-backed SummarizedExperiment
+// minfi-based preprocessing (methods minfi, enmix and combined): all arrays are
+// read together and written to one HDF5-backed SummarizedExperiment per method
 //
 
 include { MINFI_PREPROCESS } from '../../../modules/local/minfi/preprocess'
@@ -10,8 +10,8 @@ workflow PREPROCESS_MINFI {
 
     take:
     ch_arrays    // channel: [ meta, idat_red, idat_grn ]
-    method       // string: minfi, enmix or combined
-    ch_sesame_se // channel: SeSAMe SummarizedExperiment directory (combined route), or [] otherwise
+    methods      // list: one or more of minfi, enmix and combined
+    ch_sesame_se // channel: SeSAMe SummarizedExperiment directory, for combined
 
     main:
     def ch_samples = sampleTable(ch_arrays, true)
@@ -20,11 +20,17 @@ workflow PREPROCESS_MINFI {
         .collect()
         .map { files -> [ files ] }
 
+    // Only combined waits for the SeSAMe result, whose masks it applies
+    def ch_method = channel.fromList(methods - 'combined').map { method -> [ method, [] ] }
+    if ('combined' in methods) {
+        ch_method = ch_method.mix(ch_sesame_se.map { se -> [ 'combined', se ] })
+    }
+
     MINFI_PREPROCESS(
         ch_samples
             .combine(ch_idats)
-            .combine(ch_sesame_se.map { se -> [ se ] })
-            .map { samples, idats, sesame_se -> [ [ id: method ], samples, idats, sesame_se ] }
+            .combine(ch_method)
+            .map { samples, idats, method, sesame_se -> [ [ id: method ], samples, idats, sesame_se ] }
     )
 
     emit:

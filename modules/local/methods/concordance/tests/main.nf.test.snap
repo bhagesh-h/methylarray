@@ -1,0 +1,156 @@
+{
+    "three methods": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "methods"
+                        },
+                        [
+                            "methods_arrays.tsv:md5,4d02d8cf80f7cd00fe4d4500c53e37a8",
+                            "methods_cpg_sets.tsv:md5,614a3df010a5fc1fc842b0af431a7e56",
+                            "methods_cpg_variability.tsv:md5,9d3021390ca73f0738a897c15550ae8b",
+                            "methods_cpgs.tsv.gz:md5,ff72264dfddf2ece311e589771ea1fc8",
+                            "methods_measures.tsv:md5,2cea7720b3829a176802e233dfb5f13b",
+                            "methods_overview.tsv:md5,cd5567293095d48ca96dbb3a3d79d9eb",
+                            "methods_pairs.tsv:md5,531fcf3f1b0d1579114cb3ee11b39d31",
+                            "methods_probes.tsv:md5,1cdf6f31bd6f2e56ff52724815aa5a9f",
+                            "methods_qc.tsv:md5,fa4ecc1f1547483ff822a276c1e56eae",
+                            "methods_replicates.tsv:md5,3bc8d461313fe8bee3b8bd3ec71100bb",
+                            "methods_values.tsv:md5,05d051e6963a5bc62d338d0cbcc06af0"
+                        ]
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "methods"
+                        },
+                        [
+                            "methods_measures_mqc.tsv:md5,9f2de6bcf2115354779ce573705e7690",
+                            "methods_overview_mqc.tsv:md5,71de4a63a8108cb04be01561275e9d60",
+                            "methods_pairs_mqc.tsv:md5,584e7ce6b285479f0cf88ae9de35cd94"
+                        ]
+                    ]
+                ],
+                "2": [
+                    "versions.yml:md5,a14a2527448c4e12226ead379a42883a"
+                ],
+                "multiqc": [
+                    [
+                        {
+                            "id": "methods"
+                        },
+                        [
+                            "methods_measures_mqc.tsv:md5,9f2de6bcf2115354779ce573705e7690",
+                            "methods_overview_mqc.tsv:md5,71de4a63a8108cb04be01561275e9d60",
+                            "methods_pairs_mqc.tsv:md5,584e7ce6b285479f0cf88ae9de35cd94"
+                        ]
+                    ]
+                ],
+                "tables": [
+                    [
+                        {
+                            "id": "methods"
+                        },
+                        [
+                            "methods_arrays.tsv:md5,4d02d8cf80f7cd00fe4d4500c53e37a8",
+                            "methods_cpg_sets.tsv:md5,614a3df010a5fc1fc842b0af431a7e56",
+                            "methods_cpg_variability.tsv:md5,9d3021390ca73f0738a897c15550ae8b",
+                            "methods_cpgs.tsv.gz:md5,ff72264dfddf2ece311e589771ea1fc8",
+                            "methods_measures.tsv:md5,2cea7720b3829a176802e233dfb5f13b",
+                            "methods_overview.tsv:md5,cd5567293095d48ca96dbb3a3d79d9eb",
+                            "methods_pairs.tsv:md5,531fcf3f1b0d1579114cb3ee11b39d31",
+                            "methods_probes.tsv:md5,1cdf6f31bd6f2e56ff52724815aa5a9f",
+                            "methods_qc.tsv:md5,fa4ecc1f1547483ff822a276c1e56eae",
+                            "methods_replicates.tsv:md5,3bc8d461313fe8bee3b8bd3ec71100bb",
+                            "methods_values.tsv:md5,05d051e6963a5bc62d338d0cbcc06af0"
+                        ]
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,a14a2527448c4e12226ead379a42883a"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-27T21:25:45.064765415",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    },
+    "three methods - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "methods"
+                        },
+                        [
+                            "methods_arrays.tsv:md5,3a6fd3ef9394efd432419b3104389683",
+                            "methods_cpg_sets.tsv:md5,3a6fd3ef9394efd432419b3104389683",
+                            "methods_cpg_variability.tsv:md5,3a6fd3ef9394efd432419b3104389683",
+                            "methods_cpgs.tsv.gz:md5,13239fc061eb069206447794dd895dc0",
+                            "methods_measures.tsv:md5,3a6fd3ef9394efd432419b3104389683",
+                            "methods_overview.tsv:md5,3a6fd3ef9394efd432419b3104389683",
+                            "methods_pairs.tsv:md5,3a6fd3ef9394efd432419b3104389683",
+                            "methods_probes.tsv:md5,3a6fd3ef9394efd432419b3104389683",
+                            "methods_qc.tsv:md5,3a6fd3ef9394efd432419b3104389683",
+                            "methods_replicates.tsv:md5,3a6fd3ef9394efd432419b3104389683",
+                            "methods_values.tsv:md5,3a6fd3ef9394efd432419b3104389683"
+                        ]
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "methods"
+                        },
+                        "methods_overview_mqc.tsv:md5,0fe0fce77f4ce36286170fd9c0be83ac"
+                    ]
+                ],
+                "2": [
+                    "versions.yml:md5,da039182c5766dab1b437dab5afdf3b5"
+                ],
+                "multiqc": [
+                    [
+                        {
+                            "id": "methods"
+                        },
+                        "methods_overview_mqc.tsv:md5,0fe0fce77f4ce36286170fd9c0be83ac"
+                    ]
+                ],
+                "tables": [
+                    [
+                        {
+                            "id": "methods"
+                        },
+                        [
+                            "methods_arrays.tsv:md5,3a6fd3ef9394efd432419b3104389683",
+                            "methods_cpg_sets.tsv:md5,3a6fd3ef9394efd432419b3104389683",
+                            "methods_cpg_variability.tsv:md5,3a6fd3ef9394efd432419b3104389683",
+                            "methods_cpgs.tsv.gz:md5,13239fc061eb069206447794dd895dc0",
+                            "methods_measures.tsv:md5,3a6fd3ef9394efd432419b3104389683",
+                            "methods_overview.tsv:md5,3a6fd3ef9394efd432419b3104389683",
+                            "methods_pairs.tsv:md5,3a6fd3ef9394efd432419b3104389683",
+                            "methods_probes.tsv:md5,3a6fd3ef9394efd432419b3104389683",
+                            "methods_qc.tsv:md5,3a6fd3ef9394efd432419b3104389683",
+                            "methods_replicates.tsv:md5,3a6fd3ef9394efd432419b3104389683",
+                            "methods_values.tsv:md5,3a6fd3ef9394efd432419b3104389683"
+                        ]
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,da039182c5766dab1b437dab5afdf3b5"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-27T21:25:48.955273575",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    }
+}

@@ -14,12 +14,12 @@ input:
   - ch_arrays:
       type: channel
       description: "[ meta, idat_red, idat_grn ]"
-  - method:
-      type: string
-      description: "minfi, enmix or combined"
+  - methods:
+      type: list
+      description: "one or more of minfi, enmix and combined"
   - ch_sesame_se:
       type: channel
-      description: "SeSAMe SummarizedExperiment directory (combined route), or [] otherwise"
+      description: "SeSAMe SummarizedExperiment directory, for combined"
 output:
   - se:
       type: channel
