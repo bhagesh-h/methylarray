@@ -1,0 +1,121 @@
+name: ewas_lookup
+description: The hits of an association model against the CpGs of clocks, scores and supplied sets, an external association study and CpG and gene expression pairs
+keywords:
+  - dna methylation
+  - ewas
+  - replication
+  - eqtm
+tools:
+  - data.table:
+      description: Fast reading and joining of large tables
+      homepage: https://r-datatable.com
+      documentation: https://rdatatable.gitlab.io/data.table/
+      licence: ["MPL-2.0"]
+input:
+  - - meta:
+        type: map
+        description: Groovy Map with the model name as id
+    - stats:
+        type: file
+        description: Statistics of every CpG from EWAS_LIMMA
+        pattern: "*.tsv.gz"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+    - annotation:
+        type: file
+        description: Probe annotation (cpg_id, epicv1_id, hm450_id)
+        pattern: "*.tsv.gz"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+    - clocks_weights:
+        type: file
+        description: CpG weights of the clocks (clock, cpg), or []
+        pattern: "*.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+    - scores_weights:
+        type: file
+        description: CpG weights of the DNA methylation scores (score, cpg), or []
+        pattern: "*.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+    - external:
+        type: file
+        description: External association study (cpg, effect or z, and optionally p and label), or []
+        pattern: "*.{csv,tsv,txt}{,.gz}"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+    - cpg_sets:
+        type: file
+        description: CpG sets as GMT or as a table (set, cpg), or []
+        pattern: "*.{csv,tsv,txt,gmt}{,.gz}"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+    - eqtm:
+        type: file
+        description: CpG and gene expression pairs (cpg, gene, and optionally effect, p and cistrans), or []
+        pattern: "*.{csv,tsv,txt}{,.gz}"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+output:
+  sets:
+    - - meta:
+          type: map
+          description: Groovy Map with the model name as id
+      - "${prefix}_sets.tsv":
+          type: file
+          description: Fisher's exact test of the hits in every set, for all hits and by direction
+          pattern: "*_sets.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  external:
+    - - meta:
+          type: map
+          description: Groovy Map with the model name as id
+      - "${prefix}_external.tsv":
+          type: file
+          description: Agreement with the external study and replication of its hits
+          pattern: "*_external.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  external_cpgs:
+    - - meta:
+          type: map
+          description: Groovy Map with the model name as id
+      - "${prefix}_external_cpgs.tsv.gz":
+          type: file
+          description: The CpGs in both studies, with the statistics of both
+          pattern: "*_external_cpgs.tsv.gz"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  eqtm:
+    - - meta:
+          type: map
+          description: Groovy Map with the model name as id
+      - "${prefix}_eqtm.tsv":
+          type: file
+          description: Hits with an expression pair, one row per hit and gene
+          pattern: "*_eqtm.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  eqtm_summary:
+    - - meta:
+          type: map
+          description: Groovy Map with the model name as id
+      - "${prefix}_eqtm_summary.tsv":
+          type: file
+          description: Hits with an expression pair against all tested CpGs
+          pattern: "*_eqtm_summary.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software versions
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"

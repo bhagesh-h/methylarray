@@ -13,6 +13,7 @@ include { CLOCKS                 } from '../subworkflows/local/clocks'
 include { DNAM_SCORE             } from '../subworkflows/local/dnam_scores'
 include { EXPLORATION            } from '../subworkflows/local/exploration'
 include { EWAS                   } from '../subworkflows/local/ewas'
+include { EWAS_LOOKUP            } from '../modules/local/ewas/lookup'
 include { DMR                    } from '../subworkflows/local/dmr'
 include { ENRICHMENT             } from '../subworkflows/local/enrichment'
 include { EXPORT_GEO             } from '../modules/local/export/geo'
@@ -115,7 +116,7 @@ workflow METHYLARRAY {
             PROBE_FILTER.out.annotation.map { annotation -> [ [ id: 'meqtl' ], file(params.meqtl, checkIfExists: true), annotation ] }
         )
         ch_meqtl_cpgs = MEQTL_PREPARE.out.cpgs.map { _meta, f -> f }
-        ch_report_files = ch_report_files.mix(MEQTL_PREPARE.out.summary.map { _meta, f -> f })
+        ch_report_files = ch_report_files.mix(MEQTL_PREPARE.out.summary.map { _meta, f -> f }, MEQTL_PREPARE.out.cpgs.map { _meta, f -> f })
         ch_multiqc_files = ch_multiqc_files.mix(MEQTL_PREPARE.out.multiqc.map { _meta, f -> f })
     }
 
@@ -123,11 +124,13 @@ workflow METHYLARRAY {
     // SUBWORKFLOW: Epigenetic clocks
     //
     def ch_clocks = channel.value([])
+    def ch_clocks_weights = channel.value([])
     def ch_clocks_robust = channel.value([])
     if (!params.skip_clocks) {
         CLOCKS(ch_arrays, PROBE_FILTER.out.se, SAMPLE_QC.out.retained, PROBE_FILTER.out.annotation, ch_cell_fractions, ch_meqtl_cpgs,
             params.dnamethyage_source, params.dunedinpace_source)
         ch_clocks = CLOCKS.out.clocks.map { _meta, f -> f }
+        ch_clocks_weights = CLOCKS.out.weights.map { _meta, f -> f }
         if (params.meqtl) {
             ch_report_files = ch_report_files.mix(CLOCKS.out.robust.map { _meta, f -> f })
             // optional output: an empty channel would hold back every step that combines it
@@ -142,9 +145,11 @@ workflow METHYLARRAY {
     // SUBWORKFLOW: DNA methylation scores (smoking, alcohol, BMI, IL-6)
     //
     def ch_dnam_scores = channel.value([])
+    def ch_scores_weights = channel.value([])
     if (!params.skip_dnam_scores) {
         DNAM_SCORE(ch_route_se, SAMPLE_QC.out.retained, PROBE_FILTER.out.annotation)
         ch_dnam_scores = DNAM_SCORE.out.scores.map { _meta, scores -> scores }
+        ch_scores_weights = DNAM_SCORE.out.weights.map { _meta, f -> f }
         ch_multiqc_files = ch_multiqc_files.mix(DNAM_SCORE.out.multiqc.map { _meta, table -> table })
         ch_report_files = ch_report_files.mix(DNAM_SCORE.out.scores.map { _meta, f -> f }, DNAM_SCORE.out.coverage.map { _meta, f -> f },
             DNAM_SCORE.out.weights.map { _meta, f -> f })
@@ -213,7 +218,29 @@ workflow METHYLARRAY {
     ch_multiqc_files = ch_multiqc_files.mix(EWAS.out.multiqc)
     ch_report_files = ch_report_files.mix(EWAS.out.summary, EWAS.out.stats.map { _meta, f -> f }, EWAS.out.top.map { _meta, f -> f },
         EWAS.out.design_check.map { _meta, f -> f }, EWAS.out.cells.map { _meta, f -> f }, EWAS.out.cells_summary, EWAS.out.meqtl,
-        EWAS.out.characteristics.map { _meta, f -> f }, EWAS.out.missing.map { _meta, f -> f }, EWAS.out.comparison)
+        EWAS.out.characteristics.map { _meta, f -> f }, EWAS.out.missing.map { _meta, f -> f }, EWAS.out.comparison,
+        EWAS.out.options.map { _meta, files -> files }.flatten())
+
+    //
+    // MODULE: the hits of every model against the CpGs of the clocks and scores, an
+    // external study (--external_ewas), CpG sets (--cpg_sets) and gene expression (--eqtm)
+    //
+    EWAS_LOOKUP(
+        EWAS.out.stats
+            .combine(PROBE_FILTER.out.annotation)
+            .combine(ch_clocks_weights.map { f -> [ f ] })
+            .combine(ch_scores_weights.map { f -> [ f ] })
+            .map { meta, stats, annotation, clocks, scores ->
+                [
+                    meta, stats, annotation, clocks, scores,
+                    params.external_ewas ? file(params.external_ewas, checkIfExists: true) : [],
+                    params.cpg_sets ? file(params.cpg_sets, checkIfExists: true) : [],
+                    params.eqtm ? file(params.eqtm, checkIfExists: true) : [],
+                ]
+            }
+    )
+    ch_report_files = ch_report_files.mix(EWAS_LOOKUP.out.sets.map { _meta, f -> f }, EWAS_LOOKUP.out.external.map { _meta, f -> f },
+        EWAS_LOOKUP.out.external_cpgs.map { _meta, f -> f }, EWAS_LOOKUP.out.eqtm.map { _meta, f -> f }, EWAS_LOOKUP.out.eqtm_summary.map { _meta, f -> f })
 
     //
     // SUBWORKFLOW: Differentially methylated regions of every model

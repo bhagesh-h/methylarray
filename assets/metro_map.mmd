@@ -76,11 +76,13 @@ graph LR
         models_in[ ]
         limma[limma]
         bacon[bacon]
+        lookup[known CpGs]
         ewas_out[ ]
 
         models_in -->|minfi,sesame,enmix,combined| limma
         limma -->|minfi,sesame,enmix,combined| bacon
-        bacon -->|minfi,sesame,enmix,combined| ewas_out
+        bacon -->|minfi,sesame,enmix,combined| lookup
+        lookup -->|minfi,sesame,enmix,combined| ewas_out
     end
 
     subgraph regions [Regions and enrichment]

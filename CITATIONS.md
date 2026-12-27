@@ -328,6 +328,20 @@ This file is the single reference list for the pipeline. The README, the documen
 
   > Kirmani S, Huan T, Van Amburg JC, et al. Epigenome-wide DNA methylation association study of CHIP provides insight into perturbed gene regulation. Nat Commun. 2025;16:4678.
 
+- [Meta-analysis of strata: Cochran's Q](https://doi.org/10.2307/3001666)
+
+  > Cochran WG. The combination of estimates from different experiments. Biometrics. 1954;10(1):101-129.
+
+- [Meta-analysis of strata: I squared](https://doi.org/10.1136/bmj.327.7414.557)
+
+  > Higgins JPT, Thompson SG, Deeks JJ, Altman DG. Measuring inconsistency in meta-analyses. BMJ. 2003;327(7414):557-560.
+
+- [EWAS Catalog](https://doi.org/10.12688/wellcomeopenres.17598.2)
+
+  > Battram T, Yousefi P, Crawford G, et al. The EWAS Catalog: a database of epigenome-wide association studies. Wellcome Open Res. 2022;7:41.
+
+  A source of CpG sets described in the usage documentation (`--cpg_sets`); the pipeline does not ship it.
+
 ## Differentially methylated regions and enrichment
 
 - [DMRcate](https://doi.org/10.1186/1756-8935-8-6)

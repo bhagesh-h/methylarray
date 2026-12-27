@@ -153,6 +153,66 @@ output:
           pattern: "*_summary.json"
           ontologies:
             - edam: http://edamontology.org/format_3464
+  top_values:
+    - - meta:
+          type: map
+          description: Groovy Map with the model name as id
+      - "${prefix}_top_values.tsv":
+          type: file
+          description: Quantiles of the beta values of the top CpGs per trait group (groups of at least 10 arrays)
+          pattern: "*_top_values.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  sensitivity:
+    - - meta:
+          type: map
+          description: Groovy Map with the model name as id
+      - "${prefix}_sensitivity*":
+          type: file
+          description: Hits of the model in fits with other cell covariates, and the t statistics of both for the hits and every 100th other CpG (model key sensitivity)
+          pattern: "*_sensitivity*"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  strata:
+    - - meta:
+          type: map
+          description: Groovy Map with the model name as id
+      - "${prefix}_{strata,strata_top}.tsv":
+          type: file
+          description: Arrays, lambda and hits per stratum, and the estimates of the top CpGs in every stratum (model key stratify_by)
+          pattern: "*_{strata,strata_top}.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  meta_analysis:
+    - - meta:
+          type: map
+          description: Groovy Map with the model name as id
+      - "${prefix}_meta.tsv.gz":
+          type: file
+          description: Fixed-effect meta-analysis of the strata for every CpG, with heterogeneity
+          pattern: "*_meta.tsv.gz"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  strata_stats:
+    - - meta:
+          type: map
+          description: Groovy Map with the model name as id
+      - "strata/*.tsv.gz":
+          type: file
+          description: Statistics of every CpG in one stratum
+          pattern: "strata/*.tsv.gz"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  dose:
+    - - meta:
+          type: map
+          description: Groovy Map with the model name as id
+      - "${prefix}_dose.tsv":
+          type: file
+          description: The hits against a continuous measure outside the reference group (model key dose)
+          pattern: "*_dose.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
   versions:
     - versions.yml:
         type: file

@@ -55,6 +55,7 @@ workflow EWAS {
     characteristics = EWAS_LIMMA.out.characteristics // channel: [ meta, baseline characteristics per model ]
     missing  = EWAS_LIMMA.out.missing  // channel: [ meta, arrays per combination of missing model variables ]
     cells    = EWAS_LIMMA.out.cells    // channel: [ meta, cell-type-specific statistics per model ]
+    options  = EWAS_LIMMA.out.top_values.mix(EWAS_LIMMA.out.sensitivity, EWAS_LIMMA.out.strata, EWAS_LIMMA.out.meta_analysis, EWAS_LIMMA.out.dose) // channel: [ meta, tables of the top CpGs and of the options of a model ]
     summary = EWAS_SUMMARY.out.summary // channel: summary table across models
     multiqc = EWAS_SUMMARY.out.multiqc // channel: MultiQC table
     meqtl   = EWAS_SUMMARY.out.meqtl   // channel: hits with a cis-meQTL per model (header only without --meqtl)

@@ -332,7 +332,7 @@ def validateModels(models, samplesheet_rows, phenotype_columns) {
     def problems = []
     def resolved = entries.collect { entry ->
         def model = defaults + entry
-        def named = [ model.trait ] + model.covariates.findAll { covariate -> !covariate.startsWith('@') } + [ model.block, model.subset?.column ]
+        def named = [ model.trait ] + model.covariates.findAll { covariate -> !covariate.startsWith('@') } + [ model.block, model.subset?.column, model.stratify_by, model.dose ]
         def missing = named.findAll { column -> column != null && !(column in available) && !isDerivedCovariate(column) }.unique()
         if (missing) {
             problems << "model '${model.name}' uses columns that are not in the samplesheet, the phenotype table or the derived covariates: ${missing.join(', ')}"
@@ -347,6 +347,18 @@ def validateModels(models, samplesheet_rows, phenotype_columns) {
         }
         if (model.block == 'replicate_group' && params.replicate_handling == 'one_per_donor') {
             problems << "model '${model.name}' has replicate_group as its block, but only one array per replicate group is analysed (set --replicate_handling all, or remove the block)"
+        }
+        if (model.stratify_by && model.stratify_by == model.trait) {
+            problems << "model '${model.name}' is stratified by its own trait '${model.trait}'"
+        }
+        if (model.dose && model.trait_type == 'continuous') {
+            problems << "model '${model.name}' has a dose, which needs a binary or categorical trait (the measure is tested outside the reference group)"
+        }
+        if (model.dose && model.dose == model.trait) {
+            problems << "model '${model.name}' uses its trait '${model.trait}' as the dose"
+        }
+        if (model.sensitivity && params.tissue != 'blood') {
+            problems << "model '${model.name}' has sensitivity fits, which need the blood cell fractions (--tissue blood)"
         }
         return model
     }
