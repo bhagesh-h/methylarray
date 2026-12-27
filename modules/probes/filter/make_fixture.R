@@ -50,3 +50,33 @@ anno[["epicv1_probe"]] <- anno[["probe_id"]] %in% c("cg00000002_TC12", "cg000000
 con <- gzfile(file.path(out, "annotation_epicv1.tsv.gz"), "w")
 write.table(anno, con, sep = "\t", quote = FALSE, row.names = FALSE, na = "")
 close(con)
+# SNP-like CpGs (snp_like_*): 60 arrays and eight probes; the first two follow the genotypes of a common variant
+set.seed(1)
+n <- 60
+samples <- sprintf("A%02d", seq_len(n))
+genotype <- rep(0:2, c(18, 28, 14))
+near <- function(centre, sd = 0.02) pmin(pmax(rnorm(n, centre, sd), 0.01), 0.99)
+beta <- rbind(
+    cg00000001_TC11 = near(c(0.08, 0.5, 0.92)[genotype + 1]),
+    cg00000002_TC11 = near(c(0.1, 0.5, 0.88)[sample(genotype) + 1]),     # with missing values and an outlier
+    cg00000003_TC11 = seq(0.1, 0.9, length.out = n),                     # continuous
+    cg00000004_TC11 = near(rep(c(0.1, 0.9), each = n / 2)),              # two groups
+    cg00000005_TC11 = near(rep(c(0.1, 0.35, 0.95), each = n / 3)),       # uneven gaps
+    cg00000006_TC11 = near(rep(c(0.3, 0.45, 0.6), each = n / 3), 0.01),  # small span
+    cg00000007_TC11 = near(rep(0.5, n)),
+    cg00000008_TC11 = near(c(0.08, 0.5, 0.92)[genotype + 1])             # chrX
+)
+colnames(beta) <- samples
+beta["cg00000002_TC11", 1:2] <- NA
+beta["cg00000002_TC11", which.min(abs(beta["cg00000002_TC11", ] - 0.5))] <- 0.62
+beta <- round(beta, 4)
+detp <- matrix(0.001, nrow = nrow(beta), ncol = n, dimnames = dimnames(beta))
+saveHDF5SummarizedExperiment(SummarizedExperiment(assays = list(beta = beta, beta_unmasked = beta, detp = detp), colData = DataFrame(sample = samples, row.names = samples),
+    rowData = DataFrame(probe_id = rownames(beta), cpg_id = sub("_.*", "", rownames(beta)), row.names = rownames(beta))),
+    dir = file.path(out, "snp_like_se"), replace = TRUE)
+writeLines(samples, file.path(out, "snp_like_retained.txt"))
+anno <- data.frame(probe_id = rownames(beta), cpg_id = sub("_.*", "", rownames(beta)), probe_type = "cg", chr = c(rep("chr1", 7), "chrX"), pos = 100L * seq_len(8), gene = "GENE",
+    replicate_group_size = 1L, ch_wgbs = FALSE, ch_blat = FALSE, mismatch_pos = FALSE, zhou_general = FALSE, zhou_uncorr_titration = FALSE, snp_common_1pt = FALSE)
+con <- gzfile(file.path(out, "snp_like_annotation.tsv.gz"), "w")
+write.table(anno, con, sep = "\t", quote = FALSE, row.names = FALSE, na = "")
+close(con)
