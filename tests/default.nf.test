@@ -37,6 +37,8 @@ nextflow_pipeline {
                 // one array of the technical replicate pair is set aside, the others are analysed
                 { assert rows.findAll { id, row -> row.status == 'REPLICATE' }.keySet() == ['CALERIE_1'] as Set },
                 { assert rows.values().every { row -> row.status in ['PASS', 'FLAG', 'REPLICATE'] } },
+                // the four arrays of one BeadChip miss a bisulfite conversion control, so the reason names the BeadChip
+                { assert rows.values().count { row -> row.reasons.contains('in 4 of 4 arrays of BeadChip 207059430159') } == 4 },
                 // the technical replicate pair has one genotype, the other arrays their own
                 { assert rows.CALERIE_1.inferred_donor == rows.CALERIE_1_rep.inferred_donor },
                 { assert rows.values().collect { row -> row.inferred_donor }.unique().size() == 5 },

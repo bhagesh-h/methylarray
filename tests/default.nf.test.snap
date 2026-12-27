@@ -252,7 +252,7 @@
                 "multiqc_pca_scree_plot.txt:md5,b189e8404e8093e203529a5d042e5072",
                 "multiqc_probe_attrition_plot.txt:md5,46f4201cdadb27ee8dfbba1754c53f65",
                 "multiqc_sample_qc_sex_plot.txt:md5,3958dad932ec2f8d973b220a49899fb8",
-                "multiqc_sample_qc_status.txt:md5,16ed65a2f66cb94b25494c8cdb3eb57e",
+                "multiqc_sample_qc_status.txt:md5,db26b2e6d33803a4198857d1aef45510",
                 "multiqc_snp_genotypes.txt:md5,e62a0856cca57b3d9e2fe9bce81f448d",
                 "multiqc_snp_relatedness.txt:md5,ddc63cc6bf94bd9bc4a7c368e8da4a2f",
                 "minfi_filtered_attrition.tsv:md5,90adb4cac6468abf1c975db3267a9e57",
@@ -265,7 +265,7 @@
                 "ewastools_snp_histograms.tsv:md5,27f543795f1b25d91e9e29e342e744e8",
                 "ewastools_snp_summary.tsv:md5,b3cdc6206d990ebcff4a4a5754b02500",
                 "minfi_qc.tsv:md5,2f9dfbad528b3c208c4a5410a5a71220",
-                "sample_qc.tsv:md5,d71c392644eaa434ea7079613d824317",
+                "sample_qc.tsv:md5,cc1059dc3e4834ef7ca53d280a9fe095",
                 "sample_qc_retained.txt:md5,70e2358db9b447df762dca5a04ba77d3"
             ]
         ],
