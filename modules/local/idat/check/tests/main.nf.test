@@ -1,0 +1,114 @@
+nextflow_process {
+
+    name "Test Process IDAT_CHECK"
+    script "../main.nf"
+    process "IDAT_CHECK"
+
+    def testData = new TestData("idat/check")
+    def geo = 'https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM8723nnn'
+
+    tag "modules"
+    tag "modules_local"
+    tag "idat"
+    tag "idat/check"
+
+    // Two public EPIC v2 arrays (GEO GSE286313) that are fine, and three arrays made from
+    // them: damaged has only the first 4,000 bytes of both files, half only those of the
+    // green file, and mixed has the red file of one array and the green file of the other
+
+    test("damaged and mixed files") {
+
+        when {
+            process {
+                """
+                def become = "$geo/GSM8723468/suppl/GSM8723468_207059430159_R01C01"
+                def calerie = "$geo/GSM8723484/suppl/GSM8723484_207805830137_R01C01"
+                def made = file("$outputDir/made")
+                made.mkdirs()
+                file(become + '_Red.idat.gz').copyTo(made.resolve('half_Red.idat.gz'))
+                file("$testData/damaged_Grn.idat.gz").copyTo(made.resolve('half_Grn.idat.gz'))
+                file(become + '_Red.idat.gz').copyTo(made.resolve('mixed_Red.idat.gz'))
+                file(calerie + '_Grn.idat.gz').copyTo(made.resolve('mixed_Grn.idat.gz'))
+                input[0] = [
+                    [ id: 'idat_unreadable' ],
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    [
+                        file(become + '_Red.idat.gz', checkIfExists: true),
+                        file(become + '_Grn.idat.gz', checkIfExists: true),
+                        file(calerie + '_Red.idat.gz', checkIfExists: true),
+                        file(calerie + '_Grn.idat.gz', checkIfExists: true),
+                        file("$testData/damaged_Red.idat.gz", checkIfExists: true),
+                        file("$testData/damaged_Grn.idat.gz", checkIfExists: true),
+                        made.resolve('half_Red.idat.gz'),
+                        made.resolve('half_Grn.idat.gz'),
+                        made.resolve('mixed_Red.idat.gz'),
+                        made.resolve('mixed_Grn.idat.gz')
+                    ]
+                ]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert path(process.out.unreadable[0][1]).readLines() == [
+                    'sample\treason',
+                    'damaged\tred and green IDAT files cannot be read (damaged or incomplete)',
+                    'half\tgreen IDAT file cannot be read (damaged or incomplete)',
+                    'mixed\tred and green IDAT files are from different arrays' ] },
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+
+    test("no readable array") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'idat_unreadable' ],
+                    file("$testData/samples_none.tsv", checkIfExists: true),
+                    [ file("$testData/damaged_Red.idat.gz", checkIfExists: true), file("$testData/damaged_Grn.idat.gz", checkIfExists: true) ]
+                ]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert (process.stdout + process.stderr).join('\n').contains('No array has a readable pair of IDAT files') }
+            )
+        }
+    }
+
+    test("damaged and mixed files - stub") {
+
+        tag "fast"
+
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'idat_unreadable' ],
+                    file("$testData/samples_none.tsv", checkIfExists: true),
+                    [ file("$testData/damaged_Red.idat.gz", checkIfExists: true), file("$testData/damaged_Grn.idat.gz", checkIfExists: true) ]
+                ]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+}

@@ -6,7 +6,7 @@ This file is the single reference list for the pipeline. The README, the documen
 
 - methylarray
 
-  > A Zenodo DOI will be minted at the first release. Until then, cite the GitHub repository and the exact version or commit you ran.
+  > Cite the archived release you ran: [10.5281/zenodo.24399752](https://doi.org/10.5281/zenodo.24399752) resolves to the latest version, and Zenodo lists the DOI of every version.
 
 ## Frameworks
 

@@ -12,6 +12,7 @@ include { ANALYSIS as ANALYSIS_SESAME   } from '../subworkflows/local/analysis'
 include { ANALYSIS as ANALYSIS_ENMIX    } from '../subworkflows/local/analysis'
 include { ANALYSIS as ANALYSIS_COMBINED } from '../subworkflows/local/analysis'
 include { COMPARE_METHODS               } from '../subworkflows/local/compare_methods'
+include { IDAT_CHECK                    } from '../modules/local/idat/check'
 include { PROBES_ANNOTATE               } from '../modules/local/probes/annotate'
 include { MEQTL_PREPARE                 } from '../modules/local/meqtl/prepare'
 include { CELLTYPES_REFERENCE           } from '../modules/local/celltypes/reference'
@@ -21,6 +22,7 @@ include { paramsSummaryMap              } from 'plugin/nf-schema'
 include { paramsSummaryMultiqc          } from '../subworkflows/nf-core/utils_nfcore_pipeline'
 include { softwareVersionsToYAML        } from '../subworkflows/nf-core/utils_nfcore_pipeline'
 include { methodsDescriptionText        } from '../subworkflows/local/utils_nfcore_methylarray_pipeline'
+include { sampleTable                   } from '../subworkflows/local/utils_nfcore_methylarray_pipeline'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -48,9 +50,31 @@ workflow METHYLARRAY {
     def ch_shared_report_files = channel.empty()
 
     //
-    // Arrays excluded in the samplesheet are left out of every step
+    // MODULE: Read every IDAT pair once. An array with damaged files gets the status FAIL
+    // with the reason in the sample QC, and the run goes on with the others
     //
-    def ch_arrays = ch_samplesheet.filter { meta, _idat_red, _idat_grn -> !meta.exclude }
+    def ch_included = ch_samplesheet.filter { meta, _idat_red, _idat_grn -> !meta.exclude }
+    IDAT_CHECK(
+        sampleTable(ch_included, true)
+            .combine(ch_included.map { _meta, idat_red, idat_grn -> [ idat_red, idat_grn ] }.collect().map { files -> [ files ] })
+            .map { samples, idats -> [ [ id: 'idat_unreadable' ], samples, idats ] }
+    )
+    def ch_unreadable = IDAT_CHECK.out.unreadable.map { _meta, table ->
+        table.readLines().drop(1).collectEntries { line -> line.split('\t', 2) as List }
+    }
+    ch_unreadable.subscribe { reasons ->
+        if (reasons) log.warn("${reasons.size()} array(s) with unreadable IDAT files get the status FAIL: ${reasons.collect { id, reason -> "${id} (${reason})" }.join(', ')}")
+    }
+    def ch_samplesheet_checked = ch_samplesheet
+        .combine(ch_unreadable.map { reasons -> [ reasons ] })
+        .map { meta, idat_red, idat_grn, reasons ->
+            [ reasons.containsKey(meta.id) ? meta + [ idat_error: reasons[meta.id] ] : meta, idat_red, idat_grn ]
+        }
+
+    //
+    // These arrays, and those excluded in the samplesheet, are left out of every step
+    //
+    def ch_arrays = ch_samplesheet_checked.filter { meta, _idat_red, _idat_grn -> !meta.exclude && !meta.idat_error }
 
     //
     // SUBWORKFLOW: Preprocessing, with one method or with several side by side
@@ -149,7 +173,7 @@ workflow METHYLARRAY {
         ANALYSIS_MINFI(
             'minfi', ch_se.filter { meta, _se -> meta.id == 'minfi' },
             ch_preprocessing_qc.filter { meta, _qc -> meta.id == 'minfi' }.map { _meta, qc -> qc }, otherTables(ch_preprocessing_qc, methods, 'minfi'),
-            ch_samplesheet, ch_phenotypes, ch_models, ch_ewastools_qc, ch_snp_conflicts, ch_controls, ch_annotation, ch_meqtl_cpgs, ch_celltypes, ch_kycg_cache
+            ch_samplesheet_checked, ch_phenotypes, ch_models, ch_ewastools_qc, ch_snp_conflicts, ch_controls, ch_annotation, ch_meqtl_cpgs, ch_celltypes, ch_kycg_cache
         )
         ch_report_files = ch_report_files.mix(ANALYSIS_MINFI.out.report_files.map { f -> [ 'minfi', f ] })
         ch_multiqc_files = ch_multiqc_files.mix(ANALYSIS_MINFI.out.multiqc_files.map { f -> [ 'minfi', f ] })
@@ -160,7 +184,7 @@ workflow METHYLARRAY {
         ANALYSIS_SESAME(
             'sesame', ch_se.filter { meta, _se -> meta.id == 'sesame' },
             ch_preprocessing_qc.filter { meta, _qc -> meta.id == 'sesame' }.map { _meta, qc -> qc }, otherTables(ch_preprocessing_qc, methods, 'sesame'),
-            ch_samplesheet, ch_phenotypes, ch_models, ch_ewastools_qc, ch_snp_conflicts, ch_controls, ch_annotation, ch_meqtl_cpgs, ch_celltypes, ch_kycg_cache
+            ch_samplesheet_checked, ch_phenotypes, ch_models, ch_ewastools_qc, ch_snp_conflicts, ch_controls, ch_annotation, ch_meqtl_cpgs, ch_celltypes, ch_kycg_cache
         )
         ch_report_files = ch_report_files.mix(ANALYSIS_SESAME.out.report_files.map { f -> [ 'sesame', f ] })
         ch_multiqc_files = ch_multiqc_files.mix(ANALYSIS_SESAME.out.multiqc_files.map { f -> [ 'sesame', f ] })
@@ -171,7 +195,7 @@ workflow METHYLARRAY {
         ANALYSIS_ENMIX(
             'enmix', ch_se.filter { meta, _se -> meta.id == 'enmix' },
             ch_preprocessing_qc.filter { meta, _qc -> meta.id == 'enmix' }.map { _meta, qc -> qc }, otherTables(ch_preprocessing_qc, methods, 'enmix'),
-            ch_samplesheet, ch_phenotypes, ch_models, ch_ewastools_qc, ch_snp_conflicts, ch_controls, ch_annotation, ch_meqtl_cpgs, ch_celltypes, ch_kycg_cache
+            ch_samplesheet_checked, ch_phenotypes, ch_models, ch_ewastools_qc, ch_snp_conflicts, ch_controls, ch_annotation, ch_meqtl_cpgs, ch_celltypes, ch_kycg_cache
         )
         ch_report_files = ch_report_files.mix(ANALYSIS_ENMIX.out.report_files.map { f -> [ 'enmix', f ] })
         ch_multiqc_files = ch_multiqc_files.mix(ANALYSIS_ENMIX.out.multiqc_files.map { f -> [ 'enmix', f ] })
@@ -182,7 +206,7 @@ workflow METHYLARRAY {
         ANALYSIS_COMBINED(
             'combined', ch_se.filter { meta, _se -> meta.id == 'combined' },
             ch_preprocessing_qc.filter { meta, _qc -> meta.id == 'combined' }.map { _meta, qc -> qc }, otherTables(ch_preprocessing_qc, methods, 'combined'),
-            ch_samplesheet, ch_phenotypes, ch_models, ch_ewastools_qc, ch_snp_conflicts, ch_controls, ch_annotation, ch_meqtl_cpgs, ch_celltypes, ch_kycg_cache
+            ch_samplesheet_checked, ch_phenotypes, ch_models, ch_ewastools_qc, ch_snp_conflicts, ch_controls, ch_annotation, ch_meqtl_cpgs, ch_celltypes, ch_kycg_cache
         )
         ch_report_files = ch_report_files.mix(ANALYSIS_COMBINED.out.report_files.map { f -> [ 'combined', f ] })
         ch_multiqc_files = ch_multiqc_files.mix(ANALYSIS_COMBINED.out.multiqc_files.map { f -> [ 'combined', f ] })

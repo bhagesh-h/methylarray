@@ -39,7 +39,8 @@ The pipeline is built for the **Infinium MethylationEPIC v2.0 BeadChip** and han
 
 1. Validate the samplesheet, phenotype table and model definitions against JSON schemas ([nf-schema](https://github.com/nextflow-io/nf-schema)) and against each other.
 2. Preprocess the arrays with one of four routes (see [Preprocessing options](#preprocessing-options)): [minfi](https://bioconductor.org/packages/minfi/) (default), [SeSAMe](https://bioconductor.org/packages/sesame/), [ENmix](https://bioconductor.org/packages/ENmix/) or a combined route. No array or probe is removed here; failed values are masked.
-3. Sample QC, with [ewastools](https://github.com/hhhh5/ewastools) for all checks except detection:
+3. Sample QC, with [ewastools](https://github.com/hhhh5/ewastools) for all checks except the first two:
+   - IDAT files that cannot be read (the run goes on without the array)
    - fraction of undetected probes, from the preprocessing route
    - Illumina BeadArray Controls Reporter metrics
    - predicted against reported sex

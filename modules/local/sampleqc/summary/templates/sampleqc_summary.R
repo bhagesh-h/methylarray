@@ -2,7 +2,8 @@
 #
 # Sample QC summary: joins the samplesheet, the preprocessing QC and the
 # ewastools QC (when it ran) and gives every array a status with its reasons:
-#   FAIL      detection failure, sex mismatch, SNP contamination or failed
+#   FAIL      unreadable IDAT files (column 'idat_error' of the sample table, not
+#             preprocessed), detection failure, sex mismatch, SNP contamination or failed
 #             bisulfite conversion (the converted controls give less signal than
 #             the unconverted ones in both probe designs, Infinium I and II)
 #   FLAG      control metrics below Illumina's thresholds, sex predictors that
@@ -57,6 +58,9 @@ absent <- setdiff(c("sample", "reported_sex", "replicate_group", "exclude", "sen
 if (length(absent) > 0) stop("The sample table has no column ", paste(absent, collapse = ", "))
 samples <- samples[order(samples[["sample"]]), , drop = FALSE]
 excluded <- tolower(samples[["exclude"]]) %in% "true"
+# Arrays with unreadable IDAT files are in no other table: FAIL with that reason
+idat_error <- if ("idat_error" %in% names(samples)) samples[["idat_error"]] else rep(NA_character_, nrow(samples))
+idat_error[excluded] <- NA
 
 # One table per method, this method first; per array the detected fraction and the predicted sex
 other_files <- sort(list.files("other_qc", full.names = TRUE))
@@ -100,7 +104,7 @@ conversion_failed <- vapply(failed_metrics, function(m) {
 conversion_missed <- vapply(failed_metrics, function(m) any(startsWith(m, "Bisulfite Conversion")), logical(1))
 chip <- samples[["sentrix_id"]]
 conversion_chip <- vapply(seq_len(nrow(samples)), function(i) {
-    same <- !excluded & chip %in% chip[i]
+    same <- !excluded & is.na(idat_error) & chip %in% chip[i]
     if (is.na(chip[i]) || !conversion_missed[i] || sum(conversion_missed[same]) < 2) return("")
     sprintf("bisulfite conversion controls below the threshold in %d of %d arrays of BeadChip %s", sum(conversion_missed[same]), sum(same), chip[i])
 }, character(1))
@@ -181,7 +185,11 @@ statuses <- rep("EXCLUDED", nrow(samples))
 status_method <- statuses
 reasons <- rep("excluded in the samplesheet", nrow(samples))
 sex_check <- rep(NA_character_, nrow(samples))
-for (i in which(!excluded)) {
+unreadable <- which(!is.na(idat_error))
+statuses[unreadable] <- "FAIL"
+status_method[unreadable] <- "FAIL"
+reasons[unreadable] <- idat_error[unreadable]
+for (i in setdiff(which(!excluded), unreadable)) {
     sex_check[i] <- check_sex(i, pre_sex)
     judged <- judge(i, names(pre))
     statuses[i] <- judged[1]

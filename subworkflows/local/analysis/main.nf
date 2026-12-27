@@ -27,7 +27,7 @@ workflow ANALYSIS {
     ch_route_se         // channel: [ meta, SummarizedExperiment directory ] of the preprocessing method
     ch_preprocessing_qc // channel: QC table of the preprocessing method
     ch_other_qc         // channel: list of the QC tables of the other preprocessing methods, or []
-    ch_samplesheet      // channel: [ meta, idat_red, idat_grn ] for every array, including excluded ones
+    ch_samplesheet      // channel: [ meta, idat_red, idat_grn ] for every array, including excluded ones and those with unreadable IDAT files (meta.idat_error)
     ch_phenotypes       // channel: phenotype table, or []
     ch_models           // channel: one map per validated model (empty without --models)
     ch_ewastools_qc     // channel: ewastools QC table, or []
@@ -41,7 +41,7 @@ workflow ANALYSIS {
     main:
     def ch_multiqc_files = channel.empty()
     def ch_report_files = channel.empty()
-    def ch_arrays = ch_samplesheet.filter { meta, _idat_red, _idat_grn -> !meta.exclude }
+    def ch_arrays = ch_samplesheet.filter { meta, _idat_red, _idat_grn -> !meta.exclude && !meta.idat_error }
 
     //
     // SUBWORKFLOW: Sample QC

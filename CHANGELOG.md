@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--ewas_correction` (`bacon` or `none`): the statistics that define the hits of the association models.
 - `--replicate_handling` (`one_per_donor` or `all`): how the arrays of one `replicate_group` enter the analysis.
 - The enrichment summary and the report record the KEGG release or last update, the date it was retrieved and the number of pathways.
+- Arrays with IDAT files that are damaged, incomplete or from two different arrays get the QC status `FAIL` with the reason, and the run goes on with the others. Before, one such file stopped the run.
 - The report says when a model holds the DNA methylation smoking score (`@smoking`), and how many CpGs of the score are hits.
 - The hits of every association model are compared with the CpGs of the clocks and scores (`EWAS_LOOKUP`), and optionally with CpG sets (`--cpg_sets`), an external association study (`--external_ewas`, `--external_ewas_p`) and gene expression pairs (`--eqtm`, `--eqtm_p`).
 - Model keys `sensitivity` (fits without cell fractions or with twelve cell types), `stratify_by` (one fit per stratum and a meta-analysis) and `dose` (the hits against a measure outside the reference group).
