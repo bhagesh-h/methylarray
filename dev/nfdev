@@ -13,7 +13,9 @@
 #   NFDEV_RUN_DIRS   colon-separated absolute paths of further output folders (optional)
 #   NFDEV_IMAGE      devkit image tag (default: methylarray-devkit:dev)
 #   NFDEV_APPTAINER_IMAGE  Apptainer devkit image tag (default: methylarray-apptainer-kit:dev)
-#   NFDEV_JAVA_OPTS  JVM options for Nextflow (default: -Xms512m -Xmx4g)
+#   NFDEV_JAVA_OPTS  JVM options for Nextflow (default: -Xms512m -Xmx4g); the network
+#                    timeouts of the CI tests are added, so a server that stops
+#                    answering fails a run instead of holding it
 #   NFDEV_DIND_IMAGE Docker-in-Docker daemon image (default: docker:29.9.3-dind)
 #   NFDEV_TASK_MEMORY_GB  memory cap in GB for all tasks of a run together (default: 28)
 #
@@ -228,7 +230,7 @@ run_in_devkit() {
         --workdir "${workdir}"
         --env HOME="${NFDEV_OUT_ROOT}/cache/home"
         --env NXF_HOME="${NFDEV_OUT_ROOT}/cache/nextflow"
-        --env NXF_OPTS="${NFDEV_JAVA_OPTS}"
+        --env NXF_OPTS="${NFDEV_JAVA_OPTS} -Dsun.net.client.defaultConnectTimeout=60000 -Dsun.net.client.defaultReadTimeout=300000"
         --env NXF_ANSI_LOG=false
         --env NFT_WORKDIR="${NFDEV_OUT_ROOT}/tests/nf-test"
         "${version_opts[@]}"

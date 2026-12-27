@@ -1,0 +1,60 @@
+name: biomarkers_mediation
+description: Causal mediation analysis of the exposure, mediator and outcome models named by the user, with bootstrap confidence intervals
+keywords:
+  - epigenetic clock
+  - mediation analysis
+  - bootstrap
+tools:
+  - mediation:
+      description: "R package for causal mediation analysis"
+      homepage: https://cran.r-project.org/package=mediation
+      documentation: https://cran.r-project.org/package=mediation
+      doi: "10.18637/jss.v059.i05"
+      licence: ["GPL-2.0-or-later"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with the id
+          e.g. [ id:'biomarkers' ]
+    - values:
+        type: file
+        description: Measures, cell values, covariates, age and sex of every array, from BIOMARKERS_ASSOCIATE
+        pattern: "*.values.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+    - phenotypes:
+        type: file
+        description: Phenotype table (sample and the phenotype columns)
+        pattern: "*.{csv,tsv}"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+    - mediation:
+        type: file
+        description: Mediation models (exposure, mediator, outcome, optional sex)
+        pattern: "*.{csv,tsv,txt}"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+output:
+  mediation:
+    - - meta:
+          type: map
+          description: Groovy Map with the id 'biomarkers'
+      - "${prefix}_mediation.tsv":
+          type: file
+          description: Mediated, direct and total effect and the share mediated of every model and stratum
+          pattern: "*_mediation.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software versions
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"

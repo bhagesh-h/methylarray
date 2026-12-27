@@ -10,7 +10,8 @@
 #   - agreement: Spearman correlation of every pair of accelerations and scores
 #   - cells: Spearman correlation of each cell lineage with each acceleration
 #     and score; each lineage against age, sex and every phenotype, with age and
-#     sex held (estimate in SD of the fraction)
+#     sex held (estimate in SD of the fraction). The neutrophil-to-lymphocyte
+#     ratio (mdNLR, on the log scale) is tested with the lineages
 #   - batch: each acceleration against DNA plate, BeadChip and Sentrix row
 #     (adjusted R-squared and F-test)
 #   - phenotypes: each acceleration and score against every phenotype, plain and
@@ -35,6 +36,15 @@
 #     in SD), a continuous one as a partial Spearman correlation. Age is always
 #     held for accelerations; a covariate that is the tested phenotype or
 #     measure is left out of that test. The heatmap shows this version
+#   - sex: the same associations (with covariates held when there are any) and the
+#     cell lineages against the phenotypes in all arrays, in men and in women, and
+#     the difference between men and women. The measure is scaled in all arrays,
+#     so the estimates of the sexes have the same unit. The difference is tested
+#     from the two separate models, so the covariates can act differently in each
+#     sex: Welch's t for estimates in SD, Fisher's z for rank correlations with
+#     the variance of Bonett and Wright (2000). A second table gives the quantiles
+#     of every measure by sex and group of the phenotype (thirds of a continuous
+#     one), for groups of at least 10 arrays
 #   - quartile groups: bottom quarter (decelerated), middle half (normal) and top
 #     quarter (accelerated) of each acceleration, with the median (or percentage)
 #     of every characteristic per group and a trend test across the ordered
@@ -47,7 +57,7 @@
 # Phenotypes: numeric columns with more than two values are continuous, columns
 # with two values are binary (the reference is "no", "0", "false" or the first
 # value in sort order); columns with more levels, or fewer than --min_n values,
-# are left out.
+# are left out. So are the columns of --not_traits (follow-up times).
 #
 
 prefix <- "${prefix}"
@@ -60,7 +70,7 @@ phenotypes_file <- "${phenotypes}"
 ancestry_file <- "${ancestry_pcs}"
 robust_file <- "${clocks_robust}"
 
-defaults <- list(min_n = "20", covariates = "")
+defaults <- list(min_n = "20", covariates = "", not_traits = "")
 parse_args <- function(x, defaults) {
     tokens <- strsplit(trimws(x), "[[:space:]]+")[[1]]
     tokens <- tokens[nzchar(tokens)]
@@ -103,7 +113,7 @@ cells <- read_table(cells_file)
 scores <- read_table(scores_file)
 phenotypes <- read_table(phenotypes_file)
 merge_in(clocks)
-merge_in(cells, grep("^lineage_", names(cells), value = TRUE))
+merge_in(cells, c(grep("^lineage_", names(cells), value = TRUE), "mdnlr"))
 merge_in(scores)
 phenotype_columns <- if (is.null(phenotypes)) character() else setdiff(names(phenotypes), c("sample", names(data)))
 merge_in(phenotypes)
@@ -112,6 +122,12 @@ age <- suppressWarnings(as.numeric(data[["reported_age"]]))
 men <- if ("reported_sex" %in% names(data)) ifelse(data[["reported_sex"]] %in% "M", 1, ifelse(data[["reported_sex"]] %in% "F", 0, NA)) else rep(NA_real_, nrow(data))
 lineages <- grep("^lineage_", names(data), value = TRUE)
 held_cells <- setdiff(lineages, "lineage_Gran")
+# The cell values that are tested: the lineages and the log ratio
+cell_values <- setNames(lapply(lineages, function(l) as.numeric(data[[l]])), sub("^lineage_", "", lineages))
+if ("mdnlr" %in% names(data)) {
+    ratio <- log(as.numeric(data[["mdnlr"]]))
+    cell_values[["mdNLR"]] <- ifelse(is.finite(ratio), ratio, NA)
+}
 
 # Ageing measures: clocks (as acceleration when ages are known) and scores
 clock_columns <- if (is.null(clocks)) character() else setdiff(names(clocks), c("sample", "age", grep("^i?eaa_", names(clocks), value = TRUE)))
@@ -156,7 +172,7 @@ reference_level <- function(levels) {
 traits <- list()
 if (sum(is.finite(age)) >= min_n) traits[["Age"]] <- list(values = age, type = "continuous", column = "reported_age")
 if (sum(!is.na(men)) >= min_n && length(unique(na.omit(men))) == 2) traits[["Men"]] <- list(values = men, type = "binary", column = "reported_sex")
-for (column in phenotype_columns) {
+for (column in setdiff(phenotype_columns, strsplit(opts[["not_traits"]], ",", fixed = TRUE)[[1]])) {
     x <- data[[column]]
     values <- unique(na.omit(x))
     if (sum(!is.na(x)) < min_n || length(values) < 2) next
@@ -206,10 +222,10 @@ write_tsv(round_table(agreement), paste0(prefix, "_agreement.tsv"))
 
 # Cell lineages against the ageing measures
 cells_measures <- empty(c("cell", "measure", "rho", "p", "n", "q"))
-if (length(lineages) > 0 && length(measures) > 0) {
-    cells_measures <- do.call(rbind, lapply(lineages, function(cell) do.call(rbind, lapply(names(measures), function(m) {
-        r <- spearman(as.numeric(data[[cell]]), measures[[m]])
-        data.frame(cell = sub("^lineage_", "", cell), measure = m, rho = r[["rho"]], p = r[["p"]], n = r[["n"]])
+if (length(cell_values) > 0 && length(measures) > 0) {
+    cells_measures <- do.call(rbind, lapply(names(cell_values), function(cell) do.call(rbind, lapply(names(measures), function(m) {
+        r <- spearman(cell_values[[cell]], measures[[m]])
+        data.frame(cell = cell, measure = m, rho = r[["rho"]], p = r[["p"]], n = r[["n"]])
     }))))
     cells_measures[["q"]] <- bh(cells_measures[["p"]])
 }
@@ -217,23 +233,29 @@ write_tsv(round_table(cells_measures), paste0(prefix, "_cells_measures.tsv"))
 
 # Cell lineages against age, sex and the phenotypes, with age and sex held
 cells_traits <- empty(c("cell", "trait", "type", "estimate", "p", "n", "q"))
-if (length(lineages) > 0 && length(traits) > 0) {
-    cells_traits <- do.call(rbind, lapply(lineages, function(cell) do.call(rbind, lapply(names(traits), function(t) {
-        y <- as.numeric(data[[cell]])
-        y <- (y - mean(y, na.rm = TRUE)) / sd(y, na.rm = TRUE)
-        x <- traits[[t]][["values"]]
-        if (traits[[t]][["type"]] == "continuous") x <- (x - mean(x, na.rm = TRUE)) / sd(x, na.rm = TRUE)
-        covariates <- data.frame(age = age, men = men)
-        if (t == "Age") covariates[["age"]] <- NULL
-        if (t == "Men") covariates[["men"]] <- NULL
-        covariates <- covariates[, vapply(covariates, function(v) sum(!is.na(v)) >= min_n && length(unique(na.omit(v))) > 1, logical(1)), drop = FALSE]
-        d <- data.frame(y = y, x = x, covariates)
-        d <- d[complete.cases(d), , drop = FALSE]
-        if (nrow(d) < min_n || length(unique(d[["x"]])) < 2) return(NULL)
-        fit <- summary(lm(y ~ ., data = d))[["coefficients"]]
-        data.frame(cell = sub("^lineage_", "", cell), trait = t, type = traits[[t]][["type"]], estimate = fit["x", 1], p = fit["x", 4], n = nrow(d))
+scale_all <- function(v) (v - mean(v, na.rm = TRUE)) / sd(v, na.rm = TRUE)
+cell_model <- function(cell, t, subset = rep(TRUE, nrow(data))) {
+    x <- traits[[t]][["values"]]
+    if (traits[[t]][["type"]] == "continuous") x <- scale_all(x)
+    covariates <- data.frame(age = age, men = men)
+    if (t == "Age") covariates[["age"]] <- NULL
+    if (t == "Men") covariates[["men"]] <- NULL
+    covariates <- covariates[, vapply(covariates, function(v) sum(!is.na(v[subset])) >= min_n && length(unique(na.omit(v[subset]))) > 1, logical(1)), drop = FALSE]
+    d <- data.frame(y = scale_all(cell_values[[cell]]), x = x, covariates)
+    d <- d[subset & complete.cases(d), , drop = FALSE]
+    if (nrow(d) < min_n || length(unique(d[["x"]])) < 2) return(NULL)
+    fit <- lm(y ~ ., data = d)
+    table <- summary(fit)[["coefficients"]]
+    if (!"x" %in% rownames(table)) return(NULL)
+    c(estimate = table["x", 1], p = table["x", 4], n = nrow(d), se = table["x", 2], df = fit[["df.residual"]])
+}
+if (length(cell_values) > 0 && length(traits) > 0) {
+    rows <- do.call(rbind, lapply(names(cell_values), function(cell) do.call(rbind, lapply(names(traits), function(t) {
+        r <- cell_model(cell, t)
+        if (is.null(r)) return(NULL)
+        data.frame(cell = cell, trait = t, type = traits[[t]][["type"]], estimate = r[["estimate"]], p = r[["p"]], n = r[["n"]])
     }))))
-    if (!is.null(cells_traits) && nrow(cells_traits) > 0) cells_traits[["q"]] <- bh(cells_traits[["p"]]) else cells_traits <- empty(c("cell", "trait", "type", "estimate", "p", "n", "q"))
+    if (!is.null(rows)) cells_traits <- cbind(rows, q = bh(rows[["p"]]))
 }
 write_tsv(round_table(cells_traits), paste0(prefix, "_cells_phenotypes.tsv"))
 
@@ -375,13 +397,16 @@ for (covariate in covariate_names) {
         hold(covariate, data[[covariate]])
     }
 }
-association_held <- function(a, trait, measure) {
+covariates_for <- function(trait, measure) {
     covariates <- held
     if (grepl("acceleration\$", measure)) covariates[["reported_age"]] <- age
-    covariates <- covariates[setdiff(names(covariates), c(trait[["column"]], measure))]
-    d <- data.frame(y = a / sd(a, na.rm = TRUE), x = trait[["values"]])
+    covariates[setdiff(names(covariates), c(trait[["column"]], measure))]
+}
+# One model per test, in the arrays of 'subset'. y: the measure in SD units
+association_model <- function(y, trait, covariates, subset = rep(TRUE, length(y))) {
+    d <- data.frame(y = y, x = trait[["values"]])
     d[paste0("covariate_", seq_along(covariates), recycle0 = TRUE)] <- covariates
-    d <- droplevels(d[complete.cases(d), , drop = FALSE])
+    d <- droplevels(d[subset & complete.cases(d), , drop = FALSE])
     if (nrow(d) < min_n || length(unique(d[["x"]])) < 2) return(NULL)
     if (trait[["type"]] == "binary" && min(table(d[["x"]])) < 3) return(NULL)
     if (trait[["type"]] == "continuous") for (column in names(d)) if (is.numeric(d[[column]])) d[[column]] <- rank(d[[column]])
@@ -390,11 +415,22 @@ association_held <- function(a, trait, measure) {
     if (!"y" %in% names(d)) return(NULL)
     fit <- lm(y ~ ., data = d)
     table <- summary(fit)[["coefficients"]]
-    if (fit[["df.residual"]] < 10 || !"x" %in% rownames(table)) return(NULL)
+    df <- fit[["df.residual"]]
+    if (df < 10 || !"x" %in% rownames(table)) return(NULL)
     t <- table["x", "t value"]
-    estimate <- if (trait[["type"]] == "binary") table["x", "Estimate"] else t / sqrt(t^2 + fit[["df.residual"]])
-    c(estimate = estimate, p = table["x", "Pr(>|t|)"], n = nrow(d))
+    estimate <- if (trait[["type"]] == "binary") table["x", "Estimate"] else t / sqrt(t^2 + df)
+    # a rank correlation: standard error of its Fisher z
+    se <- if (trait[["type"]] == "binary") table["x", "Std. Error"] else sqrt((1 + estimate^2 / 2) / (df - 1))
+    c(estimate = estimate, p = table["x", "Pr(>|t|)"], n = nrow(d), se = se, df = df)
 }
+association_held <- function(a, trait, measure) association_model(a / sd(a, na.rm = TRUE), trait, covariates_for(trait, measure))
+# The values of every array for the outcome and mediation models (used by those
+# steps and not published): measures, cell values, covariates, age and sex
+values_table <- data.frame(sample = data[["sample"]], age = age, men = men, check.names = FALSE)
+values_table[paste0("measure:", names(measures), recycle0 = TRUE)] <- measures
+values_table[paste0("cell:", names(cell_values), recycle0 = TRUE)] <- cell_values
+values_table[paste0("covariate:", names(held), recycle0 = TRUE)] <- lapply(held, function(v) if (is.factor(v)) as.character(v) else v)
+write_tsv(values_table, paste0(prefix, ".values.tsv"))
 versions <- list(plain = measures, `cells held` = measures_cells)
 if (length(held) > 0) versions[["covariates held"]] <- measures
 if (length(measures_ancestry) > 0) versions[["ancestry held"]] <- measures_ancestry
@@ -414,6 +450,79 @@ if (length(rows) > 0) {
     measure_traits[["q"]] <- ave(measure_traits[["p"]], measure_traits[["version"]], measure_traits[["trait"]], FUN = bh)
 }
 write_tsv(round_table(measure_traits), paste0(prefix, "_phenotypes.tsv"))
+
+# The associations in men and in women, and the difference between them
+sex_columns <- c("set", "measure", "trait", "type", "stratum", "estimate", "p", "n", "q")
+sex_table <- empty(sex_columns)
+sex_strata <- list(all = rep(TRUE, nrow(data)), men = men %in% 1, women = men %in% 0)
+# r: the models of the strata; NULL where a stratum has too few arrays
+sex_rows <- function(set, measure, trait, type, r, correlation) {
+    if (is.null(r[["men"]]) || is.null(r[["women"]])) return(NULL)
+    m <- r[["men"]]
+    w <- r[["women"]]
+    if (correlation) {
+        p <- 2 * pnorm(-abs((atanh(m[["estimate"]]) - atanh(w[["estimate"]])) / sqrt(m[["se"]]^2 + w[["se"]]^2)))
+    } else {
+        v <- c(m[["se"]]^2, w[["se"]]^2)
+        p <- 2 * pt(-abs((m[["estimate"]] - w[["estimate"]]) / sqrt(sum(v))), sum(v)^2 / sum(v^2 / c(m[["df"]], w[["df"]])))
+    }
+    r[["difference"]] <- c(estimate = m[["estimate"]] - w[["estimate"]], p = p, n = m[["n"]] + w[["n"]])
+    do.call(rbind, lapply(names(r)[!vapply(r, is.null, logical(1))], function(stratum) {
+        data.frame(set = set, measure = measure, trait = trait, type = type, stratum = stratum,
+                   estimate = r[[stratum]][["estimate"]], p = r[[stratum]][["p"]], n = r[[stratum]][["n"]])
+    }))
+}
+if (sum(sex_strata[["men"]]) >= min_n && sum(sex_strata[["women"]]) >= min_n) {
+    rows <- list()
+    for (t in setdiff(names(traits), "Men")) {
+        trait <- traits[[t]]
+        for (m in names(measures)) {
+            if (t == "Age" && grepl("acceleration\$", m)) next
+            y <- measures[[m]] / sd(measures[[m]], na.rm = TRUE)
+            covariates <- if (length(held) > 0) covariates_for(trait, m) else list()
+            r <- lapply(sex_strata, function(subset) association_model(y, trait, covariates, subset))
+            rows[[length(rows) + 1]] <- sex_rows("measure", m, t, trait[["type"]], r, trait[["type"]] == "continuous")
+        }
+        for (cell in names(cell_values)) {
+            r <- lapply(sex_strata, function(subset) cell_model(cell, t, subset))
+            rows[[length(rows) + 1]] <- sex_rows("cell", cell, t, trait[["type"]], r, FALSE)
+        }
+    }
+    rows <- do.call(rbind, rows)
+    if (!is.null(rows)) {
+        sex_table <- rows
+        # as in the tables of all arrays: the measures within each trait, the cells over all traits
+        family <- paste(sex_table[["set"]], sex_table[["stratum"]], ifelse(sex_table[["set"]] == "measure", sex_table[["trait"]], ""))
+        sex_table[["q"]] <- ave(sex_table[["p"]], family, FUN = bh)
+    }
+}
+write_tsv(round_table(sex_table), paste0(prefix, "_sex.tsv"))
+
+# Quantiles by sex and group of the phenotype, for the pairs of the table above
+quantile_columns <- c(p10 = 0.1, p25 = 0.25, median = 0.5, p75 = 0.75, p90 = 0.9)
+sex_groups <- empty(c("set", "measure", "trait", "type", "sex", "group", "n", names(quantile_columns)))
+if (nrow(sex_table) > 0) {
+    pairs <- unique(sex_table[, c("set", "measure", "trait", "type")])
+    rows <- lapply(seq_len(nrow(pairs)), function(i) {
+        pair <- pairs[i, ]
+        y <- scale_all(if (pair[["set"]] == "cell") cell_values[[pair[["measure"]]]] else measures[[pair[["measure"]]]])
+        x <- traits[[pair[["trait"]]]][["values"]]
+        if (pair[["type"]] == "binary") {
+            group <- c("no", "yes")[x + 1]
+        } else {
+            cuts <- quantile(x, c(1, 2) / 3, na.rm = TRUE)
+            group <- ifelse(x <= cuts[1], "low", ifelse(x <= cuts[2], "middle", "high"))
+        }
+        do.call(rbind, lapply(c("men", "women"), function(sex) do.call(rbind, lapply(intersect(c("no", "yes", "low", "middle", "high"), group), function(g) {
+            v <- y[sex_strata[[sex]] & group %in% g & is.finite(y)]
+            if (length(v) < 10) return(NULL)
+            data.frame(pair, sex = sex, group = g, n = length(v), as.list(setNames(quantile(v, quantile_columns, names = FALSE), names(quantile_columns))))
+        }))))
+    })
+    rows <- do.call(rbind, rows)
+    if (!is.null(rows)) sex_groups <- rows
+}
+write_tsv(round_table(sex_groups), paste0(prefix, "_sex_groups.tsv"))
 
 # Quartile groups of acceleration
 group_names <- c("decelerated", "normal", "accelerated")

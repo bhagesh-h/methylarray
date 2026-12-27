@@ -11,6 +11,16 @@
                     "R": "stub",
                     "jsonlite": "stub"
                 },
+                "BIOMARKERS_MEDIATION": {
+                    "R": "stub",
+                    "mediation": "stub"
+                },
+                "BIOMARKERS_OUTCOMES": {
+                    "MASS": "stub",
+                    "R": "stub",
+                    "jsonlite": "stub",
+                    "survival": "stub"
+                },
                 "CLOCKS_COMPUTE": {
                     "DunedinPACE": "stub",
                     "RPMM": "stub",
@@ -109,7 +119,7 @@
                     "variancePartition": "stub"
                 },
                 "Workflow": {
-                    "bhagesh-h/methylarray": "v1.1.1"
+                    "bhagesh-h/methylarray": "v1.1.2"
                 }
             },
             [
@@ -120,10 +130,15 @@
                 "biomarkers/biomarkers_cells_measures.tsv",
                 "biomarkers/biomarkers_cells_phenotypes.tsv",
                 "biomarkers/biomarkers_contamination.tsv",
+                "biomarkers/biomarkers_mediation.tsv",
                 "biomarkers/biomarkers_missing.tsv",
+                "biomarkers/biomarkers_outcomes.tsv",
                 "biomarkers/biomarkers_phenotypes.tsv",
                 "biomarkers/biomarkers_quartiles.tsv",
                 "biomarkers/biomarkers_robust.tsv",
+                "biomarkers/biomarkers_sex.tsv",
+                "biomarkers/biomarkers_sex_groups.tsv",
+                "biomarkers/biomarkers_survival.tsv",
                 "cell_composition",
                 "cell_composition/cell_fractions.tsv",
                 "cell_composition/cell_fractions_idol_agreement.tsv",
@@ -271,10 +286,15 @@
                 "biomarkers_cells_measures.tsv:md5,5171816fe4fa28ee0f5b42234ecb96ab",
                 "biomarkers_cells_phenotypes.tsv:md5,3d669de7cc5da60259c93a5cf93f179c",
                 "biomarkers_contamination.tsv:md5,bd80f2be4ca00d182a917b4b01789fb6",
+                "biomarkers_mediation.tsv:md5,90b4e2bcdb653e1c6390848fb701258e",
                 "biomarkers_missing.tsv:md5,8639884b251d1309904de6f626fcdb29",
+                "biomarkers_outcomes.tsv:md5,c49e4d084f3a9ace54c7faf030b84098",
                 "biomarkers_phenotypes.tsv:md5,f8639e17b0b8d6cfba0d2689a8717e28",
                 "biomarkers_quartiles.tsv:md5,fe324338b369730600fb20b791bf02e5",
                 "biomarkers_robust.tsv:md5,3b34aabf5098dc5fa37f978c8b6c1b65",
+                "biomarkers_sex.tsv:md5,aa53f1aa0dd7e7e1a9d70f888700b7ec",
+                "biomarkers_sex_groups.tsv:md5,79c0bfeb323b948dfe103f70104096f4",
+                "biomarkers_survival.tsv:md5,9f02d7da600b2b7d76a9c15eb95307a5",
                 "cell_fractions.tsv:md5,d522843d0cd415cbf3d1bc5c6bb51d01",
                 "cell_fractions_idol_agreement.tsv:md5,5b4382247fad773911e40b4bfb2b3ff7",
                 "cell_fractions_reference_coverage.tsv:md5,6d1736603c7f62985b7d28b44a2720c5",
@@ -374,7 +394,7 @@
                 "sesame_qc.tsv:md5,b3186e23893264cb8b0715bcdb2da4ef"
             ]
         ],
-        "timestamp": "2026-12-27T15:30:05.284210271",
+        "timestamp": "2026-12-27T15:54:02.207020148",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.6"

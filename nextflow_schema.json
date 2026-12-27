@@ -424,6 +424,29 @@
                     "help_text": "Samplesheet or phenotype columns (e.g. `smoking,pack_years`) and the tokens `@sex` (reported sex), `@cells` (blood cell lineages), `@smoking` (DNA methylation smoking score) and `@ancestry` (genetic ancestry components). Gives the version `covariates held` of `biomarkers/biomarkers_phenotypes.tsv`, the trend test of the quartile groups and the main phenotype figure of the report. Age is always held for accelerations. A list replaces the default, so name `@sex` in it to keep sex held.",
                     "fa_icon": "fas fa-balance-scale"
                 },
+                "phenotype_types": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.]+(/[A-Za-z0-9_.]+)?:(binary|count|ordinal|conditional|survival)(,[A-Za-z0-9_.]+(/[A-Za-z0-9_.]+)?:(binary|count|ordinal|conditional|survival))*$",
+                    "description": "Comma-separated phenotype columns with their type, to be tested as outcomes with a model that fits the type.",
+                    "help_text": "For example `cigarettes:count,stage:ordinal,plaque:conditional,followup/event:survival`. `binary`: logistic regression; `count`: negative binomial; `ordinal`: proportional odds, for levels written as numbers; `conditional`: many zeros, tested as above zero or not and as the amount above zero; `survival`: Cox regression, written as time column, slash, event column. The estimates are ratios per SD of each clock acceleration, score and cell value, with age and the covariates of `--clock_covariates` held.",
+                    "fa_icon": "fas fa-tags"
+                },
+                "mediation": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.(csv|tsv|txt)$",
+                    "description": "Optional table (CSV or TSV) of mediation models to test: exposure, mediator, outcome and optionally sex.",
+                    "help_text": "One row per model. Names are phenotype columns, clocks, DNA methylation scores (e.g. `dnam_smoking`) or cell values (`B`, `CD4T`, `CD8T`, `NK`, `Mono`, `Gran`, `mdNLR`). `sex` is `all` (default), `men`, `women` or `each`. Mediation assumes an order in time and no unmeasured common causes, which cross-sectional data cannot show.",
+                    "fa_icon": "fas fa-project-diagram"
+                },
+                "mediation_sims": {
+                    "type": "integer",
+                    "default": 5000,
+                    "minimum": 100,
+                    "description": "Bootstrap samples of each mediation model.",
+                    "fa_icon": "fas fa-dice"
+                },
                 "skip_dnam_scores": {
                     "type": "boolean",
                     "description": "Skip the DNA methylation scores (smoking, alcohol, BMI, IL-6).",

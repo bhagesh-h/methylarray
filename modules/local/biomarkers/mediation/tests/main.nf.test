@@ -1,0 +1,79 @@
+nextflow_process {
+
+    name "Test Process BIOMARKERS_MEDIATION"
+    script "../main.nf"
+    config "./nextflow.config"
+    process "BIOMARKERS_MEDIATION"
+
+    def testData = new TestData("biomarkers/mediation")
+
+    tag "modules"
+    tag "modules_local"
+    tag "biomarkers"
+    tag "biomarkers/mediation"
+
+    // Simulated data (outcomes/tests/make_fixture.py): clock A goes with every
+    // phenotype, clock B with none; crp lies between smoker and clock A
+
+    test("three models, one of them in each sex") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'biomarkers' ],
+                    file("$testData/values.tsv", checkIfExists: true),
+                    file("$testData/phenotypes_typed.tsv", checkIfExists: true),
+                    file("$testData/mediation.tsv", checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            def lines = path(process.out.mediation[0][1]).readLines().collect { line -> line.split('\t', -1) as List }
+            def rows = lines.drop(1).collect { values -> [lines[0], values].transpose().collectEntries() }
+            def pick = { exposure, outcome, stratum, effect -> rows.find { row -> row.exposure == exposure && row.outcome == outcome && row.stratum == stratum && row.effect == effect } }
+            assertAll(
+                { assert process.success },
+                // smoker acts on clock A mostly through crp, in all arrays and in each sex
+                { assert ['all', 'men', 'women'].every { s -> (pick('smoker', 'A', s, 'mediated (ACME)').ci_low as double) > 0 } },
+                { assert (pick('smoker', 'A', 'all', 'share mediated').estimate as double) > 0.5 },
+                // clock B has no effect to mediate
+                { assert (pick('B', 'A', 'all', 'mediated (ACME)').q as double) > 0.05 },
+                // an outcome with two values: difference in probability
+                { assert (pick('smoker', 'frail', 'all', 'mediated (ACME)').estimate as double) > 0 && (pick('smoker', 'frail', 'all', 'total').ci_high as double) < 1 },
+                { assert rows.every { row -> row.note == '' && row.sims == '500' } },
+                { assert snapshot(process.out.mediation, process.out.versions).match() }
+            )
+        }
+    }
+
+    test("three models, one of them in each sex - stub") {
+
+        tag "fast"
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'biomarkers' ],
+                    file("$testData/values.tsv", checkIfExists: true),
+                    file("$testData/phenotypes_typed.tsv", checkIfExists: true),
+                    file("$testData/mediation.tsv", checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+}

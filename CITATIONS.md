@@ -218,6 +218,10 @@ This file is the single reference list for the pipeline. The README, the documen
 
   > Houseman EA, Accomando WP, Koestler DC, et al. DNA methylation arrays as surrogate measures of cell mixture distribution. BMC Bioinformatics. 2012;13:86.
 
+- [Methylation-derived neutrophil-to-lymphocyte ratio](https://doi.org/10.1158/1055-9965.EPI-16-0461)
+
+  > Koestler DC, Usset J, Christensen BC, et al. DNA methylation-derived neutrophil-to-lymphocyte ratio: an epigenetic tool to explore cancer inflammation and outcomes. Cancer Epidemiol Biomarkers Prev. 2017;26(3):328-338.
+
 ## DNA methylation biomarkers
 
 - [Horvath pan-tissue clock](https://doi.org/10.1186/gb-2013-14-10-r115)
@@ -319,6 +323,22 @@ This file is the single reference list for the pipeline. The README, the documen
 - [Effective number of tests](https://doi.org/10.1002/gepi.20408)
 
   > Galwey NW. A new measure of the effective number of tests, a practical tool for comparing families of non-independent significance tests. Genet Epidemiol. 2009;33(7):559-568.
+
+- [MASS (negative binomial and proportional odds regression)](https://doi.org/10.1007/978-0-387-21706-2)
+
+  > Venables WN, Ripley BD. Modern Applied Statistics with S. 4th ed. Springer; 2002.
+
+- [survival (Cox regression, test of proportional hazards)](https://doi.org/10.1007/978-1-4757-3294-8)
+
+  > Therneau TM, Grambsch PM. Modeling Survival Data: Extending the Cox Model. Springer; 2000.
+
+- [mediation](https://doi.org/10.18637/jss.v059.i05)
+
+  > Tingley D, Yamamoto T, Hirose K, Keele L, Imai K. mediation: R package for causal mediation analysis. J Stat Softw. 2014;59(5):1-38.
+
+- [Variance of Spearman correlations](https://doi.org/10.1007/BF02294183)
+
+  > Bonett DG, Wright TA. Sample size requirements for estimating Pearson, Kendall and Spearman correlations. Psychometrika. 2000;65(1):23-28.
 
 - [Directional Manhattan plots and the presentation of association results](https://doi.org/10.1038/s41467-022-33093-3)
 
