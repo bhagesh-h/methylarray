@@ -1,0 +1,4 @@
+method	arrays	arrays_failed_alone	median_undetected	probes_start	probes_kept	cpgs_kept	cpgs_shared	replicate_pairs	replicate_rmse	replicate_spearman	icc_groups	icc_median	icc_share_above_0.75
+minfi	7	0	0.01	1000	1000	1000	850	5	0.0143	0.9974	5	0.8862	0.6325
+sesame	7	1	0.01	1000	900	900	850	5	0.04178	0.9789	5	0.5404	0.3216
+enmix	7	0	0.01	1000	900	900	850	5	0.01427	0.9974	5	0.894	0.6172

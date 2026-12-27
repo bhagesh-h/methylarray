@@ -1,0 +1,14 @@
+sample	status	status_minfi	frac_detected_minfi	predicted_sex_minfi	status_sesame	frac_detected_sesame	predicted_sex_sesame	status_enmix	frac_detected_enmix	predicted_sex_enmix
+S01	PASS	PASS	0.99	female	PASS	0.99	female	PASS	0.99	female
+S02	PASS	PASS	0.99	female	PASS	0.99	female	PASS	0.99	female
+S03	PASS	PASS	0.99	female	PASS	0.99	female	PASS	0.99	female
+S04	PASS	PASS	0.99	female	PASS	0.99	female	PASS	0.99	female
+S05	PASS	PASS	0.99	female	PASS	0.99	female	PASS	0.99	female
+S06	PASS	PASS	0.99	female	PASS	0.99	female	PASS	0.99	female
+S07	PASS	PASS	0.99	female	PASS	0.99	female	PASS	0.99	female
+S08	FAIL	PASS	0.99	female	FAIL	0.8	female	PASS	0.99	female
+S01b	REPLICATE	PASS	0.99	female	PASS	0.99	female	PASS	0.99	female
+S02b	REPLICATE	PASS	0.99	female	PASS	0.99	female	PASS	0.99	female
+S03b	REPLICATE	PASS	0.99	female	PASS	0.99	female	PASS	0.99	female
+S04b	REPLICATE	PASS	0.99	female	PASS	0.99	female	PASS	0.99	female
+S05b	REPLICATE	PASS	0.99	female	PASS	0.99	female	PASS	0.99	female

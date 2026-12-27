@@ -1,0 +1,16 @@
+kind	measure	method1	method2	n	mean1	mean2	mean_difference	limit_low	limit_high	difference_in_sd	pearson	spearman	p_value	p_bonferroni
+cells	lineage_Gran	minfi	sesame	7	0.55561	0.57516	0.019543	0.015005	0.02408	0.4756	0.9985	1	5.27e-07	6.324e-06
+cells	lineage_B	minfi	sesame	7	0.44439	0.42484	-0.019543	-0.02408	-0.015005	-0.4756	0.9985	1	5.27e-07	6.324e-06
+clocks	ClockA	minfi	sesame	7	46.159	48.148	1.9891	1.6645	2.3137	0.2244	0.9999	1	6.454e-08	7.7448e-07
+clocks	ClockB	minfi	sesame	7	44	44	0	0	0	0	1	1		
+acceleration	eaa_ClockA	minfi	sesame	7	1.4286e-05	-1.6875e-17	-1.4286e-05	-0.28685	0.28683	-1.087e-05	0.9948	1	0.9998	1
+cells	lineage_Gran	minfi	enmix	7	0.55561	0.55543	-0.00018571	-0.0067034	0.006332	-0.004527	0.9968	0.9286	0.8874	1
+cells	lineage_B	minfi	enmix	7	0.44439	0.44457	0.00018571	-0.006332	0.0067034	0.004527	0.9968	0.9286	0.8874	1
+clocks	ClockA	minfi	enmix	7	46.159	46.21	0.050714	-0.21984	0.32126	0.00571	0.9999	1	0.3686	1
+clocks	ClockB	minfi	enmix	7	44	44	0	0	0	0	1	1		
+acceleration	eaa_ClockA	minfi	enmix	7	1.4286e-05	0	-1.4286e-05	-0.17469	0.17466	-1.07e-05	0.9978	1	0.9997	1
+cells	lineage_Gran	sesame	enmix	7	0.57516	0.55543	-0.019729	-0.025072	-0.014385	-0.484	0.9978	0.9286	1.313e-06	1.5756e-05
+cells	lineage_B	sesame	enmix	7	0.42484	0.44457	0.019729	0.014385	0.025072	0.484	0.9978	0.9286	1.313e-06	1.5756e-05
+clocks	ClockA	sesame	enmix	7	48.148	46.21	-1.9384	-2.1537	-1.7231	-0.2174	0.9999	1	6.47e-09	7.764e-08
+clocks	ClockB	sesame	enmix	7	44	44	0	0	0	0	1	1		
+acceleration	eaa_ClockA	sesame	enmix	7	-1.6875e-17	0	1.6854e-17	-0.208	0.208	1.291e-17	0.9973	1	1	1

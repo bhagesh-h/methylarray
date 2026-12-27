@@ -1,0 +1,4 @@
+method1	method2	arrays	cpgs	median_spearman	min_spearman	median_rmse	median_mean_difference	cpg_median_correlation	variable_cpgs	variable_cpg_median_correlation	cpg_share_difference_above_0.05	qc_same_status	qc_arrays
+minfi	sesame	7	850	0.9875	0.98708	0.04376	0.03048	0.6963	266	0.9479	0.0765	12	13
+minfi	enmix	7	850	0.99747	0.99725	0.01396	-1.009e-05	0.9085	266	0.9892	0	13	13
+sesame	enmix	7	850	0.98769	0.9872	0.04402	-0.03061	0.7319	266	0.9473	0.0729	12	13

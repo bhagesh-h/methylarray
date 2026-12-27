@@ -1,0 +1,3 @@
+contrast	method	cpgs	lambda	lambda_used	hits	hits_epigenome_wide	smallest_p
+score	minfi	2000	1.081	1.081	65	65	2.26e-19
+score	sesame	1900	1.018	1.018	55	55	2.26e-19

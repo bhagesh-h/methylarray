@@ -1,0 +1,4 @@
+step	removed	remaining	n_with_reason
+start	0	1000	0
+detection	100	900	100
+report_only_x	0	900	0

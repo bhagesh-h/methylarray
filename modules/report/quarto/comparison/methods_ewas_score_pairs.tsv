@@ -1,0 +1,2 @@
+contrast	method1	method2	cpgs	effect_correlation	t_correlation	effect_correlation_hits	hits1	hits2	hits_both	hits_both_same_direction	jaccard	hits1_supported_by2	hits2_supported_by1	top100_overlap
+score	minfi	sesame	1900	0.8363	0.8363	0.9154	65	55	55	50	0.8462	0.7692	0.9091	80

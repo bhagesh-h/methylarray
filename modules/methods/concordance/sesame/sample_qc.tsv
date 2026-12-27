@@ -1,0 +1,14 @@
+sample	status	reasons	status_method	frac_detected	inferred_donor	replicate_group	predicted_sex_sesame
+S01	PASS		PASS	0.99	1	DS01	female
+S02	PASS		PASS	0.99	2	DS02	female
+S03	PASS		PASS	0.99	3	DS03	female
+S04	PASS		PASS	0.99	4	DS04	female
+S05	PASS		PASS	0.99	5	DS05	female
+S06	PASS		PASS	0.99	6		female
+S07	PASS		PASS	0.99	7		female
+S08	FAIL		FAIL	0.8	8		female
+S01b	REPLICATE		PASS	0.99	1	DS01	female
+S02b	REPLICATE		PASS	0.99	2	DS02	female
+S03b	REPLICATE		PASS	0.99	3	DS03	female
+S04b	REPLICATE		PASS	0.99	4	DS04	female
+S05b	REPLICATE		PASS	0.99	5	DS05	female

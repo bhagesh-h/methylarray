@@ -1,0 +1,16 @@
+method1	method2	sd	cpgs	median_correlation	median_abs_difference
+minfi	sesame	below 0.01	1	-0.6559	0.0461
+minfi	sesame	0.01 to 0.02	246	0.0831	0.0346
+minfi	sesame	0.02 to 0.05	337	0.6551	0.0366
+minfi	sesame	0.05 to 0.1	217	0.9378	0.0357
+minfi	sesame	above 0.1	49	0.9702	0.0393
+minfi	enmix	below 0.01	1	0.2982	0.0078
+minfi	enmix	0.01 to 0.02	246	0.1446	0.0115
+minfi	enmix	0.02 to 0.05	337	0.9025	0.0113
+minfi	enmix	0.05 to 0.1	217	0.9876	0.0104
+minfi	enmix	above 0.1	49	0.9944	0.0108
+sesame	enmix	below 0.01	1	-0.021	0.0436
+sesame	enmix	0.01 to 0.02	246	0.1212	0.0346
+sesame	enmix	0.02 to 0.05	337	0.6897	0.0361
+sesame	enmix	0.05 to 0.1	217	0.9383	0.0356
+sesame	enmix	above 0.1	49	0.9687	0.0387
