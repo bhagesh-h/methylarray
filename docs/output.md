@@ -87,13 +87,13 @@ Rows are probes (EPIC v2 probe IDs such as `cg00000029_TC21`; `rowData(se)$cpg_i
 
 How the status is set:
 
-| Status      | Reason                                                                                                                                                             |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Status      | Reason                                                                                                                                                                                                              |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `FAIL`      | more than `--max_undetected_fraction` of probes undetected; every sex prediction contradicts the reported sex; SNP outlier score above `--snp_outlier_threshold`; bisulfite conversion failed in both probe designs |
-| `FLAG`      | control metrics below Illumina's thresholds; sex predictions disagree with each other; X and Y intensities between the male and female clusters; genotype conflict |
-| `PASS`      | none of the above                                                                                                                                                  |
-| `REPLICATE` | another array of the same `replicate_group` is analysed instead (`--replicate_handling one_per_donor`)                                                             |
-| `EXCLUDED`  | `exclude` set in the samplesheet; the array was not processed                                                                                                      |
+| `FLAG`      | control metrics below Illumina's thresholds; sex predictions disagree with each other; X and Y intensities between the male and female clusters; genotype conflict                                                  |
+| `PASS`      | none of the above                                                                                                                                                                                                   |
+| `REPLICATE` | another array of the same `replicate_group` is analysed instead (`--replicate_handling one_per_donor`)                                                                                                              |
+| `EXCLUDED`  | `exclude` set in the samplesheet; the array was not processed                                                                                                                                                       |
 
 ### Probe filtering
 
@@ -183,7 +183,7 @@ Only with `--models`, and not with `--skip_enrichment`. Every model gets a folde
 - `enrichment/<model>/enrichment_<model>.tsv`: one row per collection, contrast and gene set: `collection` (`GO`, `KEGG`, or the GMT file name such as `h.all.v2025.1.Hs`), `set` (GO or KEGG identifier, or gene set name), `term`, `ontology` (GO only: BP, CC, MF), `n` (genes in the set), `de` (genes with a significant CpG, weighted for CpGs in several genes), `p_value` and `fdr`, sorted by P.
 - `enrichment/<model>/kycg_<model>.tsv` (not with `--skip_kycg`): KnowYourCG genomic context enrichment, one row per contrast, query (`all`, `higher`, `lower` methylation), knowledgebase (`database`) and feature (`set`): `log2_or` (log2 odds ratio; `Inf` or `-Inf` when every or no query probe is in the set), `p_value`, `fdr` (within the knowledgebase), `overlap` (query probes in the set), `query_probes`, `set_probes`.
 - `enrichment/<model>/kycg_<model>_summary.json`: significant and tested CpGs per contrast and whether each query ran.
-- `enrichment/<model>/enrichment_<model>_summary.json`: significant and tested CpGs per contrast, whether enrichment ran, and why a collection did not run (for example KEGG without network access).
+- `enrichment/<model>/enrichment_<model>_summary.json`: significant and tested CpGs per contrast, whether enrichment ran, why a collection did not run (for example KEGG without network access), and `kegg`: the KEGG release or last update, the date it was retrieved and the number of pathways.
 
 ### DNA methylation scores
 

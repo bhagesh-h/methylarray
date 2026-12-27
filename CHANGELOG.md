@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--minfi_detection` (`nonspecific` or `negative`): the background of the detection p-values of the `minfi` and `enmix` routes.
 - `--ewas_correction` (`bacon` or `none`): the statistics that define the hits of the association models.
 - `--replicate_handling` (`one_per_donor` or `all`): how the arrays of one `replicate_group` enter the analysis.
+- The enrichment summary and the report record the KEGG release or last update, the date it was retrieved and the number of pathways.
+- The report says when a model holds the DNA methylation smoking score (`@smoking`), and how many CpGs of the score are hits.
 
 ### `Changed`
 

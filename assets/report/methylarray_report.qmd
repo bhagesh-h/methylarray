@@ -1282,6 +1282,18 @@ model_arrays <- function(model) {
         }
     }
 }
+# A model that holds the DNA methylation smoking score (@smoking) is adjusted for a
+# score made of the same CpGs that it tests
+model_smoking_score <- function(model, s) {
+    file <- file.path(inputs, paste0("ewas_", model, "_design_check.tsv"))
+    if (!file.exists(file) || file.info(file)[["size"]] == 0 || !has("^dnam_scores_weights\\.tsv$")) return(invisible(NULL))
+    checks <- read(file)
+    if (!"check" %in% names(checks) || !any(checks[["check"]] %in% "VIF dnam_smoking")) return(invisible(NULL))
+    score_cpgs <- read(find("^dnam_scores_weights\\.tsv$"))[score == "smoking", unique(cpg)]
+    on_score <- unique(s[, .(cpg = sub("_[TB][CO][0-9]+$", "", cpg_id), hit = !is.na(fdr) & fdr < 0.05)])[cpg %in% score_cpgs]
+    cat(sprintf("\n\nThis model holds the DNA methylation smoking score. %d of the %d CpGs of the score are tested, and %d are hits. The score is made of these CpGs, so holding it removes signal at them, and at CpGs that go with them, even when the trait itself is the cause. Compare with a model that holds recorded smoking.\n\n",
+                uniqueN(on_score[["cpg"]]), length(score_cpgs), uniqueN(on_score[hit == TRUE, cpg])))
+}
 model_association <- function(s, label) {
     n <- nrow(s)
     print(kable(direction_summary(s, "delta_beta"), caption = paste0(label, ": CpGs at FDR < 0.05 with higher and lower methylation (binomial test of the balance)")))
@@ -1407,6 +1419,9 @@ model_gene_sets <- function(model) {
         labs(x = "-log10 FDR", y = NULL, size = "Genes with a hit", colour = "Significance", title = paste0(model, ": the 12 gene sets with the smallest P per collection"),
              subtitle = "missMethyl, corrected for the number of CpGs per gene."), 12, 10)
     collections <- unique(table[["collection"]])
+    summary_file <- file.path(inputs, paste0("enrichment_", model, "_summary.json"))
+    kegg <- if (file.exists(summary_file)) jsonlite::fromJSON(summary_file)[["kegg"]] else NULL
+    if (!is.null(kegg)) cat(sprintf("\n\nKEGG: %s, retrieved on %s, %s pathways tested.\n\n", kegg[["release"]], kegg[["retrieved"]], kegg[["pathways"]]))
     for (coll in collections) {
         part <- head(table[table[["collection"]] == coll][order(p_value)], 10)
         print(kable(part[, .(Contrast = contrast, Set = set, Term = term, Genes = n, Hits = round(de, 1), P = signif(p_value, 3), FDR = signif(fdr, 3))],
@@ -1452,6 +1467,7 @@ for (model in models) {
         label <- paste0(model, " (", k, ")")
         subheading(if (uniqueN(stats[["contrast"]]) > 1) paste("Associations:", k) else "Associations")
         model_association(s, label)
+        model_smoking_score(model, s)
         model_context(s, label)
     }
     model_cells(model)
