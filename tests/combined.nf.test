@@ -9,7 +9,7 @@ nextflow_pipeline {
     // SummarizedExperiment to MINFI_PREPROCESS. The module tests and the default
     // pipeline test process real arrays; keeping this one a stub keeps CI short.
     // Also covers the opt-in GEO export, typed phenotypes and mediation, the options
-    // of a model and the lookups of its hits.
+    // of a model and the lookups of its hits, and CpG signatures.
     test("-profile test --preprocessing combined - stub") {
 
         tag "fast"
@@ -27,6 +27,8 @@ nextflow_pipeline {
                 external_ewas                = TestData.basePath() + 'modules/ewas/lookup/external.tsv'
                 cpg_sets                     = TestData.basePath() + 'modules/ewas/lookup/cpg_sets.gmt'
                 eqtm                         = TestData.basePath() + 'modules/ewas/lookup/eqtm.tsv'
+                cell_type_reference          = TestData.basePath() + 'modules/celltypes/reference/series_matrix.txt.gz'
+                cpg_signatures               = TestData.basePath() + 'modules/dnam/signatures/signatures.tsv'
                 phenotypes                   = TestData.basePath() + 'pipeline/phenotypes_test.tsv'
                 phenotype_types              = 'cigarettes:count,followup/event:survival'
                 mediation                    = TestData.basePath() + 'pipeline/mediation_test.tsv'

@@ -1,0 +1,55 @@
+name: celltypes_reference
+description: Mean beta value of every CpG in purified cell types, from a GEO series matrix or a table
+keywords:
+  - dna methylation
+  - cell type
+  - reference
+  - geo
+tools:
+  - data.table:
+      description: Fast reading and joining of large tables
+      homepage: https://r-datatable.com
+      documentation: https://r-datatable.com
+      licence: ["MPL-2.0"]
+input:
+  - - meta:
+        type: map
+        description: Groovy Map with an id
+    - reference:
+        type: file
+        description: GEO series matrix with beta values and the sample characteristic cell type, or a table with cpg and one column per cell type
+        pattern: "*.{csv,tsv,txt}{,.gz}"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+output:
+  reference:
+    - - meta:
+          type: map
+          description: Groovy Map with an id
+      - "${prefix}.tsv.gz":
+          type: file
+          description: Mean beta value per CpG and cell type
+          pattern: "*.tsv.gz"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  samples:
+    - - meta:
+          type: map
+          description: Groovy Map with an id
+      - "${prefix}_samples.tsv":
+          type: file
+          description: Number of samples per cell type
+          pattern: "*_samples.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software versions
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"

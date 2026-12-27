@@ -1,0 +1,103 @@
+nextflow_process {
+
+    name "Test Process ENRICHMENT_EGENES"
+    script "../main.nf"
+    process "ENRICHMENT_EGENES"
+    config "./nextflow.config"
+
+    def testData = new TestData("enrichment/egenes")
+    def setsData = new TestData("enrichment/missmethyl")
+
+    tag "modules"
+    tag "modules_local"
+    tag "enrichment"
+    tag "enrichment/egenes"
+
+    // Made-up counts (make_fixture.R): 15 of the 30 genes of PLANTED have a hit. The
+    // genes of CONTROL_A have hits only because they have 40 CpGs each
+
+    test("GO and gene sets") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'score' ],
+                    file("$testData/genes.tsv", checkIfExists: true),
+                    file("$setsData/resolved.json", checkIfExists: true)
+                ]
+                input[1] = [ file("$setsData/sets.entrez.gmt", checkIfExists: true) ]
+                """
+            }
+        }
+
+        then {
+            def rows = path(process.out.enrichment[0][1]).readLines().collect { line -> line.split('\t', -1) as List }
+            def sets = rows.findAll { row -> row[0] == 'sets' }.collectEntries { row -> [row[2], row] }
+            def summary = path(process.out.summary[0][1]).json
+            assertAll(
+                { assert process.success },
+                { assert (sets.PLANTED[8] as double) < 1e-6 && sets.PLANTED[5] == '30' },
+                { assert sets.CONTROL_A[6] as int >= 15 && (sets.CONTROL_A[7] as double) > 0.05 && (sets.CONTROL_B[7] as double) > 0.05 },
+                { assert rows.any { row -> row[0] == 'GO' && row[2].startsWith('GO:') && row[4] == 'BP' } },
+                // the Ensembl ID is found, the three made-up names are not
+                { assert summary.gene_names == 603 && summary.gene_names_without_entrez_id == 3 && summary.contrasts.score.genes_tested == 600 },
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+
+    test("too few genes") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'score' ],
+                    file("$testData/genes_few.tsv", checkIfExists: true),
+                    file("$setsData/resolved.json", checkIfExists: true)
+                ]
+                input[1] = []
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert path(process.out.enrichment[0][1]).readLines().size() == 1 },
+                { assert path(process.out.summary[0][1]).json.contrasts.score.status == 'not run: 3 genes with a hit, fewer than 10' }
+            )
+        }
+    }
+
+    test("GO and gene sets - stub") {
+
+        tag "fast"
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'score' ],
+                    file("$testData/genes.tsv", checkIfExists: true),
+                    file("$setsData/resolved.json", checkIfExists: true)
+                ]
+                input[1] = []
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+}
