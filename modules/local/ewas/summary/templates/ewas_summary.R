@@ -21,7 +21,7 @@ stats_files <- strsplit(trimws("${stats}"), "[[:space:]]+")[[1]]
 stats_files <- stats_files[nzchar(stats_files)]
 meqtl_file <- "${meqtl_cpgs}"
 
-defaults <- list(p_epigenome_wide = "9e-8")
+defaults <- list(p_epigenome_wide = "9e-8", correction = "bacon")
 parse_args <- function(x, defaults) {
     tokens <- strsplit(trimws(x), "[[:space:]]+")[[1]]
     tokens <- tokens[nzchar(tokens)]
@@ -36,6 +36,9 @@ parse_args <- function(x, defaults) {
 }
 opts <- parse_args("${task.ext.args ?: ''}", defaults)
 p_ewide <- as.numeric(opts[["p_epigenome_wide"]])
+# --correction bacon: hits and P-values after the correction of bias and inflation
+# (bacon), as in the summary, the report and the other downstream steps
+if (!opts[["correction"]] %in% c("bacon", "none")) stop("Unknown --correction: ", opts[["correction"]])
 
 suppressPackageStartupMessages({
     library(jsonlite)
@@ -83,7 +86,11 @@ for (file in sort(stats_files)) {
     model <- sub("_stats[.]tsv[.]gz\$", "", basename(file))
     s <- fread(text = readLines(gzfile(file)))
     if (nrow(s) == 0) next   # a model with too few arrays has an empty file
-    if (!"fdr" %in% names(s)) s[, fdr := p.adjust(p_value, "BH"), by = contrast]
+    if (opts[["correction"]] == "bacon") {
+        s[, `:=`(p_value = p_bacon, fdr = fdr_bacon)]
+    } else if (!"fdr" %in% names(s)) {
+        s[, fdr := p.adjust(p_value, "BH"), by = contrast]
+    }
     tests[[model]] <- s[, c("cpg_id", "contrast", "t", "p_value", "fdr"), with = FALSE]
 }
 if (length(tests) > 0) {
@@ -167,12 +174,12 @@ fwrite(meqtl, paste0(prefix, "_meqtl.tsv"), sep = "\\t", na = "")
 # MultiQC: the summary, with the hits that have a cis-meQTL when a meQTL list was given
 if (nrow(meqtl) > 0) rows <- merge(rows, meqtl[, .(model, contrast, hits_meqtl, share_hits_meqtl = share_hits)], by = c("model", "contrast"), all.x = TRUE, sort = FALSE)
 columns <- intersect(c("model", "contrast", "n", "lambda", "bacon_inflation", "bacon_bias", "hits_fdr", "hits_epigenome_wide",
-                       "hits_higher", "hits_lower", "hits_suggestive", "hits_fdr_bacon", "meff", "p_study_wide", "hits_study_wide", "hits_meqtl", "share_hits_meqtl",
+                       "hits_suggestive", "hits_fdr_bacon", "hits_epigenome_wide_bacon", "correction", "hits_higher", "hits_lower", "meff", "p_study_wide", "hits_study_wide", "hits_meqtl", "share_hits_meqtl",
                        "top_cpg", "top_p", "status", "design_flags"), names(rows))
 writeLines(c(
     "# id: 'ewas_summary'",
     "# section_name: 'Association models'",
-    "# description: 'One row per model and contrast: complete cases, genomic lambda, bacon inflation and bias, CpGs at FDR < 0.05, P < 9e-8 and P < 1e-5 (and at FDR < 0.05 after bacon), the effective number of tests across the models (Meff) with the study-wide threshold and its hits, the hits with a cis-meQTL (with --meqtl), the top CpG, and the design checks that were flagged (trait confounded with plate or Sentrix row at P < 0.01, or a variance inflation factor above 10).'",
+    "# description: 'One row per model and contrast: complete cases, genomic lambda, bacon inflation and bias, CpGs at FDR < 0.05, P < 9e-8 and P < 1e-5 before bacon, and at FDR < 0.05 and P < 9e-8 after it. Correction names the statistics that define the hits from here on (bacon or none): hits with higher and lower methylation, the effective number of tests across the models (Meff) with the study-wide threshold and its hits, the hits with a cis-meQTL (with --meqtl), the top CpG, and the design checks that were flagged (trait confounded with plate or Sentrix row at P < 0.01, or a variance inflation factor above 10).'",
     "# plot_type: 'table'"
 ), paste0(prefix, "_mqc.tsv"))
 table <- rows[, ..columns]

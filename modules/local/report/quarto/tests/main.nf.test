@@ -4,6 +4,8 @@ nextflow_process {
     script "../main.nf"
     process "REPORT_QUARTO"
 
+    def testData = new TestData("report/quarto")
+
     tag "modules"
     tag "modules_local"
     tag "report"
@@ -21,7 +23,7 @@ nextflow_process {
             process {
                 """
                 input[0] = file("$projectDir/assets/report/methylarray_report.qmd", checkIfExists: true)
-                input[1] = files("$moduleTestDir/fixtures/*")
+                input[1] = files("$testData/fixtures/*")
                 """
             }
         }
@@ -40,6 +42,11 @@ nextflow_process {
                 { assert (html =~ /<td[^>]*><a href="#([^"]+)"/).collect { match -> match[1] }.every { id -> html.contains("id=\"${id}\"") } },
                 { assert html.contains('href="#model-score"') && html.contains('panel-tabset') && !html.contains(':::') },
                 { assert html.contains('minfi') && html.contains('PLANTED') },
+                { assert html.contains('1 replicates set aside') && html.contains('replicate of CALERIE_1 (kept)') },
+                { assert html.contains('P (before bacon)') && html.contains('use the corrected P-values') },
+                { assert html.contains('with the covariates of the clock tests held') },
+                { assert html.contains('less than 90% of the CpGs: DunedinPACE') },
+                { assert html.contains('This model holds the DNA methylation smoking score.') && html.contains('KEGG: last update 2026/12/25, retrieved on 2026-12-27, 373 pathways') },
                 { assert html.contains('reported, not removed') && html.contains('S3') },
                 { assert ['SNP genotypes', 'Relatedness', 'below the threshold', 'Clock and score CpGs', 'Agreement of the clocks and scores', 'Clocks and scores against the phenotypes',
                           'Quartile groups of acceleration', 'Contamination and the ageing measures', 'Genetic ancestry', 'Ancestry and the ageing measures', 'Genomic context enrichment', 'Genetic influence on the clocks', 'Association hits with a cis-meQTL', 'Variance partition', 'Agreement of the lineages with IDOL',
@@ -47,10 +54,16 @@ nextflow_process {
                           'Cell types', 'cell-type-specific hits per lineage', 'with higher methylation and the smallest P', 'with lower methylation and the smallest P',
                           'Figure 1.', 'CpGs with higher and lower methylation', 'volcano plot', 'genomic context of the hits', 'binomial test of the balance',
                           'characteristics of the arrays', 'Overlap and agreement of every pair', 'follows the trait'].every { section -> html.contains(section) } },
+                // the options of a model, the supplied tables and the lookups of the hits
+                { assert ['Methylation of the top CpGs', 'CpGs of clocks, scores and known traits', '8 of the 20 hits (40.0%) are CpGs of the smoking score', 'External association study', 'replication of the external hits',
+                          'Expression of nearby genes', 'EXPR05', 'Sensitivity to the cell composition', 'Without cell fractions', 'Strata', 'the top CpGs of the meta-analysis in every stratum', 'heterogeneity between the strata',
+                          'Dose response', 'dose response of the hits', 'transcription factor binding sites of the hits, by direction', 'cis-meQTL', 'SE (M)'].every { section -> html.contains(section) } },
                 // UpSet plots: filter reasons, shared clock CpGs, flagged clock CpGs, missing phenotypes and model variables, shared hits
                 { assert ['Reasons for removing probes.', 'CpGs shared between the clocks and scores.', 'Clock CpGs with a SNP, removed by the probe filter or associated.',
                           'Arrays with missing phenotypes.', 'score: arrays left out, by missing variable.', 'Hits shared between the model contrasts.',
                           '17 of the 44 removed probes fail more than one step', '3 of 41 arrays are left out'].every { section -> html.contains(section) } },
+                { assert ['Men and women', 'Clocks and scores against the phenotypes, by sex', 'Blood cell fractions against the phenotypes, by sex', 'Largest differences between men and women',
+                          'Phenotypes with a declared type', 'negative binomial regression, 240 arrays', 'Cox regression, 240 arrays, 126 with the event', 'event: survival curves by third of the measure', 'Mediated, direct and total effects', 'Mediation models'].every { section -> html.contains(section) } },
                 { assert html.contains('overflow-x: auto') && html.contains('id="TOC"') },
                 { assert !html.contains('Error in') && !html.contains('report_figures/') },
                 // every numbered figure of the report is saved as PNG and PDF
@@ -87,7 +100,7 @@ nextflow_process {
                     table
                 }
                 input[0] = file("$projectDir/assets/report/methylarray_report.qmd", checkIfExists: true)
-                input[1] = files("$moduleTestDir/fixtures/*").findAll { f -> !(f.name in tables) } + made
+                input[1] = files("$testData/fixtures/*").findAll { f -> !(f.name in tables) } + made
                 """
             }
         }

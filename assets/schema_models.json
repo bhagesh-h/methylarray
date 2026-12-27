@@ -81,6 +81,26 @@
                 "oneOf": [{ "required": ["equals"] }, { "required": ["in"] }],
                 "errorMessage": "Subset must name a column and give exactly one of 'equals' or 'in'"
             },
+            "sensitivity": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                    "type": "string",
+                    "enum": ["no_cells", "cells12"],
+                    "errorMessage": "Each sensitivity fit must be no_cells or cells12"
+                }
+            },
+            "stratify_by": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9._]*$",
+                "errorMessage": "stratify_by must be a column name starting with a letter"
+            },
+            "dose": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9._]*$",
+                "errorMessage": "dose must be a column name starting with a letter"
+            },
             "min_n": {
                 "type": "integer",
                 "minimum": 10,

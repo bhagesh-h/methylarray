@@ -49,6 +49,10 @@
                     "bacon": "stub",
                     "limma": "stub"
                 },
+                "EWAS_LOOKUP": {
+                    "R": "stub",
+                    "data.table": "stub"
+                },
                 "EWAS_SUMMARY": {
                     "jsonlite": "stub"
                 },
@@ -84,11 +88,11 @@
                     "variancePartition": "stub"
                 },
                 "Workflow": {
-                    "bhagesh-h/methylarray": "v1.1.1"
+                    "bhagesh-h/methylarray": "v1.1.2"
                 }
             }
         ],
-        "timestamp": "2026-11-25T10:58:40.064394374",
+        "timestamp": "2026-12-27T15:43:09.277539369",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.6"

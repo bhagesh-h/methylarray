@@ -1,0 +1,85 @@
+{
+    "count, ordinal, conditional, survival and binary phenotypes - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "biomarkers"
+                        },
+                        "biomarkers_outcomes.tsv:md5,c49e4d084f3a9ace54c7faf030b84098"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "biomarkers"
+                        },
+                        "biomarkers_survival.tsv:md5,9f02d7da600b2b7d76a9c15eb95307a5"
+                    ]
+                ],
+                "2": [
+                    
+                ],
+                "3": [
+                    "versions.yml:md5,ff902c9734e466af6c4db06970eb9ede"
+                ],
+                "multiqc": [
+                    
+                ],
+                "outcomes": [
+                    [
+                        {
+                            "id": "biomarkers"
+                        },
+                        "biomarkers_outcomes.tsv:md5,c49e4d084f3a9ace54c7faf030b84098"
+                    ]
+                ],
+                "survival": [
+                    [
+                        {
+                            "id": "biomarkers"
+                        },
+                        "biomarkers_survival.tsv:md5,9f02d7da600b2b7d76a9c15eb95307a5"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,ff902c9734e466af6c4db06970eb9ede"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-27T14:31:42.203461993",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    },
+    "count, ordinal, conditional, survival and binary phenotypes": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "biomarkers"
+                    },
+                    "biomarkers_outcomes.tsv:md5,5b0666994d4a9a1c2573500b6c075c03"
+                ]
+            ],
+            [
+                [
+                    {
+                        "id": "biomarkers"
+                    },
+                    "biomarkers_survival.tsv:md5,5c4d39e063046ce93d89f86d7d25cbe3"
+                ]
+            ],
+            [
+                "versions.yml:md5,85c0dedcf939a135476085ffee3750b2"
+            ]
+        ],
+        "timestamp": "2026-12-27T14:31:38.332546936",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    }
+}

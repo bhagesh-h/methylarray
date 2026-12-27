@@ -3,6 +3,8 @@ nextflow_process {
     name "Test Process SAMPLEQC_SUMMARY"
     script "../main.nf"
     process "SAMPLEQC_SUMMARY"
+
+    def testData = new TestData("sampleqc/summary")
     config "./nextflow.config"
 
     tag "modules"
@@ -14,7 +16,8 @@ nextflow_process {
     //   A1 clean; A2 15% undetected and failed controls; A3 sex mismatch and SNP
     //   outliers; A4/A5 one replicate group with different genotypes, A5 between
     //   the sex clusters; A6 excluded in the samplesheet; A7 no reported sex and a
-    //   first-degree relative of A1
+    //   first-degree relative of A1; A8 failed bisulfite conversion, on the chip of
+    //   A2; A9 only below the background ratios of the conversion controls
 
     test("all checks") {
 
@@ -25,10 +28,10 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'sample_qc' ],
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/preprocessing_qc.tsv", checkIfExists: true),
-                    file("$moduleTestDir/ewastools_qc.tsv", checkIfExists: true),
-                    file("$moduleTestDir/snp_conflicts.tsv", checkIfExists: true)
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/preprocessing_qc.tsv", checkIfExists: true),
+                    file("$testData/ewastools_qc.tsv", checkIfExists: true),
+                    file("$testData/snp_conflicts.tsv", checkIfExists: true)
                 ]
                 """
             }
@@ -39,16 +42,19 @@ nextflow_process {
             def rows = qc.drop(1).collect { values -> [qc[0], values].transpose().collectEntries() }.collectEntries { row -> [row.sample, row] }
             assertAll(
                 { assert process.success },
-                { assert rows.collectEntries { id, row -> [id, row.status] } == [A1: 'PASS', A2: 'FAIL', A3: 'FAIL', A4: 'FLAG', A5: 'FLAG', A6: 'EXCLUDED', A7: 'PASS'] },
+                { assert rows.collectEntries { id, row -> [id, row.status] } == [A1: 'PASS', A2: 'FAIL', A3: 'FAIL', A4: 'FLAG', A5: 'FLAG', A6: 'EXCLUDED', A7: 'PASS', A8: 'FAIL', A9: 'FLAG'] },
+                { assert rows.A8.reasons.contains('bisulfite conversion failed') && !rows.A2.reasons.contains('bisulfite conversion failed') },
+                { assert ['A2', 'A8'].every { id -> rows[id].reasons.contains('in 2 of 3 arrays of BeadChip 1002') } && !rows.A9.reasons.contains('BeadChip') },
                 { assert rows.A2.reasons.contains('15.0% of probes undetected') },
                 { assert rows.A2.reasons.contains('control metrics below Illumina thresholds: Bisulfite Conversion II, Extension Red') },
                 { assert rows.A3.sex_check == 'mismatch' && rows.A3.reasons.contains('possible contamination') },
                 { assert rows.A4.reasons == 'genotypes differ from A5 in the same replicate group (agreement 0.41)' },
+                // different genotypes: not replicates of each other, so both stay in
                 { assert rows.A5.reasons.contains('outside the male and female clusters') },
                 { assert rows.A7.sex_check == 'not_reported' },
                 // relatives are reported, but do not change the status
                 { assert rows.A1.relatives == 'A7 (first-degree)' && rows.A1.status == 'PASS' },
-                { assert path(process.out.retained[0][1]).readLines() == ['A1', 'A4', 'A5', 'A7'] },
+                { assert path(process.out.retained[0][1]).readLines() == ['A1', 'A4', 'A5', 'A7', 'A9'] },
                 { assert snapshot(process.out).match() }
             )
         }
@@ -63,8 +69,8 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'sample_qc' ],
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/preprocessing_qc.tsv", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/preprocessing_qc.tsv", checkIfExists: true),
                     [],
                     []
                 ]
@@ -77,7 +83,10 @@ nextflow_process {
             def rows = qc.drop(1).collect { values -> [qc[0], values].transpose().collectEntries() }.collectEntries { row -> [row.sample, row] }
             assertAll(
                 { assert process.success },
-                { assert rows.collectEntries { id, row -> [id, row.status] } == [A1: 'PASS', A2: 'FAIL', A3: 'FAIL', A4: 'PASS', A5: 'PASS', A6: 'EXCLUDED', A7: 'PASS'] },
+                { assert rows.collectEntries { id, row -> [id, row.status] } == [A1: 'PASS', A2: 'FAIL', A3: 'FAIL', A4: 'PASS', A5: 'REPLICATE', A6: 'EXCLUDED', A7: 'PASS', A8: 'PASS', A9: 'PASS'] },
+                // one array per replicate group
+                { assert rows.A5.reasons == 'replicate of A4 (kept)' },
+                { assert path(process.out.retained[0][1]).readLines() == ['A1', 'A4', 'A7', 'A8', 'A9'] },
                 { assert process.out.multiqc[0][1].collect { f -> file(f).name }.sort() == ['sample_qc_mqc.tsv', 'sample_qc_status_mqc.tsv'] },
                 { assert snapshot(process.out).match() }
             )
@@ -95,8 +104,8 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'sample_qc' ],
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/preprocessing_qc.tsv", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/preprocessing_qc.tsv", checkIfExists: true),
                     [],
                     []
                 ]

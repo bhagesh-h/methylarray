@@ -8,7 +8,8 @@ nextflow_pipeline {
     // Stub run: covers the routing and the hand-over of the SeSAMe
     // SummarizedExperiment to MINFI_PREPROCESS. The module tests and the default
     // pipeline test process real arrays; keeping this one a stub keeps CI short.
-    // Also covers the opt-in GEO export.
+    // Also covers the opt-in GEO export, typed phenotypes and mediation, the options
+    // of a model and the lookups of its hits.
     test("-profile test --preprocessing combined - stub") {
 
         tag "fast"
@@ -17,11 +18,18 @@ nextflow_pipeline {
 
         when {
             params {
-                outdir        = "$outputDir"
-                preprocessing = 'combined'
-                models        = "${projectDir}/tests/data/models_test.yml"
-                meqtl         = "${projectDir}/modules/local/meqtl/prepare/tests/meqtl.csv.gz"
-                export_geo    = true
+                outdir                       = "$outputDir"
+                pipelines_testdata_base_path = TestData.basePath()
+                preprocessing                = 'combined'
+                models                       = TestData.basePath() + 'pipeline/models_options_test.yml'
+                meqtl                        = TestData.basePath() + 'modules/meqtl/prepare/meqtl.csv.gz'
+                export_geo                   = true
+                external_ewas                = TestData.basePath() + 'modules/ewas/lookup/external.tsv'
+                cpg_sets                     = TestData.basePath() + 'modules/ewas/lookup/cpg_sets.gmt'
+                eqtm                         = TestData.basePath() + 'modules/ewas/lookup/eqtm.tsv'
+                phenotypes                   = TestData.basePath() + 'pipeline/phenotypes_test.tsv'
+                phenotype_types              = 'cigarettes:count,followup/event:survival'
+                mediation                    = TestData.basePath() + 'pipeline/mediation_test.tsv'
             }
         }
 

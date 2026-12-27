@@ -3,6 +3,8 @@ nextflow_process {
     name "Test Process PROBES_FILTER"
     script "../main.nf"
     process "PROBES_FILTER"
+
+    def testData = new TestData("probes/filter")
     config "./nextflow.config"
 
     tag "modules"
@@ -25,9 +27,9 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'test' ],
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/retained.txt", checkIfExists: true),
-                    file("$moduleTestDir/annotation.tsv.gz", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/retained.txt", checkIfExists: true),
+                    file("$testData/annotation.tsv.gz", checkIfExists: true),
                     []
                 ]
                 """
@@ -46,7 +48,7 @@ nextflow_process {
                 // one probe per rule; S4 (failed QC) does not count for the detection rule
                 { assert attrition.collectEntries { step, row -> [ step, row.removed ] } == [
                     start: 0, probe_type: 1, non_cg: 1, no_position: 1, sex_chromosome: 2, detection: 1,
-                    bead_or_quality_mask: 1, snp: 1, zhou_general_mask: 1, cross_hybridisation: 1,
+                    bead_or_quality_mask: 1, snp: 1, zhou_general_mask: 1, cross_hybridisation: 1, poor_replicate: 0,
                     report_only_mismatch_pos: 0, report_only_zhou_uncorr_titration: 0, report_only_illumina_flagged: 0 ] },
                 { assert attrition.cross_hybridisation.remaining == 6 },
                 // report-only flag counted among the kept probes
@@ -79,10 +81,10 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'test' ],
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/retained.txt", checkIfExists: true),
-                    file("$moduleTestDir/annotation.tsv.gz", checkIfExists: true),
-                    file("$moduleTestDir/exclude.csv", checkIfExists: true)
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/retained.txt", checkIfExists: true),
+                    file("$testData/annotation.tsv.gz", checkIfExists: true),
+                    file("$testData/exclude.csv", checkIfExists: true)
                 ]
                 """
             }
@@ -116,9 +118,9 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'test' ],
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/retained.txt", checkIfExists: true),
-                    file("$moduleTestDir/annotation.tsv.gz", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/retained.txt", checkIfExists: true),
+                    file("$testData/annotation.tsv.gz", checkIfExists: true),
                     []
                 ]
                 """
@@ -153,9 +155,9 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'test' ],
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/retained.txt", checkIfExists: true),
-                    file("$moduleTestDir/annotation.tsv.gz", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/retained.txt", checkIfExists: true),
+                    file("$testData/annotation.tsv.gz", checkIfExists: true),
                     []
                 ]
                 """
@@ -177,6 +179,41 @@ nextflow_process {
         }
     }
 
+    test("inferior replicate probe left out of the mean") {
+
+        tag "fast"
+
+        when {
+            params {
+                replicate_probe_strategy = 'mean'
+                probe_filters            = 'none'
+            }
+            process {
+                """
+                input[0] = [
+                    [ id: 'test' ],
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/retained.txt", checkIfExists: true),
+                    file("$testData/annotation_inferior.tsv.gz", checkIfExists: true),
+                    []
+                ]
+                """
+            }
+        }
+
+        then {
+            def removed = path(process.out.attrition[0][1]).readLines().drop(1).findAll { line -> !line.startsWith('report_only') }.collectEntries { line ->
+                def f = line.split('\t'); [ f[0], f[1] as int ]
+            }
+            def exclusions = path(process.out.exclusions[0][1]).linesGzip.drop(1).collectEntries { line -> def f = line.split('\t'); [ f[0], f[1] ] }
+            assertAll(
+                { assert process.success },
+                { assert removed == [ start: 0, probe_type: 1, poor_replicate: 1 ] },
+                { assert exclusions == [ 'rs00000003_TC11': 'probe_type', 'cg00000002_TC12': 'poor_replicate' ] }
+            )
+        }
+    }
+
     test("replicate probes kept") {
 
         tag "fast"
@@ -189,9 +226,9 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'test' ],
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/retained.txt", checkIfExists: true),
-                    file("$moduleTestDir/annotation.tsv.gz", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/retained.txt", checkIfExists: true),
+                    file("$testData/annotation.tsv.gz", checkIfExists: true),
                     []
                 ]
                 """
@@ -220,9 +257,9 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'test' ],
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/retained.txt", checkIfExists: true),
-                    file("$moduleTestDir/annotation.tsv.gz", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/retained.txt", checkIfExists: true),
+                    file("$testData/annotation.tsv.gz", checkIfExists: true),
                     []
                 ]
                 """

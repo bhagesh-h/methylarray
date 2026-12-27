@@ -3,6 +3,38 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.1.2 - [2026-12-27]
+
+### `Added`
+
+- Associations in men and in women, and a test of the difference between them, for the clocks, scores and cell fractions against the phenotypes: `biomarkers/biomarkers_sex.tsv`, with report heatmaps. `biomarkers/biomarkers_sex_groups.tsv` holds the quantiles by sex and phenotype group for the box plots of the largest differences.
+- `--phenotype_types`: phenotypes tested as outcomes with a model that fits them: `count` (negative binomial), `ordinal` (proportional odds), `conditional` (above zero, and the amount above zero), `survival` (Cox, with survival curves) and `binary` (logistic). Tables `biomarkers/biomarkers_outcomes.tsv` and `biomarkers_survival.tsv`.
+- `--mediation` and `--mediation_sims`: causal mediation models named by the user, in all arrays or by sex, with bootstrap intervals (Tingley et al. 2014). Table `biomarkers/biomarkers_mediation.tsv`.
+- The methylation-derived neutrophil-to-lymphocyte ratio (Koestler et al. 2017): column `mdnlr` of `cell_fractions.tsv`, tested with the cell lineages (`mdNLR`). The adjusted P-values of the lineages count it as one more test.
+- `--clock_covariates`: test the clocks and scores against the phenotypes with covariates held, such as sex, smoking and pack-years. The default is `@sex`. `biomarkers/biomarkers_phenotypes.tsv` gets the version `covariates held`, which the main phenotype figure of the report and MultiQC now show.
+- `--min_clock_coverage` (default 0.8): clocks with a smaller share of their CpGs in the data are marked in `clocks_coverage.tsv`, MultiQC and the report. The table also gives the share of the absolute weights on the CpGs present.
+- `--minfi_detection` (`nonspecific` or `negative`): the background of the detection p-values of the `minfi` and `enmix` routes.
+- `--ewas_correction` (`bacon` or `none`): the statistics that define the hits of the association models.
+- `--replicate_handling` (`one_per_donor` or `all`): how the arrays of one `replicate_group` enter the analysis.
+- The enrichment summary and the report record the KEGG release or last update, the date it was retrieved and the number of pathways.
+- The report says when a model holds the DNA methylation smoking score (`@smoking`), and how many CpGs of the score are hits.
+- The hits of every association model are compared with the CpGs of the clocks and scores (`EWAS_LOOKUP`), and optionally with CpG sets (`--cpg_sets`), an external association study (`--external_ewas`, `--external_ewas_p`) and gene expression pairs (`--eqtm`, `--eqtm_p`).
+- Model keys `sensitivity` (fits without cell fractions or with twelve cell types), `stratify_by` (one fit per stratum and a meta-analysis) and `dose` (the hits against a measure outside the reference group).
+- The report shows the methylation of the top CpGs by trait group and the transcription factor binding sites of the hits by direction. The tables of top CpGs have the effect and standard error on M-values, and with `--meqtl` whether a CpG has a cis-meQTL.
+
+### `Changed`
+
+- Detection p-values of the `minfi` and `enmix` routes use the non-specific signal as background (Heiss and Just 2019). The negative controls used before call most chrY probes detected in women. More values are set to missing and more probes are removed. `--minfi_detection negative` gives the earlier values, and `-profile qi` uses it.
+- The hits of the association models are the CpGs after the bacon correction of bias and inflation in every step: summary, model comparison, report, regions (also the estimates and standard errors) and enrichment. Before, all of these used the uncorrected P-values. `--ewas_correction none` gives the earlier results, and `-profile qi` uses it.
+- One array per declared `replicate_group` is analysed; the others get the QC status `REPLICATE`. Before, every array counted as an independent observation. `--replicate_handling all` keeps them.
+- Cell-adjusted age acceleration (`ieaa_` columns) holds the `cent12CT` lineages other than granulocytes, like the `cells held` tests and `@cells`. Before, it held six fractions of the `centDHSbloodDMC` reference, so the two cell-adjusted versions of a clock differed.
+- An array fails sample QC when bisulfite conversion failed: more signal from the unconverted than from the converted controls in both probe designs. Before, it was only flagged. The reasons also say when several arrays of one BeadChip miss a conversion control.
+- Replicate probes that Peters et al. 2024 call inferior, or that titrate poorly, are left out of the mean of a CpG when it has a better replicate (`--replicate_probe_strategy mean`). They are the step `poor_replicate` of the attrition table. About 2,100 CpGs change.
+- Normalisation of chrX and chrY within each sex: the ENmix quantile step (`--enmix_quantile`) now does it, and Funnorm and quantile normalisation use the sex predicted by the pipeline instead of minfi's own call, which has a different cut-off in Funnorm.
+- The trend test of the quartile groups of acceleration holds the covariates of `--clock_covariates`.
+- Without reported ages, the clocks that estimate age, telomere length or cell divisions are left out of the phenotype, cell and batch tests: their raw values follow age. DunedinPACE and the DNA methylation scores are kept.
+- The test data are on the branch `test-datasets` instead of the pipeline branches. The `test` and `test_full` profiles and the module tests read them from there (`--pipelines_testdata_base_path`).
+
 ## v1.1.1 - [2026-11-26]
 
 ### `Changed`

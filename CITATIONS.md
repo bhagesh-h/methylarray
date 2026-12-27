@@ -144,6 +144,10 @@ This file is the single reference list for the pipeline. The README, the documen
 
   > Heiss JA, Just AC. Identifying mislabeled and contaminated DNA methylation microarray data: an extended quality control toolset with examples from GEO. Clin Epigenetics. 2018;10:73.
 
+- [Detection p-values from the non-specific signal](https://doi.org/10.1186/s13148-019-0615-3)
+
+  > Heiss JA, Just AC. Improved filtering of DNA methylation microarray data by detection p values and its impact on downstream analyses. Clin Epigenetics. 2019;11:15.
+
 - [omicsPrint (identity-by-state plot of array pairs)](https://doi.org/10.1093/bioinformatics/bty062)
 
   > van Iterson M, Cats D, Hop P, BIOS Consortium, Heijmans BT. omicsPrint: detection of data linkage errors in multiple omics studies. Bioinformatics. 2018;34(12):2142-2143.
@@ -213,6 +217,10 @@ This file is the single reference list for the pipeline. The README, the documen
 - [Houseman constrained projection (IDOL cross-check, EpiDISH method CP)](https://doi.org/10.1186/1471-2105-13-86)
 
   > Houseman EA, Accomando WP, Koestler DC, et al. DNA methylation arrays as surrogate measures of cell mixture distribution. BMC Bioinformatics. 2012;13:86.
+
+- [Methylation-derived neutrophil-to-lymphocyte ratio](https://doi.org/10.1158/1055-9965.EPI-16-0461)
+
+  > Koestler DC, Usset J, Christensen BC, et al. DNA methylation-derived neutrophil-to-lymphocyte ratio: an epigenetic tool to explore cancer inflammation and outcomes. Cancer Epidemiol Biomarkers Prev. 2017;26(3):328-338.
 
 ## DNA methylation biomarkers
 
@@ -284,6 +292,10 @@ This file is the single reference list for the pipeline. The README, the documen
 
   The smoking, alcohol, BMI and IL-6 weights in `assets/dnam_scores` are taken from the supplementary tables of McCartney et al. (2018) and Stevenson et al. (2021), both published under CC BY 4.0; `assets/dnam_scores/sources.tsv` names each table.
 
+- [MethylDetectR (scale of the score weights)](https://doi.org/10.12688/wellcomeopenres.16458.2)
+
+  > Hillary RF, Marioni RE. MethylDetectR: a software for methylation-based health profiling. Wellcome Open Res. 2020;5:283.
+
 - [Clocks in genetically admixed individuals](https://doi.org/10.7554/eLife.105343)
 
   > Cruz-Gonzalez S, Okpala O, Gu E, et al. Methylation clocks fail to generalize across genetically admixed individuals. eLife. 2026;14.
@@ -312,6 +324,22 @@ This file is the single reference list for the pipeline. The README, the documen
 
   > Galwey NW. A new measure of the effective number of tests, a practical tool for comparing families of non-independent significance tests. Genet Epidemiol. 2009;33(7):559-568.
 
+- [MASS (negative binomial and proportional odds regression)](https://doi.org/10.1007/978-0-387-21706-2)
+
+  > Venables WN, Ripley BD. Modern Applied Statistics with S. 4th ed. Springer; 2002.
+
+- [survival (Cox regression, test of proportional hazards)](https://doi.org/10.1007/978-1-4757-3294-8)
+
+  > Therneau TM, Grambsch PM. Modeling Survival Data: Extending the Cox Model. Springer; 2000.
+
+- [mediation](https://doi.org/10.18637/jss.v059.i05)
+
+  > Tingley D, Yamamoto T, Hirose K, Keele L, Imai K. mediation: R package for causal mediation analysis. J Stat Softw. 2014;59(5):1-38.
+
+- [Variance of Spearman correlations](https://doi.org/10.1007/BF02294183)
+
+  > Bonett DG, Wright TA. Sample size requirements for estimating Pearson, Kendall and Spearman correlations. Psychometrika. 2000;65(1):23-28.
+
 - [Directional Manhattan plots and the presentation of association results](https://doi.org/10.1038/s41467-022-33093-3)
 
   > Uddin MM, Nguyen NQH, Yu B, et al. Clonal hematopoiesis of indeterminate potential, DNA methylation, and risk for coronary artery disease. Nat Commun. 2022;13:5350.
@@ -319,6 +347,20 @@ This file is the single reference list for the pipeline. The README, the documen
 - [Presentation of association results by direction](https://doi.org/10.1038/s41467-025-59333-w)
 
   > Kirmani S, Huan T, Van Amburg JC, et al. Epigenome-wide DNA methylation association study of CHIP provides insight into perturbed gene regulation. Nat Commun. 2025;16:4678.
+
+- [Meta-analysis of strata: Cochran's Q](https://doi.org/10.2307/3001666)
+
+  > Cochran WG. The combination of estimates from different experiments. Biometrics. 1954;10(1):101-129.
+
+- [Meta-analysis of strata: I squared](https://doi.org/10.1136/bmj.327.7414.557)
+
+  > Higgins JPT, Thompson SG, Deeks JJ, Altman DG. Measuring inconsistency in meta-analyses. BMJ. 2003;327(7414):557-560.
+
+- [EWAS Catalog](https://doi.org/10.12688/wellcomeopenres.17598.2)
+
+  > Battram T, Yousefi P, Crawford G, et al. The EWAS Catalog: a database of epigenome-wide association studies. Wellcome Open Res. 2022;7:41.
+
+  A source of CpG sets described in the usage documentation (`--cpg_sets`); the pipeline does not ship it.
 
 ## Differentially methylated regions and enrichment
 

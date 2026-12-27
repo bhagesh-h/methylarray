@@ -19,6 +19,12 @@ process EWAS_LIMMA {
     tuple val(meta), path("${prefix}_missing.tsv")     , emit: missing
     tuple val(meta), path("${prefix}_resolved.json")   , emit: resolved
     tuple val(meta), path("${prefix}_summary.json")    , emit: summary
+    tuple val(meta), path("${prefix}_top_values.tsv")  , emit: top_values
+    tuple val(meta), path("${prefix}_sensitivity*")    , optional: true, emit: sensitivity
+    tuple val(meta), path("${prefix}_{strata,strata_top}.tsv"), optional: true, emit: strata
+    tuple val(meta), path("${prefix}_meta.tsv.gz")     , optional: true, emit: meta_analysis
+    tuple val(meta), path("strata/*.tsv.gz")           , optional: true, emit: strata_stats
+    tuple val(meta), path("${prefix}_dose.tsv")        , optional: true, emit: dose
     path "versions.yml", emit: versions, topic: versions
 
     script:
@@ -32,7 +38,16 @@ process EWAS_LIMMA {
     cp ${prefix}_stats.tsv.gz ${prefix}_cells.tsv.gz
     touch ${prefix}_top.tsv ${prefix}_design_check.tsv ${prefix}_characteristics.tsv
     printf 'missing\\tarrays\\n' > ${prefix}_missing.tsv
+    printf 'contrast\\tcpg_id\\tgroup\\n' > ${prefix}_top_values.tsv
     printf '{}\\n' > ${prefix}_resolved.json
+    if grep -q '"sensitivity"' ${model}; then printf 'contrast\\tvariant\\tnote\\n' > ${prefix}_sensitivity.tsv; fi
+    if grep -q '"stratify_by"' ${model}; then
+        printf 'contrast\\tstratum\\n' > ${prefix}_strata.tsv
+        cp ${prefix}_stats.tsv.gz ${prefix}_meta.tsv.gz
+        mkdir strata
+        cp ${prefix}_stats.tsv.gz strata/${prefix}_stub.tsv.gz
+    fi
+    if grep -q '"dose"' ${model}; then printf 'cpg_id\\tgene\\tcontrast\\n' > ${prefix}_dose.tsv; fi
     printf '{"model": "${meta.id}", "status": "stub"}\\n' > ${prefix}_summary.json
     printf '"%s":\\n    limma: stub\\n    bacon: stub\\n    SummarizedExperiment: stub\\n' "${task.process}" > versions.yml
     """

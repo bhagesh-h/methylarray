@@ -17,9 +17,10 @@ nextflow_pipeline {
 
         when {
             params {
-                outdir         = "$outputDir"
-                models         = "${projectDir}/tests/data/models_test.yml"
-                exclude_probes = "${projectDir}/modules/local/probes/filter/tests/exclude.csv"
+                outdir                       = "$outputDir"
+                pipelines_testdata_base_path = TestData.basePath()
+                models                       = TestData.basePath() + 'pipeline/models_test.yml'
+                exclude_probes               = TestData.basePath() + 'modules/probes/filter/exclude.csv'
             }
         }
 

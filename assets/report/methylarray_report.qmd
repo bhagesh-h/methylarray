@@ -179,11 +179,18 @@ clock_name <- function(code) {
     code <- as.character(code)
     ifelse(code %in% names(clock_names), unname(clock_names[code]), code)
 }
+# Clocks with too few of their CpGs in the data get a star after their name in the association figures
+low_coverage_clocks <- if (has("^clocks_coverage\\.tsv$")) {
+    x <- read(find("^clocks_coverage\\.tsv$"))
+    if ("low_coverage" %in% names(x)) x[low_coverage %in% TRUE, clock] else character()
+} else character()
+low_coverage_note <- function() if (length(low_coverage_clocks) > 0) paste0(" * Less than ", 100 * as.numeric(param("min_clock_coverage")), "% of the clock's CpGs are in the data.") else ""
 # A measure: a clock or its acceleration, or a score
 measure_name <- function(measure) {
     measure <- as.character(measure)
     accelerated <- endsWith(measure, " acceleration")
-    name <- clock_name(sub(" acceleration$", "", measure))
+    code <- sub(" acceleration$", "", measure)
+    name <- paste0(clock_name(code), ifelse(code %in% low_coverage_clocks, "*", ""))
     paste0(ifelse(startsWith(name, "dnam_"), paste(sub("^dnam_", "", name), "score"), name), ifelse(accelerated, " acceleration", ""))
 }
 # knitr::kable rounds every number to 7 decimals, which prints small P-values
@@ -303,7 +310,7 @@ upset_height <- function(plot) if (is.null(plot)) 4 else 2.9 + 0.3 * length(uniq
 step_names <- c(probe_type = "Not a CpG probe (rs, nv, control)", non_cg = "Non-CG (ch) probe", no_position = "No hg38 position", sex_chromosome = "Sex chromosome",
                 detection = "Detection", bead_or_quality_mask = "Beads or quality mask", snp = "SNP", zhou_general_mask = "Zhou general mask",
                 cross_hybridisation = "Cross-hybridisation", illumina_flagged = "Flagged by Illumina", illumina_mapping_inaccuracy = "Illumina mapping inaccuracy",
-                exclusion_list = "Exclusion list", replicate_probe = "Replicate probe", mismatch_pos = "Manifest position mismatch", zhou_uncorr_titration = "Poor titration (Zhou)")
+                exclusion_list = "Exclusion list", replicate_probe = "Replicate probe", poor_replicate = "Poorer replicate of a CpG", mismatch_pos = "Manifest position mismatch", zhou_uncorr_titration = "Poor titration (Zhou)")
 step_label <- function(step) ifelse(step %in% names(step_names), unname(step_names[step]), step)
 # Combinations of missing values (missing: names separated by semicolons) as items of sets
 missing_members <- function(table) {
@@ -330,6 +337,16 @@ threshold_lines <- function(d) {
     if ("fdr" %in% names(d) && any(d[["fdr"]] < 0.05, na.rm = TRUE)) lines <- rbind(lines, data.table(y = -log10(max(d[fdr < 0.05, p_value])), line = "FDR = 0.05"))
     lines <- lines[is.finite(y)]
     rbind(lines, copy(lines)[, y := -y])
+}
+# The statistics of one model. With --ewas_correction bacon, P and FDR are the values
+# after bacon everywhere in the report, as for the regions and the enrichment
+corrected <- identical(param("ewas_correction"), "bacon")
+read_stats <- function(file) {
+    d <- read(file)
+    if (nrow(d) == 0) return(d)
+    d[, p_uncorrected := p_value]
+    if (corrected) d[, `:=`(p_value = p_bacon, fdr = fdr_bacon)]
+    d[]
 }
 direction_colours <- c(higher = "#c44e52", lower = "#4c72b0")
 manhattan_colours <- c(`FDR < 0.05, higher` = "#b2182b", `FDR < 0.05, lower` = "#2166ac", `not significant, odd chromosome` = "grey35",
@@ -550,12 +567,16 @@ One run of the [methylarray](https://github.com/bhagesh-h/methylarray) pipeline`
 ```{r summary, results = "asis"}
 qc <- if (has("^sample_qc\\.tsv$")) read(find("^sample_qc\\.tsv$")) else NULL
 ewas <- if (has("^ewas_summary\\.tsv$")) read(find("^ewas_summary\\.tsv$")) else NULL
+# The phenotype tests with covariates held when the run has them, else the plain ones
+main_tests <- function(d) d[version == if ("covariates held" %in% d[["version"]]) "covariates held" else "plain"]
 key <- list()
 add_key <- function(topic, result, section) key[[length(key) + 1]] <<- data.table(Topic = topic, Result = result, Section = section)
 if (!is.null(qc)) {
     kept <- sum(qc[["status"]] %in% c("PASS", "FLAG"))
-    add_key("Arrays", sprintf("%d of %d kept; %d flagged, %d failed, %d excluded in the samplesheet", kept, nrow(qc), sum(qc[["status"]] == "FLAG"),
-                              sum(qc[["status"]] == "FAIL"), sum(qc[["status"]] == "EXCLUDED")), "[Samples](#samples)")
+    add_key("Arrays", sprintf("%d of %d kept; %d flagged, %d failed, %s%d excluded in the samplesheet", kept, nrow(qc), sum(qc[["status"]] == "FLAG"),
+                              sum(qc[["status"]] == "FAIL"),
+                              if (any(qc[["status"]] == "REPLICATE")) sprintf("%d replicates set aside, ", sum(qc[["status"]] == "REPLICATE")) else "", sum(qc[["status"]] == "EXCLUDED")),
+            "[Samples](#samples)")
 }
 if (has("_filtered_attrition\\.tsv$")) {
     attrition <- read(find("_filtered_attrition\\.tsv$")[1])
@@ -577,11 +598,12 @@ if (!is.null(clocks) && sum(!is.na(clocks[["age"]])) >= 3) {
 }
 if (!is.null(clocks)) {
     best <- age_agreement[order(-`Pearson r with age`)][1]
-    add_key("Clocks", paste0(length(clock_values), " clocks", if (nrow(age_agreement) > 0) sprintf("; closest to the reported age: %s (r = %.2f)", best[["Name"]], best[["Pearson r with age"]])),
+    add_key("Clocks", paste0(length(clock_values), " clocks", if (nrow(age_agreement) > 0) sprintf("; closest to the reported age: %s (r = %.2f)", best[["Name"]], best[["Pearson r with age"]]),
+                                 if (length(low_coverage_clocks) > 0) paste0("; less than ", 100 * as.numeric(param("min_clock_coverage")), "% of the CpGs: ", paste(clock_name(low_coverage_clocks), collapse = ", "))),
             "[Clocks and scores](#clocks-and-scores)")
 }
 if (has("^biomarkers_phenotypes\\.tsv$")) {
-    tested <- read(find("^biomarkers_phenotypes\\.tsv$"))[version == "plain" & !trait %in% c("Age", "Men")]
+    tested <- main_tests(read(find("^biomarkers_phenotypes\\.tsv$")))[!trait %in% c("Age", "Men")]
     if (nrow(tested) > 0) add_key("Phenotypes", sprintf("%d of %d tests of a clock or score against a phenotype at q < 0.05", sum(tested[["q"]] < 0.05, na.rm = TRUE), nrow(tested)),
                                   "[Phenotypes](#phenotypes)")
 }
@@ -589,14 +611,16 @@ if (!is.null(ewas)) {
     for (i in seq_len(nrow(ewas))) {
         row <- ewas[i]
         add_key(paste("Model", row[["model"]]), if (row[["status"]] != "tested") row[["status"]] else
-                sprintf("%s: %s CpGs at FDR < 0.05, lambda %.2f, %d arrays", row[["contrast"]], big(row[["hits_fdr"]]), row[["lambda"]], row[["n"]]),
+                sprintf("%s: %s CpGs at FDR < 0.05, lambda %.2f, %d arrays", row[["contrast"]], big(row[[if (identical(param("ewas_correction"), "bacon")) "hits_fdr_bacon" else "hits_fdr"]]),
+                        row[["lambda"]], row[["n"]]),
                 sprintf("[Model %s](#%s)", row[["model"]], model_id(row[["model"]])))
     }
 }
 if (length(key) > 0) cat("\n\n", paste(knitr::kable(rbindlist(key), format = "pipe"), collapse = "\n"), "\n\n", sep = "")
-settings <- c(preprocessing = "Preprocessing", minfi_norm = "Normalisation (minfi)", platform = "Platform", detection_pval = "Detection P", min_beads = "Beads per value (minimum)",
+settings <- c(preprocessing = "Preprocessing", minfi_norm = "Normalisation (minfi)", platform = "Platform", detection_pval = "Detection P", minfi_detection = "Background of the detection P (minfi, enmix)", min_beads = "Beads per value (minimum)",
               probe_filters = "Probe filters", crosshyb_filter = "Cross-hybridisation filter", snp_mask = "SNP mask", keep_sex_chr = "Sex chromosomes kept", illumina_filter = "Illumina lists removed",
-              replicate_probe_strategy = "Replicate probes", ewas_cells = "Cell fractions of the models", ewas_outlier_iqr = "Outlier fence (IQR, 0 = none)")
+              replicate_probe_strategy = "Replicate probes", clock_covariates = "Covariates of the clock tests", ewas_cells = "Cell fractions of the models", ewas_outlier_iqr = "Outlier fence (IQR, 0 = none)",
+              ewas_correction = "Correction of the model statistics", replicate_handling = "Arrays per replicate group")
 settings <- settings[vapply(names(settings), function(name) nzchar(param(name)), logical(1))]
 if (length(settings) > 0) print(kable(data.table(Setting = unname(settings), Value = vapply(names(settings), param, character(1))), caption = "Main settings of the run"))
 ```
@@ -606,10 +630,10 @@ if (length(settings) > 0) print(kable(data.table(Setting = unname(settings), Val
 ## QC status
 
 ```{r sample-qc, eval = !is.null(qc)}
-counts <- qc[, .N, by = status][order(match(status, c("PASS", "FLAG", "FAIL", "EXCLUDED")))]
+counts <- qc[, .N, by = status][order(match(status, c("PASS", "FLAG", "FAIL", "REPLICATE", "EXCLUDED")))]
 kable(counts, col.names = c("Status", "Arrays"), caption = "Arrays by QC status")
-flagged <- qc[status %in% c("FLAG", "FAIL"), .(Array = sample, Status = status, Reasons = reasons)]
-if (nrow(flagged) > 0) kable(flagged, caption = "Arrays flagged or failed, with the reasons") else cat("No array was flagged or failed.\n")
+flagged <- qc[status %in% c("FLAG", "FAIL", "REPLICATE"), .(Array = sample, Status = status, Reasons = reasons)]
+if (nrow(flagged) > 0) kable(flagged, caption = "Arrays flagged, failed or set aside as replicates, with the reasons") else cat("No array was flagged or failed.\n")
 ```
 
 ```{r sex-plot, results = "asis", eval = !is.null(qc) && "sex_x" %in% names(qc) && any(!is.na(qc[["sex_x"]]))}
@@ -810,6 +834,7 @@ heading("CpGs measured")
 if (has("^clocks_coverage\\.tsv$")) {
     coverage <- read(find("^clocks_coverage\\.tsv$"))
     print(kable(coverage[, .(Clock = clock, Name = clock_name(clock), CpGs = cpgs, Present = present, `Share present` = share_present,
+                           `Share of the weights` = if ("share_weight" %in% names(coverage)) share_weight else NA, `Low coverage` = ifelse(clock %in% low_coverage_clocks, "yes", "no"),
                            `With a common SNP` = if ("snp_cpgs" %in% names(coverage)) snp_cpgs else NA, Note = note)], caption = "Clock coverage"))
 }
 if (has("^dnam_scores_coverage\\.tsv$")) {
@@ -826,7 +851,7 @@ weights <- rbindlist(list(
 ), fill = TRUE)
 weights <- weights[is.finite(standardised)]
 tests <- rbindlist(lapply(find("^ewas_.*_stats\\.tsv\\.gz$"), function(file) {
-    x <- read(file)
+    x <- read_stats(file)
     if (nrow(x) == 0) return(NULL)
     x[, .(model = model_of(file, "ewas_", "_stats\\.tsv\\.gz"), cpg = sub("_.*", "", cpg_id), hit = !is.na(fdr) & fdr < 0.05)]
 }))
@@ -928,6 +953,8 @@ if (has("^ewas_summary_meqtl\\.tsv$")) {
 ```{r biomarkers, results = "asis", fig.width = 11, fig.height = 8, eval = has("^biomarkers_agreement\\.tsv$")}
 part("Clocks, cells and phenotypes")
 stars <- function(q) ifelse(is.na(q), "", ifelse(q < 0.001, "***", ifelse(q < 0.01, "**", ifelse(q < 0.05, "*", ""))))
+if (!any(grepl("acceleration$", unlist(lapply(find("^biomarkers_(phenotypes|agreement)\\.tsv$"), function(f) unlist(read(f)[, 1]))))))
+    cat("Too few arrays have a reported age, so there is no age acceleration. Clocks that estimate age, telomere length or cell divisions are left out here, because their values follow age.\n\n")
 cat("Clocks enter as age acceleration (residual on the reported age), scores as they are. Stars: q < 0.05, 0.01, 0.001 (Benjamini-Hochberg).\n\n")
 agreement <- read(find("^biomarkers_agreement\\.tsv$"))
 if (nrow(agreement) > 0) {
@@ -974,10 +1001,11 @@ pt <- read(find("^biomarkers_phenotypes\\.tsv$"))
 pt <- pt[trait != "Age"]
 if (nrow(pt) > 0) {
     heading("Phenotypes")
-    show_plot(ggplot(pt[version == "plain"], aes(measure_name(measure), factor(trait, levels = rev(unique(trait))), fill = estimate)) + geom_tile(colour = "white") +
+    show_plot(ggplot(main_tests(pt), aes(measure_name(measure), factor(trait, levels = rev(unique(trait))), fill = estimate)) + geom_tile(colour = "white") +
         geom_text(aes(label = paste0(sprintf("%.2f", estimate), stars(q))), size = 2.4) +
         scale_fill_gradient2(low = "#4c72b0", high = "#c44e52", limits = c(-0.6, 0.6), oob = scales::squish) +
-        theme(axis.text.x = element_text(angle = 40, hjust = 1)) + labs(x = NULL, y = NULL, fill = "Estimate", title = "Clocks and scores against the phenotypes", subtitle = "Continuous phenotype: Spearman rho. Binary phenotype: difference between the groups in SD."),
+        theme(axis.text.x = element_text(angle = 40, hjust = 1)) + labs(x = NULL, y = NULL, fill = "Estimate", title = "Clocks and scores against the phenotypes", subtitle = paste0("Continuous phenotype: Spearman rho. Binary phenotype: difference between the groups in SD.",
+                                                                                                     if ("covariates held" %in% pt[["version"]]) paste0("\nCovariates held: ", param("clock_covariates"), "; age for accelerations.") else "", low_coverage_note())),
         max(9, 3.5 + 0.55 * uniqueN(pt[["measure"]])), max(5, 2.5 + 0.25 * uniqueN(pt[["trait"]])))
     binary <- unique(pt[type == "binary", trait])
     if (length(binary) > 0) {
@@ -986,10 +1014,101 @@ if (nrow(pt) > 0) {
             show_plot(ggplot(pt[trait == t], aes(estimate, measure_name(measure), colour = version, shape = q < 0.05)) + geom_vline(xintercept = 0, colour = "grey60") +
                 geom_point(size = 2.6, position = position_dodge(width = 0.6)) +
                 scale_shape_manual(values = c(`TRUE` = 16, `FALSE` = 1), labels = c(`TRUE` = "q < 0.05", `FALSE` = "q >= 0.05")) +
-                scale_colour_manual(values = c(plain = "#4c72b0", `cells held` = "#dd8452", `ancestry held` = "#8172b3", `genotype-robust` = "#937860", `low contamination` = "#55a868")) +
-                labs(x = "Difference between the groups (SD)", y = NULL, colour = "Adjustment", shape = "Significance", title = paste0(t, ": clocks and scores"), subtitle = "Filled points: q < 0.05."))
+                scale_colour_manual(values = c(plain = "#4c72b0", `cells held` = "#dd8452", `covariates held` = "#c44e52", `ancestry held` = "#8172b3", `genotype-robust` = "#937860", `low contamination` = "#55a868")) +
+                labs(x = "Difference between the groups (SD)", y = NULL, colour = "Adjustment", shape = "Significance", title = paste0(t, ": clocks and scores"), subtitle = paste0("Filled points: q < 0.05.", low_coverage_note())))
         }), binary))
     }
+}
+```
+
+```{r biomarker-sex, results = "asis", eval = has("^biomarkers_sex\\.tsv$")}
+sx <- read(find("^biomarkers_sex\\.tsv$"))
+if (nrow(sx) > 0) {
+    heading("Men and women")
+    panel_names <- c(all = "All arrays", men = "Men", women = "Women", difference = "Men minus women")
+    cat("The tests in all arrays, in men and in women, and the difference between the two. ",
+        "An association at q < 0.05 in one sex only is not a sex difference: that needs a star in the last panel.\n\n", sep = "")
+    sex_heatmap <- function(d, names, title, subtitle) {
+        d <- d[, `:=`(stratum = factor(panel_names[stratum], levels = panel_names), label = names(measure))]
+        show_plot(ggplot(d, aes(factor(label, levels = unique(label)), factor(trait, levels = rev(unique(trait))), fill = estimate)) + geom_tile(colour = "white") +
+            geom_text(aes(label = paste0(sprintf("%.2f", estimate), stars(q))), size = 2.1) + facet_wrap(~ stratum, ncol = 2) +
+            scale_fill_gradient2(low = "#4c72b0", high = "#c44e52", limits = c(-0.6, 0.6), oob = scales::squish) +
+            theme(axis.text.x = element_text(angle = 40, hjust = 1)) + labs(x = NULL, y = NULL, fill = "Estimate", title = title, subtitle = subtitle),
+            max(10, 3.5 + 1 * uniqueN(d[["label"]])), max(6, 3.5 + 0.5 * uniqueN(d[["trait"]])))
+    }
+    held <- if (nzchar(param("clock_covariates"))) paste0("\nCovariates held: ", param("clock_covariates"), "; age for accelerations.") else ""
+    panels <- list()
+    if (any(sx[["set"]] == "measure")) panels[["Clocks and scores"]] <- function() sex_heatmap(sx[set == "measure"], measure_name, "Clocks and scores against the phenotypes, by sex",
+        paste0("Continuous phenotype: Spearman rho. Binary phenotype: difference between the groups in SD.", held, low_coverage_note()))
+    if (any(sx[["set"]] == "cell")) panels[["Cell fractions"]] <- function() sex_heatmap(sx[set == "cell"], identity, "Blood cell fractions against the phenotypes, by sex",
+        "SD of the fraction per SD of a continuous trait, or between the groups of a binary one; age held.")
+    tabs(panels)
+    # Distributions of the pairs with the smallest P of the difference
+    sg <- if (has("^biomarkers_sex_groups\\.tsv$")) read(find("^biomarkers_sex_groups\\.tsv$")) else data.table()
+    if (nrow(sg) > 0) {
+        top <- head(merge(sx[stratum == "difference"][order(p)], unique(sg[, .(set, measure, trait)]), by = c("set", "measure", "trait"), sort = FALSE), 8)
+        if (nrow(top) > 0) {
+            top[, panel := sprintf("%s: %s\nP = %s, q = %s", ifelse(set == "cell", measure, measure_name(measure)), trait, format_number(signif(p, 2)), format_number(signif(q, 2)))]
+            d <- merge(sg, top[, .(set, measure, trait, panel)], by = c("set", "measure", "trait"))
+            d[, `:=`(group = factor(group, levels = c("no", "yes", "low", "middle", "high")), panel = factor(panel, levels = unique(top[["panel"]])))]
+            show_plot(ggplot(d, aes(group, fill = sex)) +
+                geom_boxplot(aes(ymin = p10, lower = p25, middle = median, upper = p75, ymax = p90), stat = "identity", width = 0.7, position = position_dodge(width = 0.8, preserve = "single")) +
+                facet_wrap(~ panel, ncol = 4, scales = "free_x") + scale_fill_manual(values = c(men = "#4c72b0", women = "#dd8452")) +
+                labs(x = "Group of the phenotype (thirds of a continuous one)", y = "Measure (SD)", fill = NULL, title = "Largest differences between men and women",
+                     subtitle = "The pairs with the smallest P of the difference, chosen after testing: only q < 0.05 is evidence. Boxes: quartiles; whiskers: 10th and 90th percentile;\nvalues are not adjusted for the covariates. Groups of fewer than 10 arrays are left out."),
+                14, 1.5 + 3.2 * ceiling(uniqueN(d[["panel"]]) / 4))
+        }
+    }
+}
+```
+
+```{r biomarker-outcomes, results = "asis", eval = has("^biomarkers_outcomes\\.tsv$")}
+oc <- read(find("^biomarkers_outcomes\\.tsv$"))
+if (nrow(oc) > 0) {
+    heading("Phenotypes with a declared type")
+    cat("Each phenotype is the outcome of a model that fits its type (`--phenotype_types`). Ratios are per SD of the measure; above 1: a higher measure goes with more, a higher level or an earlier event. ",
+        "Held: age, and the covariates of the clock tests.\n\n", sep = "")
+    oc[, `:=`(label = ifelse(set == "cell", measure, measure_name(measure)), panel = paste0(trait, ": ", effect, ifelse(type == "conditional", paste0(" (", model, ")"), "")))]
+    tabs(setNames(lapply(unique(oc[["panel"]]), function(chosen) function() {
+        d <- oc[panel == chosen]
+        weak <- if (any(d[["p_assumption"]] < 0.05, na.rm = TRUE)) " Triangles: hazards not proportional (P < 0.05), so the ratio is an average over time." else ""
+        d[, form := ifelse(!is.na(p_assumption) & p_assumption < 0.05, "no", "yes")]
+        show_plot(ggplot(d, aes(estimate, factor(label, levels = rev(unique(label))), colour = q < 0.05, shape = form)) + geom_vline(xintercept = 1, colour = "grey60") +
+            geom_errorbar(aes(xmin = ci_low, xmax = ci_high), width = 0.25, orientation = "y") + geom_point(size = 2.4) + scale_x_log10() +
+            scale_colour_manual(values = c(`TRUE` = "#c44e52", `FALSE` = "grey45"), labels = c(`TRUE` = "q < 0.05", `FALSE` = "q >= 0.05")) +
+            scale_shape_manual(values = c(yes = 16, no = 17), guide = "none") +
+            labs(x = paste(d[["effect"]][1], "per SD (95% CI)"), y = NULL, colour = NULL, title = chosen, subtitle = paste0(paste(unique(d[["model"]]), collapse = " or "), " regression, ", max(d[["n"]]), " arrays",
+                 if (any(!is.na(d[["events"]]))) paste0(", ", max(d[["events"]], na.rm = TRUE), " with the event") else "", ".", weak, low_coverage_note())),
+            9, max(4, 1.8 + 0.27 * nrow(d)))
+    }), unique(oc[["panel"]])))
+    sv <- if (has("^biomarkers_survival\\.tsv$")) read(find("^biomarkers_survival\\.tsv$")) else data.table()
+    if (nrow(sv) > 0) tabs(setNames(lapply(unique(sv[["trait"]]), function(t) function() {
+        d <- sv[trait == t]
+        d[, `:=`(group = factor(group, levels = c("low", "middle", "high")), measure = measure_name(measure))]
+        show_plot(ggplot(d, aes(time, survival, colour = group)) + geom_step(linewidth = 0.8) + facet_wrap(~ measure, ncol = 2) + coord_cartesian(ylim = c(0, 1)) +
+            scale_colour_manual(values = c(low = "#4c72b0", middle = "grey50", high = "#c44e52")) +
+            labs(x = "Follow-up time", y = "Without the event", colour = "Third of the measure", title = paste0(t, ": survival curves by third of the measure"),
+                 subtitle = "Kaplan-Meier, not adjusted, for the measures with the smallest P; shown while at least five arrays are at risk."),
+            10, 1.5 + 3 * ceiling(uniqueN(d[["measure"]]) / 2))
+    }), unique(sv[["trait"]])))
+}
+```
+
+```{r biomarker-mediation, results = "asis", eval = has("^biomarkers_mediation\\.tsv$")}
+md <- read(find("^biomarkers_mediation\\.tsv$"))
+if (nrow(md) > 0) {
+    heading("Mediation")
+    cat("The models of `--mediation`. The effects are causal only if the exposure comes before the mediator and the mediator before the outcome, and nothing unmeasured links them. ",
+        "Data from one time point cannot show either.\n\n", sep = "")
+    md[, path := paste0(exposure, " > ", mediator, " > ", outcome)]
+    d <- md[!is.na(estimate) & effect != "share mediated"]
+    if (nrow(d) > 0) show_plot(ggplot(d, aes(estimate, factor(effect, levels = c("total", "direct (ADE)", "mediated (ACME)")), colour = q < 0.05)) + geom_vline(xintercept = 0, colour = "grey60") +
+        geom_errorbar(aes(xmin = ci_low, xmax = ci_high), width = 0.25, orientation = "y") + geom_point(size = 2.4) + facet_grid(path ~ stratum, labeller = labeller(path = label_wrap_gen(24))) +
+        scale_colour_manual(values = c(`TRUE` = "#c44e52", `FALSE` = "grey45"), labels = c(`TRUE` = "q < 0.05", `FALSE` = "q >= 0.05")) + theme(strip.text.y = element_text(angle = 0), panel.spacing.x = unit(1.5, "lines")) +
+        labs(x = "Effect (95% CI): SD of the outcome, or probability of an outcome with two values", y = NULL, colour = NULL, title = "Mediated, direct and total effects"),
+        11, 1.8 + 1.2 * uniqueN(d[["path"]]))
+    print(kable(md[, .(Model = path, Arrays = stratum, Effect = effect, Estimate = estimate, `95% CI` = ifelse(is.na(estimate), "", paste(format_number(ci_low), "to", format_number(ci_high))), P = p, q, n, Note = note)],
+                caption = "Mediation models"))
 }
 ```
 
@@ -997,7 +1116,8 @@ if (nrow(pt) > 0) {
 qt <- read(find("^biomarkers_quartiles\\.tsv$"))
 if (nrow(qt) > 0) {
     heading("Quartile groups of acceleration")
-    cat("Low: bottom quarter of the acceleration; mid: middle half; high: top quarter. Numbers: medians, or percentages of a binary trait. Trend: Kendall's tau across the groups.\n\n")
+    cat("Low: bottom quarter of the acceleration; mid: middle half; high: top quarter. Numbers: medians, or percentages of a binary trait. ",
+        if (nzchar(param("clock_covariates"))) "Trend: test across the groups with the covariates of the clock tests held.\n\n" else "Trend: Kendall's tau across the groups.\n\n")
     qt[, group := factor(group, levels = c("decelerated", "normal", "accelerated"), labels = c("low", "mid", "high"))]
     qt[, measure := clock_name(sub(" acceleration$", "", measure))]
     # the stars sit in their own column inside each panel, so they never run into the next panel
@@ -1164,7 +1284,10 @@ if ("note" %in% names(vs) && any(!is.na(vs[["note"]]) & vs[["note"]] != "")) {
 ```{r ewas-summary, results = "asis", eval = !is.null(ewas)}
 part("Association models")
 heading("Overview")
-columns <- intersect(c("model", "contrast", "status", "n", "lambda", "bacon_inflation", "bacon_bias", "hits_fdr", "hits_higher", "hits_lower", "hits_epigenome_wide", "hits_suggestive", "hits_study_wide", "top_cpg", "top_p"), names(ewas))
+cat(if (corrected) "Test statistics are corrected for bias and inflation with bacon (van Iterson et al. 2017). The hits in this part, the regions and the enrichment use the corrected P-values; the columns hits_fdr, hits_epigenome_wide and hits_suggestive count the CpGs before the correction. The cell-type-specific tests are not corrected.\n\n"
+    else "The hits in this part, the regions and the enrichment use the uncorrected P-values of the models; the columns that end in bacon count the CpGs after the correction of bias and inflation (van Iterson et al. 2017).\n\n")
+columns <- intersect(c("model", "contrast", "status", "n", "lambda", "bacon_inflation", "bacon_bias", "hits_fdr", "hits_fdr_bacon", "hits_higher", "hits_lower",
+                       "hits_epigenome_wide", "hits_epigenome_wide_bacon", "hits_suggestive", "hits_study_wide", "top_cpg", "top_p"), names(ewas))
 print(kable(ewas[, ..columns], caption = "Results of every model contrast"))
 if ("meff" %in% names(ewas) && any(!is.na(ewas[["meff"]]))) {
     cat("\n\nStudy-wide threshold: P < ", ewas[["p_study_wide"]][!is.na(ewas[["p_study_wide"]])][1], ", for ", ewas[["meff"]][!is.na(ewas[["meff"]])][1],
@@ -1196,7 +1319,7 @@ if (has("^ewas_summary_comparison\\.tsv$")) {
         pairs <- head(comparison, 6)
         stats_files <- find("^ewas_.*_stats\\.tsv\\.gz$")
         all_stats <- rbindlist(lapply(stats_files, function(f) {
-            x <- read(f)
+            x <- read_stats(f)
             if (nrow(x) == 0) return(NULL)
             x[, .(key = paste(model_of(f, "ewas_", "_stats\\.tsv\\.gz"), contrast, sep = " | "), cpg_id, t, hit = !is.na(fdr) & fdr < 0.05)]
         }))
@@ -1250,6 +1373,20 @@ model_arrays <- function(model) {
         }
     }
 }
+# A model that holds the DNA methylation smoking score (@smoking) is adjusted for a
+# score made of the same CpGs that it tests
+model_smoking_score <- function(model, s) {
+    file <- file.path(inputs, paste0("ewas_", model, "_design_check.tsv"))
+    if (!file.exists(file) || file.info(file)[["size"]] == 0 || !has("^dnam_scores_weights\\.tsv$")) return(invisible(NULL))
+    checks <- read(file)
+    if (!"check" %in% names(checks) || !any(checks[["check"]] %in% "VIF dnam_smoking")) return(invisible(NULL))
+    score_cpgs <- read(find("^dnam_scores_weights\\.tsv$"))[score == "smoking", unique(cpg)]
+    on_score <- unique(s[, .(cpg = sub("_[TB][CO][0-9]+$", "", cpg_id), hit = !is.na(fdr) & fdr < 0.05)])[cpg %in% score_cpgs]
+    cat(sprintf("\n\nThis model holds the DNA methylation smoking score. %d of the %d CpGs of the score are tested, and %d are hits. The score is made of these CpGs, so holding it removes signal at them, and at CpGs that go with them, even when the trait itself is the cause. Compare with a model that holds recorded smoking.\n\n",
+                uniqueN(on_score[["cpg"]]), length(score_cpgs), uniqueN(on_score[hit == TRUE, cpg])))
+}
+# CpGs with a cis-meQTL in the table of --meqtl
+meqtl_cpg_ids <- if (has("^meqtl_cpgs\\.tsv$")) read(find("^meqtl_cpgs\\.tsv$"))[["cpg_id"]] else NULL
 model_association <- function(s, label) {
     n <- nrow(s)
     print(kable(direction_summary(s, "delta_beta"), caption = paste0(label, ": CpGs at FDR < 0.05 with higher and lower methylation (binomial test of the balance)")))
@@ -1275,11 +1412,11 @@ model_association <- function(s, label) {
     }
     panels[["Volcano"]] <- function() show_plot(volcano_plot(s, "delta_beta", "Difference in methylation (beta) per unit of the trait or between the groups", paste0(label, ": volcano plot")), 8, 5.5)
     panels[["QQ"]] <- function() {
-        qq <- data.table(expected = -log10(ppoints(n)), observed = -log10(sort(s[["p_value"]])), corrected = -log10(sort(s[["p_bacon"]])))
+        qq <- data.table(expected = -log10(ppoints(n)), observed = -log10(sort(s[["p_uncorrected"]])), corrected = -log10(sort(s[["p_bacon"]])))
         qq <- qq[expected > 2 | seq_len(.N) %% 50 == 0]
         qq <- melt(qq, id.vars = "expected", variable.name = "version", value.name = "value")
         qq[, version := factor(version, levels = c("observed", "corrected"), labels = c("Before bacon", "After bacon"))]
-        lambda <- median(qchisq(s[["p_value"]], 1, lower.tail = FALSE), na.rm = TRUE) / qchisq(0.5, 1)
+        lambda <- median(qchisq(s[["p_uncorrected"]], 1, lower.tail = FALSE), na.rm = TRUE) / qchisq(0.5, 1)
         show_plot(ggplot(qq, aes(expected, value, colour = version)) + geom_abline(linetype = 2, colour = "grey40") + geom_point(size = 0.7) +
                   scale_colour_manual(values = c(`Before bacon` = "#4c72b0", `After bacon` = "#dd8452")) +
                   labs(x = expression("Expected" ~ -log[10](italic(P))), y = expression("Observed" ~ -log[10](italic(P))), colour = NULL,
@@ -1288,8 +1425,11 @@ model_association <- function(s, label) {
                   7, 4.5)
     }
     tabs(panels)
+    if (!is.null(meqtl_cpg_ids)) s[, meqtl := fifelse(sub("_[TB][CO][0-9]+$", "", cpg_id) %in% meqtl_cpg_ids, "yes", "no")]
     top_by_direction(s, "t", c(CpG = "cpg_id", Chr = "chr", Position = "pos", Gene = "gene", `Gene feature` = "gene_group", `CpG island` = "cgi_relation",
-                               `Delta beta` = "delta_beta", t = "t", P = "p_value", FDR = "fdr", `P (bacon)` = "p_bacon"), label)
+                               if (!is.null(meqtl_cpg_ids)) c(`cis-meQTL` = "meqtl"),
+                               `Delta beta` = "delta_beta", `Effect (M)` = "logfc_m", `SE (M)` = "se_m", t = "t", P = "p_value", FDR = "fdr",
+                               if (corrected) c(`P (before bacon)` = "p_uncorrected") else c(`P (bacon)` = "p_bacon")), label)
 }
 model_context <- function(s, label) {
     if (sum(!is.na(s[["fdr"]]) & s[["fdr"]] < 0.05) < 5) return(invisible(NULL))
@@ -1374,11 +1514,204 @@ model_gene_sets <- function(model) {
         labs(x = "-log10 FDR", y = NULL, size = "Genes with a hit", colour = "Significance", title = paste0(model, ": the 12 gene sets with the smallest P per collection"),
              subtitle = "missMethyl, corrected for the number of CpGs per gene."), 12, 10)
     collections <- unique(table[["collection"]])
+    summary_file <- file.path(inputs, paste0("enrichment_", model, "_summary.json"))
+    kegg <- if (file.exists(summary_file)) jsonlite::fromJSON(summary_file)[["kegg"]] else NULL
+    if (!is.null(kegg)) cat(sprintf("\n\nKEGG: %s, retrieved on %s, %s pathways tested.\n\n", kegg[["release"]], kegg[["retrieved"]], kegg[["pathways"]]))
     for (coll in collections) {
         part <- head(table[table[["collection"]] == coll][order(p_value)], 10)
         print(kable(part[, .(Contrast = contrast, Set = set, Term = term, Genes = n, Hits = round(de, 1), P = signif(p_value, 3), FDR = signif(fdr, 3))],
                     caption = paste0(model, ": ", coll, ", top 10")))
     }
+}
+# Tables that a model has only with its options, or with a supplied table
+model_table <- function(prefix, model, suffix) {
+    file <- file.path(inputs, paste0(prefix, "_", model, suffix))
+    if (!file.exists(file) || file.info(file)[["size"]] == 0) return(NULL)
+    d <- read(file)
+    if (nrow(d) > 0) d else NULL
+}
+# Forest plot of odds ratios: rows in the order of the levels of label. An odds ratio of 0
+# or infinity is drawn at the edge of the panel.
+odds_plot <- function(d, title, subtitle, colour_by = NULL) {
+    edge <- c(0.05, 200)
+    d <- copy(d)[, `:=`(point = pmin(pmax(odds_ratio, edge[1]), edge[2]), low = pmin(pmax(ci_low, edge[1]), edge[2]), high = pmin(pmax(ci_high, edge[1]), edge[2]))]
+    ggplot(d, aes(point, label, colour = query, group = query)) + geom_vline(xintercept = 1, linetype = 2, colour = "grey40") +
+        geom_errorbar(aes(xmin = low, xmax = high), width = 0, linewidth = 0.6, orientation = "y", position = position_dodge(width = 0.6)) +
+        geom_point(aes(shape = fdr < 0.05), size = 2.4, position = position_dodge(width = 0.6)) +
+        scale_x_log10(limits = edge, breaks = c(0.1, 1, 10, 100), labels = c("0.1", "1", "10", "100")) +
+        scale_shape_manual(values = c(`TRUE` = 16, `FALSE` = 1), labels = c(`TRUE` = "FDR < 0.05", `FALSE` = "FDR >= 0.05"), name = NULL, drop = FALSE) +
+        scale_colour_manual(values = c(`All hits` = "grey20", `Higher methylation` = "#b2182b", `Lower methylation` = "#2166ac"), name = NULL) +
+        labs(x = "Odds ratio (log scale)", y = NULL, title = title, subtitle = subtitle)
+}
+model_top_values <- function(model, k, label) {
+    d <- model_table("ewas", model, "_top_values.tsv")
+    if (is.null(d)) return(invisible(NULL))
+    d <- d[contrast == k]
+    if (nrow(d) == 0) return(invisible(NULL))
+    subheading("Methylation of the top CpGs")
+    continuous <- any(!is.na(d[["trait_mean"]]))
+    d[, cpg_id := factor(cpg_id, levels = unique(cpg_id))]
+    d[, x := if (continuous) factor(signif(trait_mean, 3), levels = unique(signif(sort(trait_mean), 3))) else factor(group, levels = unique(group[order(group_order)]))]
+    show_plot(ggplot(d, aes(x, median)) + geom_linerange(aes(ymin = q10, ymax = q90), colour = "grey55", linewidth = 0.5) +
+              geom_linerange(aes(ymin = q25, ymax = q75), colour = "#4c72b0", linewidth = 2.6) + geom_line(aes(group = 1), colour = "#4c72b0", linewidth = 0.4) +
+              geom_point(shape = 21, fill = "white", colour = "black", size = 2) + facet_wrap(~ cpg_id, scales = "free_y", ncol = 4) +
+              theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+              labs(x = if (continuous) "Mean of the trait in the group" else NULL, y = "Beta value", title = paste0(label, ": methylation of the CpGs with the smallest P"),
+                   subtitle = paste0(if (continuous) "The arrays in groups of equal size, by the trait. " else "", "Point: median; thick line: middle half; thin line: 10th to 90th percentile. Not adjusted for the covariates; groups with fewer than 10 arrays are left out.")),
+              10, 5.4)
+}
+model_lookup <- function(model, k, label) {
+    sets <- model_table("lookup", model, "_sets.tsv")
+    if (!is.null(sets)) sets <- sets[contrast == k]
+    if (!is.null(sets) && nrow(sets) > 0) {
+        subheading("CpGs of clocks, scores and known traits")
+        all_hits <- sets[query == "all"]
+        smoking <- all_hits[source == "score" & set == "smoking"]
+        checks <- model_table("ewas", model, "_design_check.tsv")
+        holds_smoking <- !is.null(checks) && "check" %in% names(checks) && any(grepl("smok|pack_?year|cigar", checks[["check"]], ignore.case = TRUE))
+        if (nrow(smoking) == 1 && smoking[["hits_in_set"]] > 0 && !holds_smoking) {
+            cat(sprintf("\n\n%d of the %d hits (%.1f%%) are CpGs of the smoking score, and no covariate of the model names smoking. Smoking may explain part of the association. The score has only %d of the tested CpGs, so other CpGs that follow smoking are not counted.\n\n",
+                        smoking[["hits_in_set"]], smoking[["hits"]], 100 * smoking[["share_of_hits"]], smoking[["set_tested"]]))
+        }
+        # sets without a hit say little one by one: the figure has the sets with a hit
+        shown <- sets[set %in% all_hits[hits_in_set > 0, set]]
+        if (nrow(shown) > 0) {
+            keep <- head(all_hits[hits_in_set > 0][order(p_value), set], 25)
+            shown <- shown[set %in% keep]
+            shown[, label := factor(ifelse(source == "user", set, measure_name(set)), levels = rev(unique(ifelse(source == "user", set, measure_name(set))[order(match(set, keep))])))]
+            shown[, query := factor(query, levels = c("all", "higher", "lower"), labels = c("All hits", "Higher methylation", "Lower methylation"))]
+            show_plot(odds_plot(shown, paste0(label, ": hits among the CpGs of clocks, scores and supplied sets"),
+                                "Fisher's exact test against all tested CpGs, with the 95% confidence interval. Odds ratios outside 0.05 to 200 are drawn at the edge. Sets without a hit are left out."),
+                      9, 1.8 + 0.42 * length(keep))
+        }
+        print(kable(all_hits[order(p_value), .(Source = c(clock = "Clock", score = "Score", user = "Supplied")[source], Set = ifelse(source == "user", set, measure_name(set)), `CpGs tested` = set_tested,
+                                               Hits = hits_in_set, `Share of all hits` = share_of_hits, `Odds ratio` = odds_ratio, P = p_value, FDR = fdr)],
+                    caption = paste0(label, ": hits among the CpGs of the clocks, the scores and the supplied sets")))
+    }
+    external <- model_table("lookup", model, "_external.tsv")
+    if (!is.null(external)) external <- external[contrast == k]
+    if (!is.null(external) && nrow(external) > 0) {
+        subheading("External association study")
+        cat(sprintf("Comparison with the table of `--external_ewas`. Its hits are the CpGs with P < %s, or every CpG when it has no P. A hit is replicated when the model has it with the same direction at FDR < 0.05, corrected for the external hits only. Neighbouring CpGs are correlated, so the sign tests are optimistic.\n\n",
+                    param("external_ewas_p")))
+        cpgs <- model_table("lookup", model, "_external_cpgs.tsv.gz")[contrast == k]
+        cpgs[, class := fifelse(external_hit & !is.na(fdr) & fdr < 0.05, "Hit of both", fifelse(external_hit, "External hit only", fifelse(!is.na(fdr) & fdr < 0.05, "Hit of the model only", "Neither")))]
+        cpgs[, class := factor(class, levels = c("Neither", "External hit only", "Hit of the model only", "Hit of both"))]
+        cpgs <- cpgs[class != "Neither" | seq_len(.N) %% max(1, nrow(cpgs) %/% 20000) == 0]
+        if (any(!is.na(cpgs[["z_external"]]))) {
+            show_plot(ggplot(cpgs[!is.na(z_external)][order(class)], aes(z_external, z, colour = class)) + geom_hline(yintercept = 0, colour = "grey60", linewidth = 0.3) + geom_vline(xintercept = 0, colour = "grey60", linewidth = 0.3) +
+                      geom_point(size = 1) + facet_wrap(~ label, scales = "free_x") +
+                      scale_colour_manual(values = c(Neither = "grey75", `External hit only` = "#dd8452", `Hit of the model only` = "#4c72b0", `Hit of both` = "#c44e52"), name = NULL) +
+                      guides(colour = guide_legend(override.aes = list(size = 2.5))) + theme(legend.position = "bottom") +
+                      labs(x = "z in the external study", y = "z in this model", title = paste0(label, ": agreement with the external study"),
+                           subtitle = "Points in the lower left and the upper right have the same direction."), 7.5, 5.5)
+        }
+        print(kable(external[, .(Study = label, `CpGs in the table` = external_cpgs, `CpGs in both` = shared_cpgs, `Hits of the model in the table` = hits, `Same direction` = share_same_direction,
+                                 `P (sign test)` = sign_test_p, `Correlation of z` = r_z, `Correlation of z, hits` = r_z_hits)], caption = paste0(label, ": hits of the model in the external study")))
+        print(kable(external[, .(Study = label, `External hits tested` = external_hits, `Same direction` = external_share_same_direction, `P (sign test)` = external_sign_test_p, Replicated = replicated_lookup,
+                                 `Share replicated` = share_replicated_lookup, `Also hits of the model` = replicated_epigenome_wide)], caption = paste0(label, ": replication of the external hits")))
+    }
+    eqtm <- model_table("lookup", model, "_eqtm_summary.tsv")
+    if (!is.null(eqtm)) eqtm <- eqtm[contrast == k]
+    if (!is.null(eqtm) && nrow(eqtm) > 0) {
+        subheading("Expression of nearby genes")
+        cat("Hits whose methylation goes with the expression of a gene in the table of `--eqtm`. The expected expression combines the direction of the hit with the direction of the pair; expression was not measured here.\n\n")
+        print(kable(eqtm[, .(`Tested CpGs with a gene` = tested_with_eqtm, Hits = hits, `Hits with a gene` = hits_with_eqtm, `Odds ratio` = odds_ratio, P = p_value, Genes = genes,
+                             `Negative pairs, hits` = share_negative_hits, `Negative pairs, all tested` = share_negative_tested, `P (negative pairs)` = negative_p)],
+                    caption = paste0(label, ": hits with an expression pair")))
+        pairs <- model_table("lookup", model, "_eqtm.tsv")
+        if (!is.null(pairs)) pairs <- pairs[contrast == k]
+        if (!is.null(pairs) && nrow(pairs) > 0) {
+            print(kable(head(pairs[, .(CpG = cpg_id, `Annotated gene` = gene, `Delta beta` = delta_beta, P = p_value, FDR = fdr, `Expressed gene` = eqtm_gene, `Effect on expression` = eqtm_effect,
+                                       `Expected expression` = expected_expression)], 20), caption = paste0(label, ": the 20 pairs whose hits have the smallest P")))
+        }
+    }
+}
+model_sensitivity <- function(model) {
+    d <- model_table("ewas", model, "_sensitivity.tsv")
+    if (is.null(d)) return(invisible(NULL))
+    subheading("Sensitivity to the cell composition")
+    variants <- c(no_cells = "Without cell fractions", cells12 = "Twelve cell types")
+    cat("The same arrays with other cell covariates. Hits that need one particular set of cell covariates may come from the cell composition.\n\n")
+    if (!"share_kept" %in% names(d)) {
+        print(kable(d[, .(Contrast = contrast, Fit = variants[variant], Note = note)], caption = paste0(model, ": fits with other cell covariates")))
+        return(invisible(NULL))
+    }
+    cpgs <- model_table("ewas", model, "_sensitivity_cpgs.tsv.gz")
+    if (!is.null(cpgs)) {
+        cpgs[, class := factor(hit, levels = c("neither", "variant only", "main model only", "both"), labels = c("Neither", "Hit of the other fit only", "Hit of the model only", "Hit of both"))]
+        cpgs[, panel := paste0(if (uniqueN(contrast) > 1) paste0(contrast, ": ") else "", variants[variant])]
+        show_plot(ggplot(cpgs[order(class)], aes(t_main, t_variant, colour = class)) + geom_abline(linetype = 2, colour = "grey40") + geom_point(size = 1) + facet_wrap(~ panel) +
+                  scale_colour_manual(values = c(Neither = "grey75", `Hit of the other fit only` = "#dd8452", `Hit of the model only` = "#4c72b0", `Hit of both` = "#c44e52"), name = NULL) +
+                  guides(colour = guide_legend(override.aes = list(size = 2.5))) + theme(legend.position = "bottom") +
+                  labs(x = "t in the model", y = "t with the other cell covariates", title = paste0(model, ": the model against fits with other cell covariates"),
+                       subtitle = "Every hit, and every 100th of the other CpGs. Dashed line: no change."), 9, 5)
+    }
+    print(kable(d[, .(Contrast = contrast, Fit = variants[variant], Note = note, `Hits of the model` = hits_main, `Hits of this fit` = hits_variant, `Hits kept` = hits_kept, `Share kept` = share_kept,
+                      `Same direction` = share_same_direction, `Median effect ratio` = median_effect_ratio, `Correlation of t` = r_t, Lambda = lambda)],
+                caption = paste0(model, ": fits with other cell covariates")))
+}
+model_strata <- function(model) {
+    d <- model_table("ewas", model, "_strata.tsv")
+    if (is.null(d)) return(invisible(NULL))
+    subheading("Strata")
+    cat("One fit per stratum, combined by an inverse-variance fixed-effect meta-analysis. Cochran's Q tests whether the strata differ; I squared is the share of the variation that comes from such differences.\n\n")
+    print(kable(d[, .(Contrast = contrast, Stratum = stratum, Arrays = arrays, Note = note, Lambda = lambda, `Hits (FDR < 0.05)` = hits)], caption = paste0(model, ": strata")))
+    meta <- model_table("ewas", model, "_meta.tsv.gz")
+    top <- model_table("ewas", model, "_strata_top.tsv")
+    if (is.null(meta) || is.null(top)) return(invisible(NULL))
+    for (k in unique(meta[["contrast"]])) {
+        label <- paste0(model, " (", k, ")")
+        m <- meta[contrast == k & !is.na(p_value)]
+        forest <- top[contrast == k]
+        panels <- list()
+        strata_names <- setdiff(unique(forest[["stratum"]]), "all strata")
+        forest[, stratum := factor(stratum, levels = rev(c(strata_names, "all strata")))]
+        forest[, cpg_id := factor(cpg_id, levels = unique(cpg_id))]
+        panels[["Forest plot"]] <- function() show_plot(ggplot(forest, aes(effect, stratum, colour = stratum == "all strata")) + geom_vline(xintercept = 0, linetype = 2, colour = "grey40") +
+            geom_errorbar(aes(xmin = effect - 1.96 * se, xmax = effect + 1.96 * se), width = 0, linewidth = 0.6, orientation = "y") + geom_point(aes(shape = stratum == "all strata"), size = 2.2) +
+            scale_colour_manual(values = c(`TRUE` = "#c44e52", `FALSE` = "grey25"), guide = "none") + scale_shape_manual(values = c(`TRUE` = 18, `FALSE` = 16), guide = "none") +
+            facet_wrap(~ cpg_id, ncol = 4) + labs(x = "Difference in M-value, with the 95% confidence interval", y = NULL, title = paste0(label, ": the top CpGs of the meta-analysis in every stratum")),
+            10, 2 + 3 * (0.6 + 0.22 * (length(strata_names) + 1)))
+        het <- sort(m[!is.na(heterogeneity_p), heterogeneity_p])
+        if (length(het) > 100) panels[["Differences between strata"]] <- function() {
+            qq <- data.table(expected = -log10(ppoints(length(het))), observed = -log10(pmax(het, 1e-300)))[expected > 2 | seq_along(expected) %% 50 == 0]
+            show_plot(ggplot(qq, aes(expected, observed)) + geom_abline(linetype = 2, colour = "grey40") + geom_point(size = 0.7, colour = "#4c72b0") +
+                      labs(x = expression("Expected" ~ -log[10](italic(P))), y = expression("Observed" ~ -log[10](italic(P))), title = paste0(label, ": heterogeneity between the strata"),
+                           subtitle = "P-values of Cochran's Q. Points above the dashed line: more differences between the strata than chance gives."), 6, 4.5)
+        }
+        tabs(panels)
+        print(kable(head(m[order(p_value), .(CpG = cpg_id, Chr = chr, Position = pos, Gene = gene, `Delta beta` = delta_beta, `Effect (M)` = effect, `SE (M)` = se, P = p_value, FDR = fdr, Direction = direction,
+                                             `I squared` = i_squared, `P (heterogeneity)` = heterogeneity_p)], 20),
+                    caption = paste0(label, ": the 20 CpGs with the smallest P in the meta-analysis (direction in the strata ", paste(strata_names, collapse = ", "), ")")))
+    }
+}
+model_dose <- function(model) {
+    if (!file.exists(file.path(inputs, paste0("ewas_", model, "_dose.tsv")))) return(invisible(NULL))
+    subheading("Dose response")
+    d <- model_table("ewas", model, "_dose.tsv")
+    if (is.null(d) || !"effect_per_sd" %in% names(d)) {
+        cat("Not tested: the model has no hits, or too few arrays outside the reference group have the measure.\n\n")
+        return(invisible(NULL))
+    }
+    cat("The hits against the continuous measure of `dose`, among the arrays outside the reference group only. The estimate is the change per standard deviation of the measure.\n\n")
+    summary <- d[, .(Arrays = n[1], `Hits tested` = .N, `Same direction as the trait` = sum(same_direction), `P (sign test)` = binom.test(sum(same_direction), .N)[["p.value"]], `FDR < 0.05` = sum(fdr < 0.05, na.rm = TRUE)), by = .(Contrast = contrast)]
+    print(kable(summary, caption = paste0(model, ": dose response of the hits")))
+    print(kable(head(d[order(p_value), .(Contrast = contrast, CpG = cpg_id, Gene = gene, `Delta beta per SD` = delta_beta_per_sd, P = p_value, FDR = fdr, `Delta beta of the trait` = delta_beta_trait,
+                                         `Same direction` = ifelse(same_direction, "yes", "no"))], 20), caption = paste0(model, ": the 20 hits with the smallest P for the dose")))
+}
+# TFBS sets of KnowYourCG by direction, as in Uddin et al. 2022 for the motifs
+model_tfbs <- function(table, model) {
+    tf <- table[grepl("TFBS", database) & query %in% c("higher", "lower") & log2_or > 0 & fdr < 0.05]
+    if (nrow(tf) == 0) return(invisible(NULL))
+    tf <- tf[order(p_value), head(.SD, 15), by = .(contrast, query)]
+    tf[, key := factor(paste(contrast, query, set, sep = "__"), levels = rev(unique(paste(contrast, query, set, sep = "__"))))]
+    tf[, panel := paste0(if (uniqueN(contrast) > 1) paste0(contrast, ": ") else "", c(higher = "Higher methylation", lower = "Lower methylation")[query])]
+    cat("\n\nTranscription factors of one family bind similar sequences, so read the families (such as ETS, RUNX, GATA or HOX) rather than single factors. The sites come from many cell types: a set shows where the hits lie, not that the factor acts in these samples.\n\n")
+    show_plot(ggplot(tf, aes(pmin(log2_or, 8), key, size = overlap, colour = -log10(pmax(fdr, 1e-300)))) + geom_point() + scale_y_discrete(labels = function(x) sub("^.*__", "", x)) +
+              scale_colour_gradient(low = "grey60", high = "#c44e52") + facet_wrap(~ panel, scales = "free_y") +
+              labs(x = "log2 odds ratio (capped at 8)", y = NULL, size = "Overlap", colour = "-log10 FDR", title = paste0(model, ": transcription factor binding sites of the hits, by direction"),
+                   subtitle = "The 15 sets at FDR < 0.05 with the smallest P in each direction."), 10, 5.5)
 }
 model_kycg <- function(model) {
     file <- file.path(inputs, paste0("kycg_", model, ".tsv"))
@@ -1397,6 +1730,7 @@ model_kycg <- function(model) {
         facet_wrap(~ paste(contrast, query, sep = ": "), scales = "free_y", ncol = 3) + theme(axis.text.y = element_text(size = 7)) +
         labs(x = "log2 odds ratio (capped at 8)", y = NULL, size = "Overlap", colour = "-log10 FDR",
              title = paste0(model, ": the 8 most enriched sets per query")), 12, 8)
+    model_tfbs(table, model)
     print(kable(head(table[fdr < 0.05 & log2_or > 0][order(p_value), .(Contrast = contrast, Query = query, Database = database, Set = set,
                                                                      `Log2 OR` = round(log2_or, 2), Overlap = overlap, FDR = signif(fdr, 3))], 15),
                 caption = paste0(model, ": enriched sets at FDR < 0.05")))
@@ -1411,7 +1745,7 @@ models <- unique(c(if (!is.null(ewas)) ewas[["model"]], model_of(find("^ewas_.*_
 for (model in models) {
     cat("\n\n## Model ", model, " {#", model_id(model), "}\n\n", sep = "")
     file <- file.path(inputs, paste0("ewas_", model, "_stats.tsv.gz"))
-    stats <- if (file.exists(file)) read(file) else data.table()
+    stats <- if (file.exists(file)) read_stats(file) else data.table()
     if (!is.null(ewas) && nrow(stats) == 0 && model %in% ewas[["model"]]) cat(ewas[["status"]][match(model, ewas[["model"]])], "\n\n", sep = "")
     model_arrays(model)
     for (k in unique(stats[["contrast"]])) {
@@ -1419,8 +1753,14 @@ for (model in models) {
         label <- paste0(model, " (", k, ")")
         subheading(if (uniqueN(stats[["contrast"]]) > 1) paste("Associations:", k) else "Associations")
         model_association(s, label)
+        model_smoking_score(model, s)
         model_context(s, label)
+        model_top_values(model, k, label)
+        model_lookup(model, k, label)
     }
+    model_sensitivity(model)
+    model_strata(model)
+    model_dose(model)
     model_cells(model)
     model_regions(model)
     model_gene_sets(model)

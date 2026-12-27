@@ -130,6 +130,14 @@
                     "help_text": "The detection p-value comes from minfi `detectionP` for the `minfi` route, ENmix `QCinfo` for `enmix` and SeSAMe pOOBAH for `sesame` and `combined`. Masked values are `NA` in the `beta` assay and kept in `beta_unmasked`.",
                     "fa_icon": "fas fa-filter"
                 },
+                "minfi_detection": {
+                    "type": "string",
+                    "default": "nonspecific",
+                    "enum": ["nonspecific", "negative"],
+                    "description": "Background of the detection p-values of the minfi and enmix routes.",
+                    "help_text": "`nonspecific`: the signal of the opposite state at fully methylated and unmethylated probes (Heiss and Just 2019). `negative`: the negative controls (minfi `detectionP`, ENmix `QCinfo` for `enmix`), which underestimate the background and call most chrY probes detected in women. The sesame and combined routes use SeSAMe's pOOBAH.",
+                    "fa_icon": "fas fa-signal"
+                },
                 "sesame_cache": {
                     "type": "string",
                     "format": "directory-path",
@@ -170,7 +178,7 @@
                     "minimum": 0,
                     "maximum": 1,
                     "description": "Arrays with a larger fraction of undetected probes fail QC.",
-                    "help_text": "A probe is undetected when its detection p-value (minfi `detectionP` for `minfi`, ENmix `QCinfo` for `enmix`, SeSAMe pOOBAH for `sesame` and `combined`) is above `--detection_pval`.",
+                    "help_text": "A probe is undetected when its detection p-value (`--minfi_detection` for `minfi` and `enmix`, SeSAMe pOOBAH for `sesame` and `combined`) is above `--detection_pval`.",
                     "fa_icon": "fas fa-percent"
                 },
                 "snp_outlier_threshold": {
@@ -179,6 +187,14 @@
                     "description": "Arrays with an ewastools SNP outlier score above this value fail QC as possibly contaminated.",
                     "help_text": "The score is the average log odds that the SNP probe beta values belong to none of the three genotype clusters. The ewastools authors recommend -4. Only arrays below the threshold enter the identity check.",
                     "fa_icon": "fas fa-vial"
+                },
+                "replicate_handling": {
+                    "type": "string",
+                    "default": "one_per_donor",
+                    "enum": ["one_per_donor", "all"],
+                    "description": "Arrays of one `replicate_group` in the analysis: one, or all of them.",
+                    "help_text": "Two arrays of one person are not two independent observations: counted as such they make P-values too small. `one_per_donor` keeps the array of each `replicate_group` with status PASS and the most detected probes, and gives the others the status REPLICATE. `all` keeps every array, for models with `block: replicate_group`.",
+                    "fa_icon": "fas fa-clone"
                 }
             }
         },
@@ -282,7 +298,7 @@
                     "default": "mean",
                     "enum": ["mean", "best", "none"],
                     "description": "How replicate probes of one CpG are combined in the analysis matrix.",
-                    "help_text": "`mean`: the mean beta value of the replicate probes, so each CpG appears once with its `cg########` ID. `best`: one probe per CpG, the others are removed as a step of the attrition table: the replicate that Peters et al. 2024 call superior, best in precision or best in sensitivity, then the one detected in most arrays. `none`: keep every probe, one row per probe ID; cell fractions use the mean per CpG, regions one probe per position. The uncollapsed output always has one row per probe.",
+                    "help_text": "`mean`: the mean beta value of the replicate probes, so each CpG appears once with its `cg########` ID; replicates that Peters et al. 2024 call inferior or that titrate poorly are left out when the CpG has a better one (step `poor_replicate` of the attrition table). `best`: one probe per CpG, the others are removed as a step of the attrition table: the replicate that Peters et al. 2024 call superior, best in precision or best in sensitivity, then the one detected in most arrays. `none`: keep every probe, one row per probe ID; cell fractions use the mean per CpG, regions one probe per position. The uncollapsed output always has one row per probe.",
                     "fa_icon": "fas fa-compress"
                 },
                 "probe_filters": {
@@ -359,6 +375,15 @@
                     "description": "DunedinPACE returns NA when a smaller share of its CpGs is in the data.",
                     "fa_icon": "fas fa-percent"
                 },
+                "min_clock_coverage": {
+                    "type": "number",
+                    "default": 0.8,
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Clocks with a smaller share of their CpGs in the data are marked as low coverage.",
+                    "help_text": "The clock is computed and tested as usual, and marked in the coverage table, MultiQC and the report. Missing CpGs take a reference mean that is the same for every array: the level of the clock shifts and differences between people shrink. The PC clocks share one set of CpGs, so they have the same coverage.",
+                    "fa_icon": "fas fa-exclamation-triangle"
+                },
                 "dnamethyage_source": {
                     "type": "string",
                     "default": "https://github.com/yiluyucheng/dnaMethyAge/archive/0d40c9bb02c7d9a4d91ce01d150a9c0b12edf1f4.tar.gz",
@@ -390,6 +415,37 @@
                     "description": "Keep meQTL associations with a P below this value (when the table has a `pval` column).",
                     "help_text": "The default is the cis threshold of GoDMC (Min et al. 2021).",
                     "fa_icon": "fas fa-filter"
+                },
+                "clock_covariates": {
+                    "type": "string",
+                    "default": "@sex",
+                    "pattern": "^@?[A-Za-z0-9_.]+(,@?[A-Za-z0-9_.]+)*$",
+                    "description": "Comma-separated covariates to hold when the clocks and scores are tested against the phenotypes.",
+                    "help_text": "Samplesheet or phenotype columns (e.g. `smoking,pack_years`) and the tokens `@sex` (reported sex), `@cells` (blood cell lineages), `@smoking` (DNA methylation smoking score) and `@ancestry` (genetic ancestry components). Gives the version `covariates held` of `biomarkers/biomarkers_phenotypes.tsv`, the trend test of the quartile groups and the main phenotype figure of the report. Age is always held for accelerations. A list replaces the default, so name `@sex` in it to keep sex held.",
+                    "fa_icon": "fas fa-balance-scale"
+                },
+                "phenotype_types": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.]+(/[A-Za-z0-9_.]+)?:(binary|count|ordinal|conditional|survival)(,[A-Za-z0-9_.]+(/[A-Za-z0-9_.]+)?:(binary|count|ordinal|conditional|survival))*$",
+                    "description": "Comma-separated phenotype columns with their type, to be tested as outcomes with a model that fits the type.",
+                    "help_text": "For example `cigarettes:count,stage:ordinal,plaque:conditional,followup/event:survival`. `binary`: logistic regression; `count`: negative binomial; `ordinal`: proportional odds, for levels written as numbers; `conditional`: many zeros, tested as above zero or not and as the amount above zero; `survival`: Cox regression, written as time column, slash, event column. The estimates are ratios per SD of each clock acceleration, score and cell value, with age and the covariates of `--clock_covariates` held.",
+                    "fa_icon": "fas fa-tags"
+                },
+                "mediation": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.(csv|tsv|txt)$",
+                    "description": "Optional table (CSV or TSV) of mediation models to test: exposure, mediator, outcome and optionally sex.",
+                    "help_text": "One row per model. Names are phenotype columns, clocks, DNA methylation scores (e.g. `dnam_smoking`) or cell values (`B`, `CD4T`, `CD8T`, `NK`, `Mono`, `Gran`, `mdNLR`). `sex` is `all` (default), `men`, `women` or `each`. Mediation assumes an order in time and no unmeasured common causes, which cross-sectional data cannot show.",
+                    "fa_icon": "fas fa-project-diagram"
+                },
+                "mediation_sims": {
+                    "type": "integer",
+                    "default": 5000,
+                    "minimum": 100,
+                    "description": "Bootstrap samples of each mediation model.",
+                    "fa_icon": "fas fa-dice"
                 },
                 "skip_dnam_scores": {
                     "type": "boolean",
@@ -504,6 +560,58 @@
                     "description": "Set M-values further than this many interquartile ranges from the quartiles of their CpG to missing before testing (0: off).",
                     "help_text": "Tukey fences over the arrays of the model; 3 removes extreme values only. The number of values and CpGs is in the model's summary JSON.",
                     "fa_icon": "fas fa-cut"
+                },
+                "ewas_correction": {
+                    "type": "string",
+                    "default": "bacon",
+                    "enum": ["bacon", "none"],
+                    "description": "Statistics that define the hits of the association models: corrected for bias and inflation with bacon, or uncorrected.",
+                    "help_text": "Used in the same way by the summary, the report, the regions and the enrichment. The table of every CpG has both versions. The cell-type-specific tests are not corrected.",
+                    "fa_icon": "fas fa-balance-scale-right"
+                },
+                "external_ewas": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.(csv|tsv|txt)(\\.gz)?$",
+                    "description": "Optional table of an external association study, to compare with the association models (CSV or TSV, may be gzipped).",
+                    "help_text": "Needs a `cpg` column (450K, EPIC v1 or EPIC v2 names) and `effect` or `z`; `p` and `label` (several studies in one table) are used when present. Gives the share of hits with the same direction, the correlation of z and the replication of the external hits.",
+                    "fa_icon": "fas fa-file-csv"
+                },
+                "external_ewas_p": {
+                    "type": "number",
+                    "default": 9e-8,
+                    "exclusiveMinimum": 0,
+                    "maximum": 1,
+                    "description": "CpGs of the external study with a P below this value are its hits, which the models are tested to replicate.",
+                    "help_text": "Set it to 1 when the table lists only published hits. Without a P or z column, every CpG of the table is a hit.",
+                    "fa_icon": "fas fa-filter"
+                },
+                "cpg_sets": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.(csv|tsv|txt|gmt)(\\.gz)?$",
+                    "description": "Optional CpG sets to test the association hits for overlap with, for example the CpGs of published traits.",
+                    "help_text": "A GMT file (set, description, CpGs) or a table with the columns `set` and `cpg`. The CpGs of the clocks and of the DNA methylation scores are always tested.",
+                    "fa_icon": "fas fa-layer-group"
+                },
+                "eqtm": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.(csv|tsv|txt)(\\.gz)?$",
+                    "description": "Optional table of CpGs whose methylation goes with the expression of a gene (eQTM; CSV or TSV, may be gzipped).",
+                    "help_text": "Needs the columns `cpg` and `gene`; `effect` (of methylation on expression), `p` and `cistrans` (cis pairs are kept) are used when present. The pipeline ships no such table.",
+                    "fa_icon": "fas fa-file-csv"
+                },
+                "eqtm_p": {
+                    "type": "number",
+                    "default": 1e-5,
+                    "exclusiveMinimum": 0,
+                    "maximum": 1,
+                    "description": "Keep pairs of `--eqtm` with a P below this value (when the table has a `p` column).",
+                    "fa_icon": "fas fa-filter"
                 },
                 "skip_cell_ewas": {
                     "type": "boolean",
@@ -762,7 +870,7 @@
                     "type": "string",
                     "fa_icon": "far fa-check-circle",
                     "description": "Base URL or local path to location of pipeline test dataset files",
-                    "default": "https://raw.githubusercontent.com/nf-core/test-datasets/",
+                    "default": "https://raw.githubusercontent.com/bhagesh-h/methylarray/test-datasets/",
                     "hidden": true
                 },
                 "trace_report_suffix": {

@@ -72,7 +72,7 @@
                         {
                             "id": "sample_qc"
                         },
-                        "sample_qc.tsv:md5,9b44f00dd3b19772cc7aa4a7d07895db"
+                        "sample_qc.tsv:md5,4547c01f67cb7d1a4f9ba5937c304e69"
                     ]
                 ],
                 "1": [
@@ -80,7 +80,7 @@
                         {
                             "id": "sample_qc"
                         },
-                        "sample_qc_retained.txt:md5,ae8978e79429d4718d168372e27bc391"
+                        "sample_qc_retained.txt:md5,681ea02c5f75970c2e5722ea93960b75"
                     ]
                 ],
                 "2": [
@@ -89,8 +89,8 @@
                             "id": "sample_qc"
                         },
                         [
-                            "sample_qc_mqc.tsv:md5,d55b00a21c32435043fda3498d3cfe1f",
-                            "sample_qc_status_mqc.tsv:md5,3f0b13e5988e99f9c85a9a22c821d8a2"
+                            "sample_qc_mqc.tsv:md5,be08da63832f08a64f1d5d6a9bf52d43",
+                            "sample_qc_status_mqc.tsv:md5,908a546b44332973220c7d2ec4d807f1"
                         ]
                     ]
                 ],
@@ -103,8 +103,8 @@
                             "id": "sample_qc"
                         },
                         [
-                            "sample_qc_mqc.tsv:md5,d55b00a21c32435043fda3498d3cfe1f",
-                            "sample_qc_status_mqc.tsv:md5,3f0b13e5988e99f9c85a9a22c821d8a2"
+                            "sample_qc_mqc.tsv:md5,be08da63832f08a64f1d5d6a9bf52d43",
+                            "sample_qc_status_mqc.tsv:md5,908a546b44332973220c7d2ec4d807f1"
                         ]
                     ]
                 ],
@@ -113,7 +113,7 @@
                         {
                             "id": "sample_qc"
                         },
-                        "sample_qc.tsv:md5,9b44f00dd3b19772cc7aa4a7d07895db"
+                        "sample_qc.tsv:md5,4547c01f67cb7d1a4f9ba5937c304e69"
                     ]
                 ],
                 "retained": [
@@ -121,7 +121,7 @@
                         {
                             "id": "sample_qc"
                         },
-                        "sample_qc_retained.txt:md5,ae8978e79429d4718d168372e27bc391"
+                        "sample_qc_retained.txt:md5,681ea02c5f75970c2e5722ea93960b75"
                     ]
                 ],
                 "versions": [
@@ -129,7 +129,7 @@
                 ]
             }
         ],
-        "timestamp": "2026-11-16T13:37:55.220881283",
+        "timestamp": "2026-12-27T10:18:58.971497669",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.6"
@@ -143,7 +143,7 @@
                         {
                             "id": "sample_qc"
                         },
-                        "sample_qc.tsv:md5,9b20d37568feb7d46e049678de889bb0"
+                        "sample_qc.tsv:md5,c626f84b3da088166c49711f96f44dba"
                     ]
                 ],
                 "1": [
@@ -151,7 +151,7 @@
                         {
                             "id": "sample_qc"
                         },
-                        "sample_qc_retained.txt:md5,ae8978e79429d4718d168372e27bc391"
+                        "sample_qc_retained.txt:md5,06b7ceab5d10976b839ce3a1d71b9744"
                     ]
                 ],
                 "2": [
@@ -160,9 +160,9 @@
                             "id": "sample_qc"
                         },
                         [
-                            "sample_qc_mqc.tsv:md5,ef172504f2b341375bd67436ceb3ecc7",
-                            "sample_qc_sex_mqc.json:md5,0e99c7f3f69bed47584a8a5498020a57",
-                            "sample_qc_status_mqc.tsv:md5,080e13cc32e415ee05f9bc195ffd3439"
+                            "sample_qc_mqc.tsv:md5,2392741c974667634749b180e75b6af7",
+                            "sample_qc_sex_mqc.json:md5,181fc37ada1d5ae2e2b70fd0813160bb",
+                            "sample_qc_status_mqc.tsv:md5,ad5080c1c3a32b4288a2d17b66f0405b"
                         ]
                     ]
                 ],
@@ -175,9 +175,9 @@
                             "id": "sample_qc"
                         },
                         [
-                            "sample_qc_mqc.tsv:md5,ef172504f2b341375bd67436ceb3ecc7",
-                            "sample_qc_sex_mqc.json:md5,0e99c7f3f69bed47584a8a5498020a57",
-                            "sample_qc_status_mqc.tsv:md5,080e13cc32e415ee05f9bc195ffd3439"
+                            "sample_qc_mqc.tsv:md5,2392741c974667634749b180e75b6af7",
+                            "sample_qc_sex_mqc.json:md5,181fc37ada1d5ae2e2b70fd0813160bb",
+                            "sample_qc_status_mqc.tsv:md5,ad5080c1c3a32b4288a2d17b66f0405b"
                         ]
                     ]
                 ],
@@ -186,7 +186,7 @@
                         {
                             "id": "sample_qc"
                         },
-                        "sample_qc.tsv:md5,9b20d37568feb7d46e049678de889bb0"
+                        "sample_qc.tsv:md5,c626f84b3da088166c49711f96f44dba"
                     ]
                 ],
                 "retained": [
@@ -194,7 +194,7 @@
                         {
                             "id": "sample_qc"
                         },
-                        "sample_qc_retained.txt:md5,ae8978e79429d4718d168372e27bc391"
+                        "sample_qc_retained.txt:md5,06b7ceab5d10976b839ce3a1d71b9744"
                     ]
                 ],
                 "versions": [
@@ -202,7 +202,7 @@
                 ]
             }
         ],
-        "timestamp": "2026-11-16T13:37:51.430018246",
+        "timestamp": "2026-12-27T10:18:55.184642762",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.6"

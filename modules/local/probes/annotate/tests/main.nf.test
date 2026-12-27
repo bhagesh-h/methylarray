@@ -4,6 +4,8 @@ nextflow_process {
     script "../main.nf"
     process "PROBES_ANNOTATE"
 
+    def testData = new TestData("probes/annotate")
+
     tag "modules"
     tag "modules_local"
     tag "probes"
@@ -21,8 +23,8 @@ nextflow_process {
                     [ id: 'EPICv2' ],
                     file(params.probe_manifest_source, checkIfExists: true),
                     file(params.probe_mask_source, checkIfExists: true),
-                    file("$moduleTestDir/illumina_flagged.csv", checkIfExists: true),
-                    file("$moduleTestDir/illumina_mapping.txt", checkIfExists: true)
+                    file("$testData/illumina_flagged.csv", checkIfExists: true),
+                    file("$testData/illumina_mapping.txt", checkIfExists: true)
                 ]
                 """
             }

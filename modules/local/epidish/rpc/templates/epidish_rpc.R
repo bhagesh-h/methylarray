@@ -12,6 +12,8 @@
 #     constraint, as projectCellType_CP), as a cross-check of the cent12CT
 #     lineages; a coverage below the minimum skips it with a note instead of
 #     stopping the run
+# The neutrophil-to-lymphocyte ratio of the array (mdnlr) is granulocytes over
+# lymphocytes (B, CD4T, CD8T and NK) of the lineages (Koestler et al. 2017)
 # Reference CpGs are matched through the EPIC v1 and 450K IDs of the probe
 # annotation first, then by CpG ID, so that CpGs renamed on EPIC v2 are found.
 # Coverage is computed on the autosomal reference CpGs: sex-chromosome CpGs are
@@ -154,9 +156,11 @@ lineages <- cbind(
     Mono = f12[, "Mono"],
     Gran = f12[, "Neu"] + f12[, "Eos"] + f12[, "Baso"]
 )
+lymphocytes <- rowSums(lineages[, c("B", "CD4T", "CD8T", "NK"), drop = FALSE])
 out <- data.table(
     sample = colnames(se),
     setNames(as.data.table(round(lineages, 5)), paste0("lineage_", colnames(lineages))),
+    mdnlr = round(ifelse(lymphocytes > 0, lineages[, "Gran"] / lymphocytes, NA), 4),
     setNames(as.data.table(round(f12, 5)), paste0("cent12_", colnames(f12))),
     setNames(as.data.table(round(fractions[["centDHSbloodDMC"]], 5)), paste0("dhs7_", colnames(fractions[["centDHSbloodDMC"]]))),
     sum_cent12 = round(rowSums(f12), 4),

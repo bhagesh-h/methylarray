@@ -5,7 +5,8 @@
 # the number of CpGs per gene:
 #   - GO (gometh; org.Hs.eg.db and GO.db, offline)
 #   - KEGG (gometh; the pathways are downloaded at run time: if that fails, the
-#     reason is recorded and the other collections still run)
+#     reason is recorded and the other collections still run). KEGG has no fixed
+#     version to download, so its release and the date go into the summary
 #   - every staged MSigDB GMT file (Entrez IDs; gsameth), e.g. Hallmark, Reactome
 # Significant CpGs: FDR < --fdr per contrast; background: every tested CpG.
 # The gene names and gene regions of the probe annotation are passed as 'anno',
@@ -18,7 +19,7 @@ resolved_file <- "${resolved}"
 gmt_files <- strsplit(trimws("${gmts}"), "[[:space:]]+")[[1]]
 gmt_files <- gmt_files[nzchar(gmt_files)]
 
-defaults <- list(fdr = "0.05", min_hits = "10", collections = "GO,KEGG")
+defaults <- list(fdr = "0.05", min_hits = "10", collections = "GO,KEGG", correction = "bacon")
 parse_args <- function(x, defaults) {
     tokens <- strsplit(trimws(x), "[[:space:]]+")[[1]]
     tokens <- tokens[nzchar(tokens)]
@@ -32,6 +33,9 @@ parse_args <- function(x, defaults) {
     opts
 }
 opts <- parse_args("${task.ext.args ?: ''}", defaults)
+# --correction bacon: hits and P-values after the correction of bias and inflation
+# (bacon), as in the summary, the report and the other downstream steps
+if (!opts[["correction"]] %in% c("bacon", "none")) stop("Unknown --correction: ", opts[["correction"]])
 fdr_level <- as.numeric(opts[["fdr"]])
 min_hits <- as.integer(opts[["min_hits"]])
 collections <- intersect(strsplit(opts[["collections"]], ",")[[1]], c("GO", "KEGG"))
@@ -74,6 +78,10 @@ write_outputs <- function(table, status) {
 }
 
 stats <- fread(text = readLines(gzfile(stats_file)), na.strings = c("", "NA"))
+if (opts[["correction"]] == "bacon" && nrow(stats) > 0) {
+    if (!all(c("p_bacon", "fdr_bacon") %in% names(stats))) stop("The statistics have no bacon-corrected P-values")
+    stats[, `:=`(p_value = p_bacon, fdr = fdr_bacon)]
+}
 if (isTRUE(model[["skip_enrichment"]]) || nrow(stats) == 0) {
     write_outputs(empty, if (isTRUE(model[["skip_enrichment"]])) "skipped: skip_enrichment" else "not run: the model was not tested")
     quit(save = "no", status = 0)
@@ -96,6 +104,13 @@ read_gmt <- function(file) {
 }
 gmts <- setNames(lapply(gmt_files, read_gmt), sub("\\\\.(entrez\\\\.)?gmt\$", "", basename(gmt_files)))
 
+# KEGG gives a release number or, since 2026, the date of its last update
+kegg_release <- function() {
+    lines <- tryCatch(suppressWarnings(readLines("https://rest.kegg.jp/info/pathway")), error = function(e) character())
+    release <- regmatches(lines, regexpr("(Release|Last update).*", lines))
+    if (length(release) == 0) "release unknown" else tolower(trimws(release[1]))
+}
+
 tables <- list()
 for (k in unique(stats[["contrast"]])) {
     s <- stats[stats[["contrast"]] == k & !is.na(stats[["p_value"]])]
@@ -111,6 +126,9 @@ for (k in unique(stats[["contrast"]])) {
             gometh(sig.cpg = sig_cpg, all.cpg = all_cpg, collection = collection, array.type = "EPIC_V2", anno = anno))),
             error = function(e) { notes <<- c(notes, paste0(collection, " not run: ", trimws(conditionMessage(e)))); NULL })
         if (is.null(result)) next
+        if (collection == "KEGG" && is.null(report[["kegg"]])) {
+            report[["kegg"]] <- list(release = kegg_release(), retrieved = format(Sys.time(), "%Y-%m-%d", tz = "UTC"), pathways = nrow(result))
+        }
         tables[[paste(k, collection)]] <- data.table(collection = collection, contrast = k, set = rownames(result),
             term = if ("TERM" %in% names(result)) result[["TERM"]] else if ("Description" %in% names(result)) result[["Description"]] else NA_character_,
             ontology = if ("ONTOLOGY" %in% names(result)) result[["ONTOLOGY"]] else NA_character_,

@@ -6,14 +6,14 @@
                     {
                         "id": "minfi"
                     },
-                    "clocks_coverage.tsv:md5,143a33a8b43bd906dc8dd5102244fe05"
+                    "clocks_coverage.tsv:md5,0ce0bc72965281f19e0e9b11949cbcd7"
                 ]
             ],
             [
                 "versions.yml:md5,dbe9560e8f254721babcaaa8e056d060"
             ]
         ],
-        "timestamp": "2026-11-16T14:52:44.406412092",
+        "timestamp": "2026-12-27T10:15:58.811512138",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.6"

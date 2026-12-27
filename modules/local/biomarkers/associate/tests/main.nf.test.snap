@@ -1,4 +1,46 @@
 {
+    "men and women": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "biomarkers"
+                    },
+                    "biomarkers_sex.tsv:md5,dbeb1c62906277f600252674e7f4a9a0"
+                ]
+            ],
+            [
+                [
+                    {
+                        "id": "biomarkers"
+                    },
+                    "biomarkers_sex_groups.tsv:md5,1611a3c2cdb0470477d66ac087817965"
+                ]
+            ]
+        ],
+        "timestamp": "2026-12-27T14:14:05.108699626",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    },
+    "no covariates - Kendall trend and the plain version": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "biomarkers"
+                    },
+                    "biomarkers_quartiles.tsv:md5,ef3c9364dffc2a1f3e8473c263164e8e"
+                ]
+            ]
+        ],
+        "timestamp": "2026-12-23T22:25:12.565038934",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    },
     "clocks, scores, cells and phenotypes": {
         "content": [
             [
@@ -14,7 +56,7 @@
                     {
                         "id": "biomarkers"
                     },
-                    "biomarkers_cells_measures.tsv:md5,34606c199a31a65922b7924b73d3c3fe"
+                    "biomarkers_cells_measures.tsv:md5,b86cf407b8da483be9ee3e9e280bd1eb"
                 ]
             ],
             [
@@ -22,7 +64,7 @@
                     {
                         "id": "biomarkers"
                     },
-                    "biomarkers_cells_phenotypes.tsv:md5,d5ae9d03e1511a1b02f02ae27d9dd3b8"
+                    "biomarkers_cells_phenotypes.tsv:md5,25d1aa44b2000f3a63080d8602656644"
                 ]
             ],
             [
@@ -38,7 +80,7 @@
                     {
                         "id": "biomarkers"
                     },
-                    "biomarkers_phenotypes.tsv:md5,9d8f75b1b6b9e40fc1c9fcf8942c2da0"
+                    "biomarkers_phenotypes.tsv:md5,ec0ada03b2331264f7e273a82424bc41"
                 ]
             ],
             [
@@ -46,7 +88,7 @@
                     {
                         "id": "biomarkers"
                     },
-                    "biomarkers_quartiles.tsv:md5,ef3c9364dffc2a1f3e8473c263164e8e"
+                    "biomarkers_quartiles.tsv:md5,6a9f4e894ed0346808a15b85fb9cddfb"
                 ]
             ],
             [
@@ -77,7 +119,7 @@
                 "versions.yml:md5,fb3eefae1ceb2b6012eb2dda1c4d160d"
             ]
         ],
-        "timestamp": "2026-11-16T14:55:16.16664031",
+        "timestamp": "2026-12-27T14:15:26.763722894",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.6"
@@ -103,9 +145,33 @@
                     ]
                 ],
                 "10": [
-                    
+                    [
+                        {
+                            "id": "biomarkers"
+                        },
+                        "biomarkers_robust.tsv:md5,3b34aabf5098dc5fa37f978c8b6c1b65"
+                    ]
                 ],
                 "11": [
+                    [
+                        {
+                            "id": "biomarkers"
+                        },
+                        "biomarkers_missing.tsv:md5,8639884b251d1309904de6f626fcdb29"
+                    ]
+                ],
+                "12": [
+                    [
+                        {
+                            "id": "biomarkers"
+                        },
+                        "biomarkers.values.tsv:md5,694b25987393c6bd6829b52c60c5c368"
+                    ]
+                ],
+                "13": [
+                    
+                ],
+                "14": [
                     "versions.yml:md5,2637a135f7af8c831915758762c98dd1"
                 ],
                 "2": [
@@ -137,7 +203,7 @@
                         {
                             "id": "biomarkers"
                         },
-                        "biomarkers_quartiles.tsv:md5,fe324338b369730600fb20b791bf02e5"
+                        "biomarkers_sex.tsv:md5,aa53f1aa0dd7e7e1a9d70f888700b7ec"
                     ]
                 ],
                 "6": [
@@ -145,7 +211,7 @@
                         {
                             "id": "biomarkers"
                         },
-                        "biomarkers_contamination.tsv:md5,bd80f2be4ca00d182a917b4b01789fb6"
+                        "biomarkers_sex_groups.tsv:md5,79c0bfeb323b948dfe103f70104096f4"
                     ]
                 ],
                 "7": [
@@ -153,7 +219,7 @@
                         {
                             "id": "biomarkers"
                         },
-                        "biomarkers_ancestry.tsv:md5,6e5bdb1df784352e6268011f8b4faf59"
+                        "biomarkers_quartiles.tsv:md5,fe324338b369730600fb20b791bf02e5"
                     ]
                 ],
                 "8": [
@@ -161,7 +227,7 @@
                         {
                             "id": "biomarkers"
                         },
-                        "biomarkers_robust.tsv:md5,3b34aabf5098dc5fa37f978c8b6c1b65"
+                        "biomarkers_contamination.tsv:md5,bd80f2be4ca00d182a917b4b01789fb6"
                     ]
                 ],
                 "9": [
@@ -169,7 +235,7 @@
                         {
                             "id": "biomarkers"
                         },
-                        "biomarkers_missing.tsv:md5,8639884b251d1309904de6f626fcdb29"
+                        "biomarkers_ancestry.tsv:md5,6e5bdb1df784352e6268011f8b4faf59"
                     ]
                 ],
                 "agreement": [
@@ -255,12 +321,60 @@
                         "biomarkers_robust.tsv:md5,3b34aabf5098dc5fa37f978c8b6c1b65"
                     ]
                 ],
+                "sex": [
+                    [
+                        {
+                            "id": "biomarkers"
+                        },
+                        "biomarkers_sex.tsv:md5,aa53f1aa0dd7e7e1a9d70f888700b7ec"
+                    ]
+                ],
+                "sex_groups": [
+                    [
+                        {
+                            "id": "biomarkers"
+                        },
+                        "biomarkers_sex_groups.tsv:md5,79c0bfeb323b948dfe103f70104096f4"
+                    ]
+                ],
+                "values": [
+                    [
+                        {
+                            "id": "biomarkers"
+                        },
+                        "biomarkers.values.tsv:md5,694b25987393c6bd6829b52c60c5c368"
+                    ]
+                ],
                 "versions": [
                     "versions.yml:md5,2637a135f7af8c831915758762c98dd1"
                 ]
             }
         ],
-        "timestamp": "2026-11-25T14:02:26.055762511",
+        "timestamp": "2026-12-27T14:25:29.300708534",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    },
+    "covariates held": {
+        "content": [
+            [
+                "HorvathS2013 acceleration | Men | binary | covariates held | -0.1805 | 0.3859 | 78 | 0.3859",
+                "HorvathS2013 acceleration | bmi | continuous | covariates held | 0.4459 | 8.652e-05 | 78 | 0.000173",
+                "HorvathS2013 acceleration | mets (yes) | binary | covariates held | -0.4352 | 0.1438 | 78 | 0.3381",
+                "HannumG2013 acceleration | Men | binary | covariates held | 0.2775 | 0.1854 | 78 | 0.2505",
+                "HannumG2013 acceleration | bmi | continuous | covariates held | 0.1908 | 0.1085 | 78 | 0.1446",
+                "HannumG2013 acceleration | mets (yes) | binary | covariates held | 0.3282 | 0.2733 | 78 | 0.3381",
+                "DunedinPACE acceleration | Men | binary | covariates held | 0.4499 | 0.01566 | 78 | 0.06264",
+                "DunedinPACE acceleration | bmi | continuous | covariates held | 0.6327 | 2.492e-09 | 78 | 9.967e-09",
+                "DunedinPACE acceleration | mets (yes) | binary | covariates held | -0.3269 | 0.2122 | 78 | 0.3381",
+                "dnam_smoking | Age | continuous | covariates held | 0.09205 | 0.4386 | 78 | 0.4386",
+                "dnam_smoking | Men | binary | covariates held | -0.3141 | 0.1879 | 78 | 0.2505",
+                "dnam_smoking | bmi | continuous | covariates held | 0.09312 | 0.43 | 78 | 0.43",
+                "dnam_smoking | mets (yes) | binary | covariates held | 0.3279 | 0.3381 | 78 | 0.3381"
+            ]
+        ],
+        "timestamp": "2026-12-23T10:35:41.196372299",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.6"

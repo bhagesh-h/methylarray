@@ -3,6 +3,8 @@ nextflow_process {
     name "Test Process MINFI_PREPROCESS"
     script "../main.nf"
     process "MINFI_PREPROCESS"
+
+    def testData = new TestData("minfi/preprocess")
     config "./nextflow.config"
 
     tag "modules"
@@ -22,7 +24,7 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'minfi' ],
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
                     [
                         file('https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM8723nnn/GSM8723468/suppl/GSM8723468_207059430159_R01C01_Red.idat.gz', checkIfExists: true),
                         file('https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM8723nnn/GSM8723468/suppl/GSM8723468_207059430159_R01C01_Grn.idat.gz', checkIfExists: true),
@@ -43,6 +45,8 @@ nextflow_process {
                 { assert path(process.out.se[0][1]).list().collect { f -> f.fileName.toString() }.sort() == ['assays.h5', 'se.rds'] },
                 { assert rows.collect { row -> row.sample } == ['BeCOME_1', 'CALERIE_1'] },
                 { assert rows.every { row -> row.platform == 'EPICv2' && row.method == 'minfi' } },
+                // The non-specific background leaves the chrY probes of the woman undetected
+                { assert (rows[0].frac_detected as double) < 0.99 && (rows[1].frac_detected as double) > 0.99 },
                 { assert rows[0].normalisation == 'noob' },
                 { assert rows.collect { row -> row.predicted_sex } == ['female', 'male'] },
                 { assert path(process.out.multiqc[0][1]).text.contains("plot_type: 'generalstats'") },
@@ -61,7 +65,7 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'enmix' ],
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
                     [
                         file('https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM8723nnn/GSM8723468/suppl/GSM8723468_207059430159_R01C01_Red.idat.gz', checkIfExists: true),
                         file('https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM8723nnn/GSM8723468/suppl/GSM8723468_207059430159_R01C01_Grn.idat.gz', checkIfExists: true),
@@ -82,6 +86,8 @@ nextflow_process {
                 { assert path(process.out.se[0][1]).list().collect { f -> f.fileName.toString() }.sort() == ['assays.h5', 'se.rds'] },
                 { assert rows.collect { row -> row.sample } == ['BeCOME_1', 'CALERIE_1'] },
                 { assert rows.every { row -> row.platform == 'EPICv2' && row.method == 'enmix' } },
+                // The non-specific background leaves the chrY probes of the woman undetected
+                { assert (rows[0].frac_detected as double) < 0.99 && (rows[1].frac_detected as double) > 0.99 },
                 { assert rows[0].normalisation == 'ENmix oob + RELIC + RCP' },
                 { assert rows.collect { row -> row.predicted_sex } == ['female', 'male'] },
                 { assert path(process.out.multiqc[0][1]).text.contains("plot_type: 'generalstats'") },
@@ -104,7 +110,7 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'minfi' ],
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
                     [
                         file('https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM8723nnn/GSM8723468/suppl/GSM8723468_207059430159_R01C01_Red.idat.gz', checkIfExists: true),
                         file('https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM8723nnn/GSM8723468/suppl/GSM8723468_207059430159_R01C01_Grn.idat.gz', checkIfExists: true),

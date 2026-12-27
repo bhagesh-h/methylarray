@@ -1,0 +1,79 @@
+name: biomarkers_outcomes
+description: Phenotypes of a declared type (binary, count, ordinal, conditional, survival) as outcomes of epigenetic clocks, DNA methylation scores and cell values, each with a regression that fits the type
+keywords:
+  - epigenetic clock
+  - regression
+  - survival analysis
+tools:
+  - mass:
+      description: "Negative binomial and proportional odds regression"
+      homepage: https://cran.r-project.org/package=MASS
+      documentation: https://cran.r-project.org/package=MASS
+      licence: ["GPL-2.0-only"]
+      identifier: ""
+  - survival:
+      description: "Cox regression and Kaplan-Meier curves"
+      homepage: https://cran.r-project.org/package=survival
+      documentation: https://cran.r-project.org/package=survival
+      licence: ["LGPL-2.0-or-later"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with the id
+          e.g. [ id:'biomarkers' ]
+    - values:
+        type: file
+        description: Measures, cell values, covariates, age and sex of every array, from BIOMARKERS_ASSOCIATE
+        pattern: "*.values.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+    - phenotypes:
+        type: file
+        description: Phenotype table (sample and the phenotype columns)
+        pattern: "*.{csv,tsv}"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+output:
+  outcomes:
+    - - meta:
+          type: map
+          description: Groovy Map with the id 'biomarkers'
+      - "${prefix}_outcomes.tsv":
+          type: file
+          description: Ratio per SD of every measure on each typed phenotype, with confidence interval, P and q
+          pattern: "*_outcomes.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  survival:
+    - - meta:
+          type: map
+          description: Groovy Map with the id 'biomarkers'
+      - "${prefix}_survival.tsv":
+          type: file
+          description: Survival curves of the thirds of the measures with the smallest P, at regular times
+          pattern: "*_survival.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  multiqc:
+    - - meta:
+          type: map
+          description: Groovy Map with the id 'biomarkers'
+      - "${prefix}_outcomes_mqc.json":
+          type: file
+          description: The 50 tests with the smallest P as MultiQC table
+          pattern: "*_mqc.json"
+          ontologies:
+            - edam: http://edamontology.org/format_3464
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software versions
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"

@@ -40,7 +40,7 @@ S002,/data/idat/207059430159/207059430159_R02C01_Red.idat,/data/idat/20705943015
 | `batch`            | no          | Any further processing batch                                                                                     |
 | `reported_sex`     | no          | `M` or `F`. Compared with the sex predicted from the array                                                       |
 | `reported_age`     | no          | Age in years                                                                                                     |
-| `replicate_group`  | no          | Technical replicates share a value; used by the genotype identity check                                          |
+| `replicate_group`  | no          | Arrays of one person share a value; one of them is analysed (see [Sample QC](#sample-qc))                        |
 | `exclude`          | no          | `true` to exclude an array before analysis                                                                       |
 | `exclude_reason`   | conditional | Required when `exclude` is `true`; recorded in `qc/sample_qc.tsv`                                                |
 
@@ -89,21 +89,24 @@ A YAML list with one entry per association model. Each model tests one trait aga
   block: plate
 ```
 
-| Field             | Required    | Description                                                                                                                             |
-| ----------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`            | yes         | Unique model name; lower-case letters, digits and `_`. Used in output file names                                                        |
-| `trait`           | yes         | Column tested for association                                                                                                           |
-| `trait_type`      | yes         | `continuous`, `binary` or `categorical`                                                                                                 |
-| `transform`       | no          | Transformation of a continuous trait: `none` (default), `log`, `log2`, `log10`, `log1p`, `rint` (rank-based inverse normal) or `zscore` |
-| `reference`       | conditional | Reference level, required for binary and categorical traits                                                                             |
-| `contrasts`       | no          | Categorical traits only: a list of comparisons written `levelA-levelB`                                                                  |
-| `covariates`      | no          | Columns or tokens to adjust for                                                                                                         |
-| `block`           | no          | Column modelled as a random effect (limma `duplicateCorrelation`), for example `plate`                                                  |
-| `subset`          | no          | Restrict the model to some samples: `{column: sex, equals: F}` or `{column: group, in: [a, b]}`                                         |
-| `min_n`           | no          | Minimum number of complete cases (default 50, at least 10)                                                                              |
-| `skip_dmr`        | no          | `true` to skip region analysis for this model                                                                                           |
-| `skip_enrichment` | no          | `true` to skip enrichment for this model                                                                                                |
-| `description`     | no          | Free text shown in the report                                                                                                           |
+| Field             | Required    | Description                                                                                                                                    |
+| ----------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`            | yes         | Unique model name; lower-case letters, digits and `_`. Used in output file names                                                               |
+| `trait`           | yes         | Column tested for association                                                                                                                  |
+| `trait_type`      | yes         | `continuous`, `binary` or `categorical`                                                                                                        |
+| `transform`       | no          | Transformation of a continuous trait: `none` (default), `log`, `log2`, `log10`, `log1p`, `rint` (rank-based inverse normal) or `zscore`        |
+| `reference`       | conditional | Reference level, required for binary and categorical traits                                                                                    |
+| `contrasts`       | no          | Categorical traits only: a list of comparisons written `levelA-levelB`                                                                         |
+| `covariates`      | no          | Columns or tokens to adjust for                                                                                                                |
+| `block`           | no          | Column modelled as a random effect (limma `duplicateCorrelation`), for example `plate`                                                         |
+| `subset`          | no          | Restrict the model to some samples: `{column: sex, equals: F}` or `{column: group, in: [a, b]}`                                                |
+| `min_n`           | no          | Minimum number of complete cases (default 50, at least 10)                                                                                     |
+| `sensitivity`     | no          | Fits with other cell covariates to compare with the model: a list of `no_cells` (without the cell fractions) and `cells12` (twelve cell types) |
+| `stratify_by`     | no          | Column whose groups are also fitted one by one and combined by meta-analysis, for example `predicted_sex` or a study centre                    |
+| `dose`            | no          | Binary and categorical traits only: a numeric column that the hits are tested against outside the reference group, for example `pack_years`    |
+| `skip_dmr`        | no          | `true` to skip region analysis for this model                                                                                                  |
+| `skip_enrichment` | no          | `true` to skip enrichment for this model                                                                                                       |
+| `description`     | no          | Free text shown in the report                                                                                                                  |
 
 Columns can come from the samplesheet, the phenotype table or the covariates the pipeline derives from the methylation data:
 
@@ -127,24 +130,27 @@ A model stops the run before any task starts when it names a column found in non
 
 Select the method with `--preprocessing`. Every method writes the same SummarizedExperiment (see [docs/output.md](output.md)), so later steps do not depend on the choice.
 
-| Method            | Steps                                                                                                                                                      | Masking                                              |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `minfi` (default) | minfi import, `preprocessNoob` or `--minfi_norm funnorm`, `quantile` or `swan`                                                                             | minfi detection p-value, bead count                  |
-| `sesame`          | SeSAMe `prepSesame` per array (`--sesame_prep`, default `QCDPB`)                                                                                           | SeSAMe quality mask, pOOBAH detection, bead count    |
-| `enmix`           | minfi import, ENmix out-of-band background with RELIC dye-bias correction, optional quantile normalisation (`--enmix_quantile`), RCP probe-type correction | ENmix detection p-value, bead count                  |
-| `combined`        | the `enmix` steps, with the SeSAMe result computed on the same arrays                                                                                      | SeSAMe quality mask and pOOBAH detection, bead count |
+| Method            | Steps                                                                                                                                                      | Masking                                                    |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `minfi` (default) | minfi import, `preprocessNoob` or `--minfi_norm funnorm`, `quantile` or `swan`                                                                             | Detection p-value from the non-specific signal, bead count |
+| `sesame`          | SeSAMe `prepSesame` per array (`--sesame_prep`, default `QCDPB`)                                                                                           | SeSAMe quality mask, pOOBAH detection, bead count          |
+| `enmix`           | minfi import, ENmix out-of-band background with RELIC dye-bias correction, optional quantile normalisation (`--enmix_quantile`), RCP probe-type correction | Detection p-value from the non-specific signal, bead count |
+| `combined`        | the `enmix` steps, with the SeSAMe result computed on the same arrays                                                                                      | SeSAMe quality mask and pOOBAH detection, bead count       |
 
-SeSAMe processes each array on its own, so its results do not change when arrays are added to or removed from a run. The minfi-based methods (`minfi`, `enmix`, `combined`) read and correct the arrays in chunks of equal size, each with at least `--minfi_chunk_size` arrays (hidden, default 40; a smaller run is one chunk), on parallel worker processes when the task has several CPUs, which limits memory use and run time; Noob, SWAN, detection p-values and the ENmix background, RELIC and RCP steps work array by array, so the chunk size does not change the result. Funnorm, quantile normalisation and the ENmix quantile step need all arrays together and run in a second pass. minfi detection p-values mask far fewer values than SeSAMe, which also removes probes with known design problems; the `combined` method keeps the ENmix correction and applies the SeSAMe masks.
+The detection p-value asks whether a signal is above the background. The usual background, the negative control probes, is too low: with it, most chrY probes are called detected in women, who have no Y chromosome. The `minfi` and `enmix` routes therefore take the background from the non-specific signal, the methylated signal at fully unmethylated probes and the unmethylated signal at fully methylated ones (Heiss and Just 2019). `--minfi_detection negative` gives minfi's `detectionP` (`QCinfo` for `enmix`). SeSAMe's pOOBAH, used by the `sesame` and `combined` routes, is stricter than both: it sets several times more values to missing.
 
-| Parameter            | Default  | Meaning                                                                                                               |
-| -------------------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
-| `--platform`         | `EPICv2` | Array platform. The platform of every array is detected from its IDATs and must match                                 |
-| `--sesame_prep`      | `QCDPB`  | `prepSesame` steps in order: quality mask, channel inference, non-linear dye bias, pOOBAH detection, noob             |
-| `--minfi_norm`       | `noob`   | Normalisation of the `minfi` method: `noob`, `funnorm`, `quantile` or `swan`                                          |
-| `--enmix_quantile`   | `false`  | Add ENmix quantile normalisation to the `enmix` and `combined` methods                                                |
-| `--detection_pval`   | `0.05`   | Detection p-value threshold; values above it are set to `NA`                                                          |
-| `--min_beads`        | `3`      | Values measured by fewer beads are set to `NA`                                                                        |
-| `--minfi_chunk_size` | `40`     | Hidden. Minimum number of arrays read and corrected together by the minfi-based methods; lower values use less memory |
+SeSAMe processes each array on its own, so its results do not change when arrays are added to or removed from a run. The minfi-based methods (`minfi`, `enmix`, `combined`) read and correct the arrays in chunks of equal size, each with at least `--minfi_chunk_size` arrays (hidden, default 40; a smaller run is one chunk), on parallel worker processes when the task has several CPUs, which limits memory use and run time; Noob, SWAN, detection p-values and the ENmix background, RELIC and RCP steps work array by array, so the chunk size does not change the result. Funnorm, quantile normalisation and the ENmix quantile step need all arrays together and run in a second pass. Women and men differ on chrX and chrY, so all three normalise these chromosomes within each predicted sex (Funnorm does so for chrX only with more than ten arrays of each sex); this matters with `--keep_sex_chr`. minfi detection p-values mask far fewer values than SeSAMe, which also removes probes with known design problems; the `combined` method keeps the ENmix correction and applies the SeSAMe masks.
+
+| Parameter            | Default       | Meaning                                                                                                               |
+| -------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `--platform`         | `EPICv2`      | Array platform. The platform of every array is detected from its IDATs and must match                                 |
+| `--sesame_prep`      | `QCDPB`       | `prepSesame` steps in order: quality mask, channel inference, non-linear dye bias, pOOBAH detection, noob             |
+| `--minfi_norm`       | `noob`        | Normalisation of the `minfi` method: `noob`, `funnorm`, `quantile` or `swan`                                          |
+| `--enmix_quantile`   | `false`       | Add ENmix quantile normalisation to the `enmix` and `combined` methods                                                |
+| `--detection_pval`   | `0.05`        | Detection p-value threshold; values above it are set to `NA`                                                          |
+| `--minfi_detection`  | `nonspecific` | Background of the detection p-values (`minfi`, `enmix`): `nonspecific` or `negative`                                  |
+| `--min_beads`        | `3`           | Values measured by fewer beads are set to `NA`                                                                        |
+| `--minfi_chunk_size` | `40`          | Hidden. Minimum number of arrays read and corrected together by the minfi-based methods; lower values use less memory |
 
 The masked beta values are used for association testing, clocks and DNA methylation scores (association testing and clocks after the probe filter). The unmasked beta values are kept as a separate assay for steps that need complete data, such as cell-type deconvolution. No array or probe is removed during preprocessing; ENmix quality flags are reported in the QC table (`enmix_low_quality`) instead of being applied.
 
@@ -191,18 +197,20 @@ Nextflow prints an "Unrecognized config option" warning for these two settings, 
 
 ## Sample QC
 
-After preprocessing, every array gets a QC status (`PASS`, `FLAG`, `FAIL` or `EXCLUDED`) with the reasons, in `qc/sample_qc.tsv`. No array is removed without a recorded reason. The checks:
+After preprocessing, every array gets a QC status (`PASS`, `FLAG`, `FAIL`, `REPLICATE` or `EXCLUDED`) with the reasons, in `qc/sample_qc.tsv`. No array is removed without a recorded reason. The checks:
 
 - **Detection**: the fraction of probes with a detection p-value above `--detection_pval`. More than `--max_undetected_fraction` (default 10%) fails the array.
 - **Sex**: the sex predicted by the preprocessing method and by ewastools from the normalised X and Y intensities, against `reported_sex`. If every prediction contradicts the reported sex, the array fails, since this usually means a sample swap. If the predictions disagree, or the ewastools X and Y intensities fall outside both the male and the female cluster (possible sex chromosome aneuploidy or contamination), the array is flagged. The ewastools prediction needs at least one reported female and one reported male.
-- **Control probes**: the 21 Illumina BeadArray Controls Reporter metrics (bisulfite conversion, extension, hybridisation, staining, specificity, target removal, non-polymorphic) against Illumina's thresholds. Arrays below a threshold are flagged, not failed: the thresholds are guidance for troubleshooting the assay, and arrays with good data can miss a single background ratio.
+- **Control probes**: the 21 Illumina BeadArray Controls Reporter metrics (bisulfite conversion, extension, hybridisation, staining, specificity, target removal, non-polymorphic) against Illumina's thresholds. Arrays below a threshold are flagged, not failed: the thresholds are guidance for troubleshooting the assay, and arrays with good data can miss a background ratio. The exception is failed bisulfite conversion, which raises methylation values everywhere: an array fails when the unconverted controls give more signal than the converted ones in both probe designs (Bisulfite Conversion I, green or red, and II; the ratios to the background do not count). When two or more arrays of one BeadChip miss a conversion control, the reason says so, because this points to the chip or its conversion batch. To see whether flagged arrays matter, set `exclude` for them and run again.
 - **Contamination**: the ewastools SNP outlier score, the average log odds that the SNP probe beta values fit none of the three genotypes. Arrays above `--snp_outlier_threshold` (default -4, as recommended by the ewastools authors) fail.
 - **Identity**: SNP genotypes of all arrays below the contamination threshold are compared. Arrays of one `replicate_group` with different genotypes, and arrays of different donors with the same genotypes (agreement above 0.9), are flagged.
+- **Replicates**: two arrays of one person are not two independent observations; counted as such, they make P-values too small. Of the arrays of one `replicate_group`, only the one with status `PASS` and the most detected probes is analysed (a `FLAG` array when none passed); the others get the status `REPLICATE`. Arrays of a group whose genotypes differ are not replicates and stay in, flagged. Arrays that have the same genotypes without a shared `replicate_group` also stay in, flagged, since they can be a sample swap or identical twins: give them one `replicate_group` if they are one person. To analyse every array, use `--replicate_handling all`, with `block: replicate_group` in the association models.
 
 | Parameter                   | Default                | Meaning                                                                |
 | --------------------------- | ---------------------- | ---------------------------------------------------------------------- |
 | `--max_undetected_fraction` | `0.1`                  | Largest fraction of undetected probes for a passing array              |
 | `--snp_outlier_threshold`   | `-4`                   | Arrays with a higher SNP outlier score fail as possibly contaminated   |
+| `--replicate_handling`      | `one_per_donor`        | One array per `replicate_group`, or `all`                              |
 | `--skip_ewastools`          | `false`                | Skip the control-probe, X/Y sex, contamination and identity checks     |
 | `--ewastools_source`        | ewastools 1.8.2 source | ewastools source package (URL or local path), installed by the QC task |
 
@@ -234,7 +242,7 @@ The probe annotation comes from two pinned sources: the Peters et al. 2024 exten
 --probe_filters none --replicate_probe_strategy best            # remove only duplicate probes
 ```
 
-`--replicate_probe_strategy best` keeps the replicate that Peters et al. 2024 call superior, best in precision or best in sensitivity, then the one detected in most arrays. With `none`, rows are probe IDs: cell fractions then use the mean of the replicate probes, gene sets count a CpG as a hit when one of its probes is, and regions use one probe per position.
+With `--replicate_probe_strategy mean`, a replicate that Peters et al. 2024 call inferior, or that titrates poorly in the Zhou lab annotation, is left out of the mean when the CpG has another replicate that passes every filter (step `poor_replicate` of the attrition table). `best` keeps the replicate that Peters et al. 2024 call superior, best in precision or best in sensitivity, then the one detected in most arrays. With `none`, rows are probe IDs: cell fractions then use the mean of the replicate probes, gene sets count a CpG as a hit when one of its probes is, and regions use one probe per position.
 
 Probes with manifest position mismatches (Peters et al. 2024 `MismatchPos`) and probes with poor titration (Zhou) are report-only: they are annotated and counted in the attrition table (`report_only_*` rows), never removed.
 
@@ -246,10 +254,10 @@ Illumina lists about 49,000 EPIC v2 probes that did not meet its performance exp
 
 | Rule of Qi et al.                                                                | In the profile                                                                                                                        |
 | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Arrays with a call rate of at most 96% (detection P 0.01) removed                | `--detection_pval 0.01 --max_undetected_fraction 0.04`                                                                                |
+| Arrays with a call rate of at most 96% (detection P 0.01) removed                | `--detection_pval 0.01 --minfi_detection negative --max_undetected_fraction 0.04`                                                     |
 | Arrays with mismatched sex removed                                               | Sample QC, always on                                                                                                                  |
 | Sample mix-ups by the correlation of the SNP probes                              | Genotype agreement of every pair of arrays (ewastools)                                                                                |
-| Probes with detection P above 0.01 in 10% of the arrays removed                  | `--detection_pval 0.01 --probe_fail_fraction 0.1`                                                                                     |
+| Probes with detection P above 0.01 in 10% of the arrays removed                  | `--detection_pval 0.01 --minfi_detection negative --probe_fail_fraction 0.1`                                                          |
 | Probes with fewer than 3 beads in 10% of the arrays removed                      | `--min_beads 3 --bead_fail_fraction 0.1`                                                                                              |
 | Cross-reactive probes of Pidsley et al. 2016 removed                             | The same list (`--exclude_probes`, for probes shared with EPIC v1) and the BLAT hits of Peters et al. 2024 (`--crosshyb_filter blat`) |
 | Probes of the Zhou masks `MASK_general_EUR` and `MASK_snp5_EUR` removed          | The EPIC v2 general mask and `--snp_mask eur`                                                                                         |
@@ -258,6 +266,7 @@ Illumina lists about 49,000 EPIC v2 probes that did not meet its performance exp
 | Noob values (last step of the script)                                            | `--minfi_norm noob`; their article names stratified quantile normalisation (`--minfi_norm quantile`)                                  |
 | IDOL cell fractions as covariates                                                | `--ewas_cells idol`                                                                                                                   |
 | M-values beyond 3 interquartile ranges set to missing                            | `--ewas_outlier_iqr 3`                                                                                                                |
+| Benjamini-Hochberg on the uncorrected P-values                                   | `--ewas_correction none`                                                                                                              |
 
 Differences that remain:
 
@@ -275,17 +284,22 @@ With `--tissue blood` (default), leukocyte fractions are estimated with EpiDISH 
 
 ## Epigenetic clocks
 
-Clocks are computed with dnaMethyAge and DunedinPACE on the detection-masked beta values of the arrays that passed QC, after the probe filter, averaged per CpG, as in studies that apply the sample and probe rules of Qi et al. (2025) before computing clocks; Qi et al. themselves compute no clocks. Clock CpGs removed by the filter are treated like CpGs that EPIC v2 does not measure. The reference means are the same for every array, so a removed CpG no longer separates people: age acceleration changes little, while the level of a clock can shift. To compute the clocks on every CpG, run with `--probe_filters none`, which also leaves the association tests unfiltered. Values that failed detection are set to the CpG's mean over the other arrays. CpGs that EPIC v2 does not measure take the reference means of dnaMethyAge, and DunedinPACE returns NA when less than `--dunedinpace_min_probes` of its CpGs are present. `clocks/clocks_coverage.tsv` reports the coverage of every clock.
+Clocks are computed with dnaMethyAge and DunedinPACE on the detection-masked beta values of the arrays that passed QC, after the probe filter, averaged per CpG, as in studies that apply the sample and probe rules of Qi et al. (2025) before computing clocks; Qi et al. themselves compute no clocks. Clock CpGs removed by the filter are treated like CpGs that EPIC v2 does not measure. The reference means are the same for every array, so a removed CpG no longer separates people: age acceleration changes little, while the level of a clock can shift. To compute the clocks on every CpG, run with `--probe_filters none`, which also leaves the association tests unfiltered. Values that failed detection are set to the CpG's mean over the other arrays. CpGs that EPIC v2 does not measure take the reference means of dnaMethyAge, and DunedinPACE returns NA when less than `--dunedinpace_min_probes` of its CpGs are present. `clocks/clocks_coverage.tsv` reports the coverage of every clock, by number of CpGs and by share of the absolute weights.
+
+Clocks with less than `--min_clock_coverage` (default 80%) of their CpGs in the data are marked as low coverage in that table, in MultiQC and with a star in the report. They are still computed and tested: the missing CpGs have the same value in every array, so they shift the ages and usually weaken the associations. Compare accelerations of such a clock, not ages, and do not read a missing association as evidence of none.
+
+Horvath recommends raw beta values for his 2013 clock, because it has its own normalisation step. The pipeline gives it the values of the preprocessing route, like every other clock. On the six public test arrays, the ages from raw and from Noob values differ by at most 2.3 years (correlation 0.98), so this matters for single ages more than for comparisons between arrays.
 
 | Parameter                  | Default                  | Meaning                                                   |
 | -------------------------- | ------------------------ | --------------------------------------------------------- |
 | `--clocks`                 | 15 clocks (see schema)   | Comma-separated dnaMethyAge clock names and `DunedinPACE` |
 | `--dunedinpace_min_probes` | `0.8`                    | Minimum share of DunedinPACE CpGs in the data             |
+| `--min_clock_coverage`     | `0.8`                    | Mark clocks with a smaller share of their CpGs            |
 | `--skip_clocks`            | `false`                  | Skip the clocks                                           |
 | `--dnamethyage_source`     | dnaMethyAge 0.2.0 source | dnaMethyAge source package (URL or local path)            |
 | `--dunedinpace_source`     | DunedinPACE 0.99.0       | DunedinPACE source package (URL or local path)            |
 
-PCGrimAge needs the reported age and sex (`reported_age`, `reported_sex` in the samplesheet); arrays without them get NA. Age acceleration is computed when at least six arrays have a reported age. GrimAge, GrimAge2 and FitAge need licensed coefficients and are not available. BernabeuE2023c (cAge) is not in the default list: dnaMethyAge 0.2.0 fails for it when an array's estimate is below 20 years. A clock that fails gives NA, with the error in the notes of `clocks/clocks_coverage.tsv`. Intrinsic age acceleration needs at least five residual degrees of freedom after adjusting for age and six cell fractions, so at least 14 arrays with ages. Neither dnaMethyAge nor DunedinPACE is on conda or CRAN: the clock task installs them from their source packages at fixed GitHub commits. For runs without network access, download the two files once and pass their local paths.
+PCGrimAge needs the reported age and sex (`reported_age`, `reported_sex` in the samplesheet); arrays without them get NA. Age acceleration is computed when at least six arrays have a reported age. GrimAge, GrimAge2 and FitAge need licensed coefficients and are not available. BernabeuE2023c (cAge) is not in the default list: dnaMethyAge 0.2.0 fails for it when an array's estimate is below 20 years. A clock that fails gives NA, with the error in the notes of `clocks/clocks_coverage.tsv`. Cell-adjusted age acceleration (`ieaa_`) is the residual on age and the `cent12CT` lineages other than granulocytes, the cells that `@cells` holds in the association models. Published intrinsic age acceleration (IEAA, Horvath) adjusts for other cell types, so the values are not interchangeable. It needs at least five residual degrees of freedom, so at least 12 arrays with ages. Neither dnaMethyAge nor DunedinPACE is on conda or CRAN: the clock task installs them from their source packages at fixed GitHub commits. For runs without network access, download the two files once and pass their local paths.
 
 ### Methylation QTLs and genotype-robust clocks
 
@@ -305,7 +319,50 @@ Then run with `--meqtl godmc_cis.csv.gz`. Check the terms of use of the meQTL re
 
 ## Clocks, scores and cell fractions
 
-After the clocks, scores and cell composition, the pipeline relates them to each other and to the data it has: how the accelerations of the clocks (residuals on reported age) and the scores agree, how they follow the cell fractions, whether the DNA plate or BeadChip explains part of them, how each goes with every phenotype column (plain, and with the cell fractions held), and what characterises the bottom and top quarters of each acceleration. Phenotype columns are used as they are: numeric columns with more than two values as continuous, two-value columns as binary. Code categorical traits with more levels as separate yes/no columns if they should be included. The tables are in `biomarkers/` and the plots in the report; neither shows values of single arrays.
+After the clocks, scores and cell composition, the pipeline relates them to each other and to the data it has: how the accelerations of the clocks (residuals on reported age) and the scores agree, how they follow the cell fractions, whether the DNA plate or BeadChip explains part of them, how each goes with every phenotype column (plain, with the cell fractions held, and with chosen covariates held), and what characterises the bottom and top quarters of each acceleration. Phenotype columns are used as they are: numeric columns with more than two values as continuous, two-value columns as binary. Code categorical traits with more levels as separate yes/no columns if they should be included. The tables are in `biomarkers/` and the plots in the report; neither shows values of single arrays.
+
+Clocks can follow a trait only because both follow a third variable. Men are ahead of women on most clocks, and GrimAge contains a DNA methylation estimate of pack-years (Lu et al. 2019), so any trait that is more common in men or in smokers goes with it. `--clock_covariates` names the covariates to hold, `@sex` by default:
+
+```bash
+--clock_covariates '@sex,smoking,pack_years'
+```
+
+It takes samplesheet and phenotype columns, and the tokens `@sex` (reported sex), `@cells` (blood cell lineages other than granulocytes), `@smoking` (DNA methylation smoking score) and `@ancestry` (genetic ancestry components). A list replaces the default, so name `@sex` in it to keep sex held. Each test is one model with the phenotype and the covariates together, on the arrays with complete values; age is always held for accelerations, and a covariate is left out of the test of itself. The figures show these tests; the unadjusted ones stay in the table as the version `plain`. Prefer recorded smoking over `@smoking` for GrimAge: both are estimated from smoking-related DNA methylation, so holding the score can remove real signal. The names are checked before the first task starts.
+
+With at least 20 men and 20 women by reported sex, every association is also tested in each sex, and the difference between the sexes is tested. A result that is significant in men and not in women does not show a difference: the smaller group may only have less power. Read the test of the difference for that. The covariates can act differently in each sex, because the models of men and women are separate.
+
+### Counts, scales, many zeros and follow-up times
+
+By default a phenotype is continuous or binary. `--phenotype_types` names columns that need another model:
+
+```bash
+--phenotype_types 'cigarettes:count,stage:ordinal,plaque:conditional,followup/event:survival,frail:binary'
+```
+
+| Type          | For                                                           | Model                                                                                            |
+| ------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `count`       | whole numbers from 0                                          | negative binomial regression, rate ratio                                                         |
+| `ordinal`     | levels written as numbers in order, at least three            | proportional odds model, odds ratio of a higher level                                            |
+| `conditional` | many zeros, else positive (plaque thickness, drinks per week) | above zero or not (odds ratio), and the amount among those above zero (ratio of geometric means) |
+| `survival`    | time to an event, as `time/event`                             | Cox regression, hazard ratio, with a test of proportional hazards                                |
+| `binary`      | two values, when an odds ratio is wanted                      | logistic regression, odds ratio                                                                  |
+
+Here the phenotype is the outcome and the clock, score or cell fraction the exposure, with age and the covariates of `--clock_covariates` held. The columns also stay in the default tests, except follow-up times.
+
+### Mediation
+
+`--mediation` takes a table with the models to test, for example whether a clock lies between smoking and lung function:
+
+```csv
+exposure,mediator,outcome,sex
+smoking,DunedinPACE,lung_function,each
+```
+
+Names are phenotype columns, clocks, scores (`dnam_smoking`) or cell values (`Gran`, `mdNLR`). `sex` is optional: `all` (default), `men`, `women` or `each`. Only the models in the table are run, with `--mediation_sims` bootstrap samples (default 5000). A mediated effect is causal only if the exposure comes first, then the mediator, then the outcome, and no unmeasured cause links them. Data from one time point cannot show this, so read the result as consistent with mediation, not as proof.
+
+### Without reported ages
+
+Without reported ages for at least 20 arrays there is no acceleration. The clocks that estimate age, telomere length or cell divisions are then left out of these analyses, because their raw values follow age and so does any phenotype that goes with age. DunedinPACE (a pace) and the DNA methylation scores are kept. The clock values themselves are always in `clocks/`.
 
 ## Exploratory analysis
 
@@ -320,18 +377,41 @@ Arrays far from the others on PC1 and PC2 are flagged in `pca_outliers.tsv` and 
 
 ## Association models
 
-Each model of `--models` is tested at every CpG of the filtered data with limma: a linear model on M-values with the trait and the covariates, moderated with `eBayes(trend = TRUE, robust = TRUE)`, and `duplicateCorrelation` when `block` is set (its consensus correlation is one value per model, estimated on a fixed random set of 50,000 CpGs). The same model on beta values gives the effect as a difference in beta (`delta_beta`). Test statistics are corrected for bias and inflation with bacon, and the genomic lambda is reported before and after.
+Each model of `--models` is tested at every CpG of the filtered data with limma: a linear model on M-values with the trait and the covariates, moderated with `eBayes(trend = TRUE, robust = TRUE)`, and `duplicateCorrelation` when `block` is set (its consensus correlation is one value per model, estimated on a fixed random set of 50,000 CpGs). The same model on beta values gives the effect as a difference in beta (`delta_beta`). Test statistics are corrected for bias and inflation with bacon (van Iterson et al. 2017), and the genomic lambda is reported before and after.
 
-- Covariate tokens: `@cells` adds five cell lineages (CD4 T, CD8 T, B, NK cells and monocytes; granulocytes are the reference; with `--ewas_cells idol` the IDOL fractions, neutrophils being the reference), `@ctrlpcs` the kept control-probe PCs, `@ancestry` the genetic ancestry components, `@technical` plate and Sentrix row, `@sex` the predicted sex, `@smoking` the DNA methylation smoking score (`dnam_smoking`).
+`--ewas_correction` decides which statistics define the hits: `bacon` (default) or `none` (the uncorrected P-values). The summary, the report, the regions and the enrichment all follow it, so their hits agree. `ewas_<model>_stats.tsv.gz` has both versions. bacon estimates the null distribution from the data: when a large share of all CpGs is truly associated with the trait (age, for example), part of that signal can be taken for inflation; compare the two versions then. The cell-type-specific tests are not corrected.
+
+- Covariate tokens: `@cells` adds five cell lineages (CD4 T, CD8 T, B, NK cells and monocytes; granulocytes are the reference; with `--ewas_cells idol` the IDOL fractions, neutrophils being the reference), `@ctrlpcs` the kept control-probe PCs, `@ancestry` the genetic ancestry components, `@technical` plate and Sentrix row, `@sex` the predicted sex, `@smoking` the DNA methylation smoking score (`dnam_smoking`). `@smoking` holds a score that is itself made of smoking-related CpGs of the same data. It can remove real signal at these CpGs, and for traits that smoking affects, such as lung function or inflammation, it can remove part of the effect. Prefer recorded smoking when you have it; the report counts the score CpGs among the hits of such a model.
 - Arrays with a missing trait or covariate are left out of that model and listed with their reason. A model with fewer complete cases than its `min_n` is reported as not tested.
 - Before testing, the trait is checked for association with plate and Sentrix row, every covariate for collinearity (VIF), and every numeric covariate against the trait. Confounding is flagged in `ewas_<model>_design_check.tsv`. A methylation-derived covariate (cell fractions, control-probe or ancestry PCs, a DNA methylation score) that follows the trait is flagged too: Uddin et al. (2022) showed that adjusting for methylation PCs that the trait drives can hide its whole association. Consider leaving such a covariate out, or compare the model with and without it.
 - Thresholds: FDR < 0.05, `--p_epigenome_wide` (default 9e-8, the EPIC threshold of Mansell et al. 2019) and `--p_suggestive` (default 1e-5).
 - Several models: the summary adds a study-wide threshold, `--p_epigenome_wide` divided by the effective number of independent tests across the tested models and contrasts (Meff, Galwey 2009). Meff comes from the correlation of their t statistics over the CpGs, which under the null follows the correlation of the traits; it lies between 1 and the number of tests.
+- `sensitivity` fits the same arrays with other cell covariates and reports how many hits stay (same direction, FDR < 0.05), the ratio of the effects and the correlation of t. A hit that disappears without the cell fractions, or with finer ones, may come from the cell composition. With `cells12` neutrophils are the reference.
+- `stratify_by` fits every group of the column with at least 20 arrays (at most 10 groups) with the same covariates; covariates that do not vary within a group are left out of it. The estimates are combined by an inverse-variance fixed-effect meta-analysis, with Cochran's Q and I squared for differences between the groups (Cochran 1954, Higgins et al. 2003). With `--ewas_correction bacon`, bias and inflation are corrected in every group before they are combined. The regions and the enrichment use the main model, not the meta-analysis.
+- `dose` tests the hits against a numeric measure among the arrays outside the reference group, with the covariates of the model. It needs at least 20 such arrays and does not use `block`. The hits were chosen with the same arrays, so it shows whether the association follows the measure; it is not a replication.
 - Cell-type-specific association (not with `--skip_cell_ewas`): every model with a binary or continuous trait and blood cell fractions is also fitted with the CellDMC design of EpiDISH (Zheng et al. 2018). Beta values are modelled on the six cell lineages, the trait times each lineage and the other covariates of the model, without an intercept. Each interaction asks whether the trait changes methylation within one lineage, which separates a change inside a cell type from a shift in cell composition. The estimates equal those of CellDMC's per-CpG linear model; the pipeline fits all CpGs at once with limma (with the model's `block`, if any) and tests each interaction with an ordinary t-test, with FDR within each lineage. Lineages with a median fraction below 5% or a genomic lambda above 1.3 are marked unreliable and left out of the report's plots and top tables: with small fractions the interaction estimate is unstable and can give thousands of false hits. The results are only as good as the cell fractions. To change the limits, add `--min_cell_fraction` and `--max_cell_lambda` to the `ext.args` of `EWAS_LIMMA` in a custom config (keeping the arguments of `conf/modules.config`), for example `--min_cell_fraction 0.03 --max_cell_lambda 1.5`.
+
+### What is known about the hits
+
+The hits of every model are compared with other sources, on the statistics of `--ewas_correction`:
+
+- **CpGs of clocks, scores and known traits**: Fisher's exact test of the hits among the CpGs of every clock and DNA methylation score, against all tested CpGs. `--cpg_sets` adds other sets, for example the CpGs of published traits from the [EWAS Catalog](https://www.ewascatalog.org) (Battram et al. 2022). The report says when hits are CpGs of the smoking score and no covariate of the model names smoking.
+- **An external association study** (`--external_ewas`): the direction of the hits, the correlation of z and the replication of the hits of the external study. An external hit is replicated when it has the same direction and FDR < 0.05, with the FDR over the external hits only. Neighbouring CpGs are correlated, so the sign tests are optimistic. Arrays that are in both studies make the agreement meaningless.
+- **Gene expression** (`--eqtm`): genes whose expression goes with the methylation of a hit in a published table, and the share of pairs with a negative effect.
+
+| Parameter           | Default | Meaning                                                                                                                                       |
+| ------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--external_ewas`   | none    | Table with `cpg` and `effect` or `z`; `p` and `label` (several studies in one table) are optional                                             |
+| `--external_ewas_p` | `9e-8`  | CpGs of the external study below this P are its hits. Use `1` for a table that lists only published hits. Without P and z, every CpG is a hit |
+| `--cpg_sets`        | none    | GMT file (set, description, CpGs) or a table with `set` and `cpg`                                                                             |
+| `--eqtm`            | none    | Table with `cpg` and `gene`; `effect`, `p` and `cistrans` are optional, and only cis pairs are kept when `cistrans` is there                  |
+| `--eqtm_p`          | `1e-5`  | Keep pairs with a smaller P                                                                                                                   |
+
+CpG names can be from the 450K, EPIC v1 or EPIC v2 array. The pipeline ships none of these tables; check the terms of use of a resource before you share results.
 
 ## Differentially methylated regions
 
-For every tested model, regions are called from the same statistics as the CpG-level analysis, by two methods:
+For every tested model, regions are called from the same statistics as the hits of the CpG-level analysis (`--ewas_correction`; with `bacon` also the estimates and standard errors are corrected), by two methods:
 
 - DMRcate (Peters et al. 2015): kernel smoothing of the moderated t-statistics along the genome (`--dmr_lambda` 1000 bp, `--dmr_c` 2). DMRcate's own EPIC v2 annotation step is not used, because it downloads the probe manifest and gene annotation during the run; the pipeline's probe annotation provides the positions and genes. Cross-hybridising probes, which DMRcate can remap to their off-target locus, are removed by the probe filter by default.
 - dmrff (Suderman et al. 2018): regions of neighbouring CpGs (at most 500 bp apart) whose combined effect is significant after Bonferroni correction, accounting for the correlation between CpGs.
@@ -343,7 +423,7 @@ Region-level statistics are optimistic; the consensus of both methods is the mor
 For every tested model, the CpGs at FDR < 0.05 are tested for enrichment against all tested CpGs with missMethyl, which corrects for the number of CpGs per gene (a gene with many CpGs is otherwise more likely to contain a significant one):
 
 - GO (`gometh`), with the annotation packages in the container.
-- KEGG (`gometh`): the pathways are downloaded from the KEGG REST service during the run. Without network access KEGG is recorded as not run in the summary, and the other collections still run.
+- KEGG (`gometh`): the pathways are downloaded from the KEGG REST service during the run. KEGG offers only its current release, so a later run can give other results: the summary and the report record the release or last update of KEGG, the date of the run and the number of pathways. GO and the GMT collections have fixed versions. Without network access KEGG is recorded as not run in the summary, and the other collections still run.
 - Every GMT file of `--gene_set_gmts` (`gsameth`): by default MSigDB 2025.1 Hallmark and Reactome, with Entrez gene IDs. Download them once and pass local paths for runs without network access.
 
 | Parameter                  | Default                   | Meaning                                                                  |
@@ -357,7 +437,7 @@ The same significant CpGs are also tested for genomic context with KnowYourCG: a
 
 ## DNA methylation scores
 
-Scores are weighted sums of the beta values of published CpG sets, computed like the clocks on the detection-masked beta values of the arrays that passed QC: smoking, alcohol and BMI (McCartney et al. 2018; 233, 450 and 1,109 CpGs) and IL-6 (Stevenson et al. 2021; 35 CpGs). The weights are stored in `assets/dnam_scores` with their sources and licences. Select scores with `--dnam_scores` or skip them with `--skip_dnam_scores`. The smoking score (`dnam_smoking`) is the `@smoking` model covariate.
+Scores are weighted sums of the beta values of published CpG sets, computed like the clocks on the detection-masked beta values of the arrays that passed QC: smoking, alcohol and BMI (McCartney et al. 2018; 233, 450 and 1,109 CpGs) and IL-6 (Stevenson et al. 2021; 35 CpGs). The published weights apply to beta values, without scaling: the IL-6 paper states it, and the scoring script of the group behind the other three (MethylDetectR, Hillary and Marioni 2020) converts M-values to beta values first and uses the same weights. That script gives missing CpGs their training mean; here they drop out of the sum, which shifts a score by the same amount in every array. Compare scores within a run, not their absolute values between array types. The weights are stored in `assets/dnam_scores` with their sources and licences. Select scores with `--dnam_scores` or skip them with `--skip_dnam_scores`. The smoking score (`dnam_smoking`) is the `@smoking` model covariate.
 
 ## GEO submission files
 
