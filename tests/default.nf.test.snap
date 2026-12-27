@@ -36,6 +36,9 @@
                     "SummarizedExperiment": "1.40.0",
                     "isva": 1.1
                 },
+                "IDAT_CHECK": {
+                    "illuminaio": "0.52.0"
+                },
                 "MINFI_PREPROCESS": {
                     "ENmix": "1.46.2",
                     "HDF5Array": "1.38.0",
@@ -188,6 +191,8 @@
                 "probe_filter/minfi_filtered_se",
                 "probe_filter/minfi_filtered_se/assays.h5",
                 "probe_filter/minfi_filtered_se/se.rds",
+                "probe_filter/minfi_filtered_snp_like.tsv",
+                "probe_filter/minfi_filtered_snp_like_histogram.tsv",
                 "qc",
                 "qc/ewastools",
                 "qc/ewastools/ewastools_controls.tsv.gz",
@@ -257,6 +262,8 @@
                 "multiqc_snp_relatedness.txt:md5,ddc63cc6bf94bd9bc4a7c368e8da4a2f",
                 "minfi_filtered_attrition.tsv:md5,90adb4cac6468abf1c975db3267a9e57",
                 "minfi_filtered_exclusions.tsv.gz:md5,285b52a2e10048ff1714d1d277734f18",
+                "minfi_filtered_snp_like.tsv:md5,6af1fae321edd7e8996be7462b2478ff",
+                "minfi_filtered_snp_like_histogram.tsv:md5,5ebcfea2aa4598072d6dc7bc1fc79b1e",
                 "ewastools_controls.tsv.gz:md5,203b4a69cab6d721c46ddaf5ec31e0f1",
                 "ewastools_qc.tsv:md5,7ee993579edec67061b3881d51984b08",
                 "ewastools_relatedness.tsv.gz:md5,ad3c8fc2df6a9f49f06403e966fb60b7",
@@ -269,7 +276,7 @@
                 "sample_qc_retained.txt:md5,70e2358db9b447df762dca5a04ba77d3"
             ]
         ],
-        "timestamp": "2026-12-27T14:42:20.902961666",
+        "timestamp": "2026-12-27T23:47:12.486964996",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.6"
