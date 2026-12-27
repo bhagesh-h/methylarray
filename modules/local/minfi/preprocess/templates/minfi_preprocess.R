@@ -224,16 +224,37 @@ store <- function(name, k, m) {
 bound <- function(name) do.call(cbind, parts[[name]])
 
 
-# Normalisations across all arrays
+# Normalisations across all arrays. Women and men differ on chrX and chrY, so
+# these are normalised within each sex: minfi does it with the sexes it is given
+# (chrX in Funnorm only with more than ten arrays of each sex), ENmix does not
+sex_values <- do.call(rbind, qc_parts)
+sex_values <- sex_values[match(samples[["sample"]], sex_values[["sample"]]), ]
+is_female <- sex_values[["y_med"]] - sex_values[["x_med"]] < -2
+quantile_by_sex <- function(mset) {
+    on_sex_chr <- getAnnotation(mset)[["chr"]] %in% c("chrX", "chrY")
+    groups <- list(list(rows = which(!on_sex_chr), columns = seq_len(ncol(mset))),
+                   list(rows = which(on_sex_chr), columns = which(is_female)),
+                   list(rows = which(on_sex_chr), columns = which(!is_female)))
+    meth <- getMeth(mset)
+    unmeth <- getUnmeth(mset)
+    for (group in groups) {
+        if (length(group[["columns"]]) < 2) next
+        part <- norm.quantile(mset[group[["rows"]], group[["columns"]]], method = "quantile1")
+        meth[group[["rows"]], group[["columns"]]] <- getMeth(part)
+        unmeth[group[["rows"]], group[["columns"]]] <- getUnmeth(part)
+    }
+    MethylSet(Meth = meth, Unmeth = unmeth, annotation = annotation(mset))
+}
 if (between_arrays) {
     message("Normalisation across all arrays")
     if (method == "minfi") {
         rg <- read_arrays(seq_len(nrow(samples)), extended = FALSE)
-        beta_all <- switch(minfi_norm, funnorm = getBeta(preprocessFunnorm(rg)), quantile = getBeta(preprocessQuantile(rg)))
+        beta_all <- switch(minfi_norm, funnorm = getBeta(preprocessFunnorm(rg, sex = ifelse(is_female, 2L, 1L))),
+                           quantile = getBeta(preprocessQuantile(rg, sex = ifelse(is_female, "F", "M"))))
         rm(rg)
     } else {
         mset <- MethylSet(Meth = as.matrix(bound("meth")), Unmeth = as.matrix(bound("unmeth")), annotation = array_annotation)
-        beta_all <- rcp(norm.quantile(mset, method = "quantile1"))
+        beta_all <- rcp(quantile_by_sex(mset))
         rm(mset)
     }
     parts[["beta_unmasked"]] <- list(writeHDF5Array(align(beta_all, samples[["sample"]]), filepath = scratch_h5, name = "beta_unmasked_all"))

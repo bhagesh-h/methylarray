@@ -179,11 +179,18 @@ clock_name <- function(code) {
     code <- as.character(code)
     ifelse(code %in% names(clock_names), unname(clock_names[code]), code)
 }
+# Clocks with too few of their CpGs in the data get a star after their name in the association figures
+low_coverage_clocks <- if (has("^clocks_coverage\\.tsv$")) {
+    x <- read(find("^clocks_coverage\\.tsv$"))
+    if ("low_coverage" %in% names(x)) x[low_coverage %in% TRUE, clock] else character()
+} else character()
+low_coverage_note <- function() if (length(low_coverage_clocks) > 0) paste0(" * Less than ", 100 * as.numeric(param("min_clock_coverage")), "% of the clock's CpGs are in the data.") else ""
 # A measure: a clock or its acceleration, or a score
 measure_name <- function(measure) {
     measure <- as.character(measure)
     accelerated <- endsWith(measure, " acceleration")
-    name <- clock_name(sub(" acceleration$", "", measure))
+    code <- sub(" acceleration$", "", measure)
+    name <- paste0(clock_name(code), ifelse(code %in% low_coverage_clocks, "*", ""))
     paste0(ifelse(startsWith(name, "dnam_"), paste(sub("^dnam_", "", name), "score"), name), ifelse(accelerated, " acceleration", ""))
 }
 # knitr::kable rounds every number to 7 decimals, which prints small P-values
@@ -303,7 +310,7 @@ upset_height <- function(plot) if (is.null(plot)) 4 else 2.9 + 0.3 * length(uniq
 step_names <- c(probe_type = "Not a CpG probe (rs, nv, control)", non_cg = "Non-CG (ch) probe", no_position = "No hg38 position", sex_chromosome = "Sex chromosome",
                 detection = "Detection", bead_or_quality_mask = "Beads or quality mask", snp = "SNP", zhou_general_mask = "Zhou general mask",
                 cross_hybridisation = "Cross-hybridisation", illumina_flagged = "Flagged by Illumina", illumina_mapping_inaccuracy = "Illumina mapping inaccuracy",
-                exclusion_list = "Exclusion list", replicate_probe = "Replicate probe", mismatch_pos = "Manifest position mismatch", zhou_uncorr_titration = "Poor titration (Zhou)")
+                exclusion_list = "Exclusion list", replicate_probe = "Replicate probe", poor_replicate = "Poorer replicate of a CpG", mismatch_pos = "Manifest position mismatch", zhou_uncorr_titration = "Poor titration (Zhou)")
 step_label <- function(step) ifelse(step %in% names(step_names), unname(step_names[step]), step)
 # Combinations of missing values (missing: names separated by semicolons) as items of sets
 missing_members <- function(table) {
@@ -591,7 +598,8 @@ if (!is.null(clocks) && sum(!is.na(clocks[["age"]])) >= 3) {
 }
 if (!is.null(clocks)) {
     best <- age_agreement[order(-`Pearson r with age`)][1]
-    add_key("Clocks", paste0(length(clock_values), " clocks", if (nrow(age_agreement) > 0) sprintf("; closest to the reported age: %s (r = %.2f)", best[["Name"]], best[["Pearson r with age"]])),
+    add_key("Clocks", paste0(length(clock_values), " clocks", if (nrow(age_agreement) > 0) sprintf("; closest to the reported age: %s (r = %.2f)", best[["Name"]], best[["Pearson r with age"]]),
+                                 if (length(low_coverage_clocks) > 0) paste0("; less than ", 100 * as.numeric(param("min_clock_coverage")), "% of the CpGs: ", paste(clock_name(low_coverage_clocks), collapse = ", "))),
             "[Clocks and scores](#clocks-and-scores)")
 }
 if (has("^biomarkers_phenotypes\\.tsv$")) {
@@ -826,6 +834,7 @@ heading("CpGs measured")
 if (has("^clocks_coverage\\.tsv$")) {
     coverage <- read(find("^clocks_coverage\\.tsv$"))
     print(kable(coverage[, .(Clock = clock, Name = clock_name(clock), CpGs = cpgs, Present = present, `Share present` = share_present,
+                           `Share of the weights` = if ("share_weight" %in% names(coverage)) share_weight else NA, `Low coverage` = ifelse(clock %in% low_coverage_clocks, "yes", "no"),
                            `With a common SNP` = if ("snp_cpgs" %in% names(coverage)) snp_cpgs else NA, Note = note)], caption = "Clock coverage"))
 }
 if (has("^dnam_scores_coverage\\.tsv$")) {
@@ -996,7 +1005,7 @@ if (nrow(pt) > 0) {
         geom_text(aes(label = paste0(sprintf("%.2f", estimate), stars(q))), size = 2.4) +
         scale_fill_gradient2(low = "#4c72b0", high = "#c44e52", limits = c(-0.6, 0.6), oob = scales::squish) +
         theme(axis.text.x = element_text(angle = 40, hjust = 1)) + labs(x = NULL, y = NULL, fill = "Estimate", title = "Clocks and scores against the phenotypes", subtitle = paste0("Continuous phenotype: Spearman rho. Binary phenotype: difference between the groups in SD.",
-                                                                                                     if ("covariates held" %in% pt[["version"]]) paste0("\nCovariates held: ", param("clock_covariates"), "; age for accelerations.") else "")),
+                                                                                                     if ("covariates held" %in% pt[["version"]]) paste0("\nCovariates held: ", param("clock_covariates"), "; age for accelerations.") else "", low_coverage_note())),
         max(9, 3.5 + 0.55 * uniqueN(pt[["measure"]])), max(5, 2.5 + 0.25 * uniqueN(pt[["trait"]])))
     binary <- unique(pt[type == "binary", trait])
     if (length(binary) > 0) {
@@ -1006,7 +1015,7 @@ if (nrow(pt) > 0) {
                 geom_point(size = 2.6, position = position_dodge(width = 0.6)) +
                 scale_shape_manual(values = c(`TRUE` = 16, `FALSE` = 1), labels = c(`TRUE` = "q < 0.05", `FALSE` = "q >= 0.05")) +
                 scale_colour_manual(values = c(plain = "#4c72b0", `cells held` = "#dd8452", `covariates held` = "#c44e52", `ancestry held` = "#8172b3", `genotype-robust` = "#937860", `low contamination` = "#55a868")) +
-                labs(x = "Difference between the groups (SD)", y = NULL, colour = "Adjustment", shape = "Significance", title = paste0(t, ": clocks and scores"), subtitle = "Filled points: q < 0.05."))
+                labs(x = "Difference between the groups (SD)", y = NULL, colour = "Adjustment", shape = "Significance", title = paste0(t, ": clocks and scores"), subtitle = paste0("Filled points: q < 0.05.", low_coverage_note())))
         }), binary))
     }
 }
@@ -1273,6 +1282,18 @@ model_arrays <- function(model) {
         }
     }
 }
+# A model that holds the DNA methylation smoking score (@smoking) is adjusted for a
+# score made of the same CpGs that it tests
+model_smoking_score <- function(model, s) {
+    file <- file.path(inputs, paste0("ewas_", model, "_design_check.tsv"))
+    if (!file.exists(file) || file.info(file)[["size"]] == 0 || !has("^dnam_scores_weights\\.tsv$")) return(invisible(NULL))
+    checks <- read(file)
+    if (!"check" %in% names(checks) || !any(checks[["check"]] %in% "VIF dnam_smoking")) return(invisible(NULL))
+    score_cpgs <- read(find("^dnam_scores_weights\\.tsv$"))[score == "smoking", unique(cpg)]
+    on_score <- unique(s[, .(cpg = sub("_[TB][CO][0-9]+$", "", cpg_id), hit = !is.na(fdr) & fdr < 0.05)])[cpg %in% score_cpgs]
+    cat(sprintf("\n\nThis model holds the DNA methylation smoking score. %d of the %d CpGs of the score are tested, and %d are hits. The score is made of these CpGs, so holding it removes signal at them, and at CpGs that go with them, even when the trait itself is the cause. Compare with a model that holds recorded smoking.\n\n",
+                uniqueN(on_score[["cpg"]]), length(score_cpgs), uniqueN(on_score[hit == TRUE, cpg])))
+}
 model_association <- function(s, label) {
     n <- nrow(s)
     print(kable(direction_summary(s, "delta_beta"), caption = paste0(label, ": CpGs at FDR < 0.05 with higher and lower methylation (binomial test of the balance)")))
@@ -1398,6 +1419,9 @@ model_gene_sets <- function(model) {
         labs(x = "-log10 FDR", y = NULL, size = "Genes with a hit", colour = "Significance", title = paste0(model, ": the 12 gene sets with the smallest P per collection"),
              subtitle = "missMethyl, corrected for the number of CpGs per gene."), 12, 10)
     collections <- unique(table[["collection"]])
+    summary_file <- file.path(inputs, paste0("enrichment_", model, "_summary.json"))
+    kegg <- if (file.exists(summary_file)) jsonlite::fromJSON(summary_file)[["kegg"]] else NULL
+    if (!is.null(kegg)) cat(sprintf("\n\nKEGG: %s, retrieved on %s, %s pathways tested.\n\n", kegg[["release"]], kegg[["retrieved"]], kegg[["pathways"]]))
     for (coll in collections) {
         part <- head(table[table[["collection"]] == coll][order(p_value)], 10)
         print(kable(part[, .(Contrast = contrast, Set = set, Term = term, Genes = n, Hits = round(de, 1), P = signif(p_value, 3), FDR = signif(fdr, 3))],
@@ -1443,6 +1467,7 @@ for (model in models) {
         label <- paste0(model, " (", k, ")")
         subheading(if (uniqueN(stats[["contrast"]]) > 1) paste("Associations:", k) else "Associations")
         model_association(s, label)
+        model_smoking_score(model, s)
         model_context(s, label)
     }
     model_cells(model)

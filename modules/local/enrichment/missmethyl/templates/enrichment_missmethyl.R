@@ -5,7 +5,8 @@
 # the number of CpGs per gene:
 #   - GO (gometh; org.Hs.eg.db and GO.db, offline)
 #   - KEGG (gometh; the pathways are downloaded at run time: if that fails, the
-#     reason is recorded and the other collections still run)
+#     reason is recorded and the other collections still run). KEGG has no fixed
+#     version to download, so its release and the date go into the summary
 #   - every staged MSigDB GMT file (Entrez IDs; gsameth), e.g. Hallmark, Reactome
 # Significant CpGs: FDR < --fdr per contrast; background: every tested CpG.
 # The gene names and gene regions of the probe annotation are passed as 'anno',
@@ -103,6 +104,13 @@ read_gmt <- function(file) {
 }
 gmts <- setNames(lapply(gmt_files, read_gmt), sub("\\\\.(entrez\\\\.)?gmt\$", "", basename(gmt_files)))
 
+# KEGG gives a release number or, since 2026, the date of its last update
+kegg_release <- function() {
+    lines <- tryCatch(suppressWarnings(readLines("https://rest.kegg.jp/info/pathway")), error = function(e) character())
+    release <- regmatches(lines, regexpr("(Release|Last update).*", lines))
+    if (length(release) == 0) "release unknown" else tolower(trimws(release[1]))
+}
+
 tables <- list()
 for (k in unique(stats[["contrast"]])) {
     s <- stats[stats[["contrast"]] == k & !is.na(stats[["p_value"]])]
@@ -118,6 +126,9 @@ for (k in unique(stats[["contrast"]])) {
             gometh(sig.cpg = sig_cpg, all.cpg = all_cpg, collection = collection, array.type = "EPIC_V2", anno = anno))),
             error = function(e) { notes <<- c(notes, paste0(collection, " not run: ", trimws(conditionMessage(e)))); NULL })
         if (is.null(result)) next
+        if (collection == "KEGG" && is.null(report[["kegg"]])) {
+            report[["kegg"]] <- list(release = kegg_release(), retrieved = format(Sys.time(), "%Y-%m-%d", tz = "UTC"), pathways = nrow(result))
+        }
         tables[[paste(k, collection)]] <- data.table(collection = collection, contrast = k, set = rownames(result),
             term = if ("TERM" %in% names(result)) result[["TERM"]] else if ("Description" %in% names(result)) result[["Description"]] else NA_character_,
             ontology = if ("ONTOLOGY" %in% names(result)) result[["ONTOLOGY"]] else NA_character_,

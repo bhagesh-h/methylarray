@@ -2,7 +2,9 @@
 #
 # Sample QC summary: joins the samplesheet, the preprocessing QC and the
 # ewastools QC (when it ran) and gives every array a status with its reasons:
-#   FAIL      detection failure, sex mismatch or SNP contamination
+#   FAIL      detection failure, sex mismatch, SNP contamination or failed
+#             bisulfite conversion (the converted controls give less signal than
+#             the unconverted ones in both probe designs, Infinium I and II)
 #   FLAG      control metrics below Illumina's thresholds, sex predictors that
 #             disagree or fall between the clusters, genotype conflicts
 #   PASS      none of the above
@@ -71,6 +73,22 @@ ew_sex_ran <- any(!is.na(ew_sex))
 snp_outlier <- as.numeric(ew_value("snp_outlier"))
 reported_sex <- c(M = "male", F = "female")[samples[["reported_sex"]]]
 
+# Bisulfite conversion. The ratio of the converted to the unconverted controls is
+# below 1 in both designs only when the conversion itself failed; the ratios to the
+# background, '(Bkg)', also miss their threshold in arrays with good data, so they only flag.
+failed_metrics <- strsplit(ifelse(is.na(ew_value("failed_controls")), "", ew_value("failed_controls")), ";", fixed = TRUE)
+conversion_failed <- vapply(failed_metrics, function(m) {
+    any(c("Bisulfite Conversion I Green", "Bisulfite Conversion I Red") %in% m) && "Bisulfite Conversion II" %in% m
+}, logical(1))
+# Several arrays of one BeadChip with a failed conversion control point to the chip or its batch
+conversion_missed <- vapply(failed_metrics, function(m) any(startsWith(m, "Bisulfite Conversion")), logical(1))
+chip <- if ("sentrix_id" %in% names(samples)) samples[["sentrix_id"]] else rep(NA_character_, nrow(samples))
+conversion_chip <- vapply(seq_len(nrow(samples)), function(i) {
+    same <- !excluded & chip %in% chip[i]
+    if (is.na(chip[i]) || !conversion_missed[i] || sum(conversion_missed[same]) < 2) return("")
+    sprintf("bisulfite conversion controls below the threshold in %d of %d arrays of BeadChip %s", sum(conversion_missed[same]), sum(same), chip[i])
+}, character(1))
+
 statuses <- character(nrow(samples))
 reasons <- character(nrow(samples))
 sex_check <- character(nrow(samples))
@@ -116,6 +134,10 @@ for (i in seq_len(nrow(samples))) {
     if (!is.na(snp_outlier[i]) && snp_outlier[i] > snp_outlier_threshold) {
         fail <- c(fail, sprintf("SNP outlier score %.2f above %g (possible contamination)", snp_outlier[i], snp_outlier_threshold))
     }
+    if (conversion_failed[i]) {
+        fail <- c(fail, "bisulfite conversion failed: more signal from unconverted than from converted controls in both probe designs")
+    }
+    if (nzchar(conversion_chip[i])) flag <- c(flag, conversion_chip[i])
     if (has_ewastools && ew_value("control_failed")[i] %in% "TRUE") {
         flag <- c(flag, paste0("control metrics below Illumina thresholds: ", gsub(";", ", ", ew_value("failed_controls")[i])))
     }

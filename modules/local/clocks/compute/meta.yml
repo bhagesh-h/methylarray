@@ -49,7 +49,7 @@ input:
           - edam: http://edamontology.org/format_3475
     - cell_fractions:
         type: file
-        description: EpiDISH cell fractions (dhs7_* columns) for intrinsic age acceleration; [] without cell composition
+        description: EpiDISH cell fractions (lineage_* columns) for cell-adjusted age acceleration; [] without cell composition
         pattern: "*.tsv"
         ontologies:
           - edam: http://edamontology.org/format_3475
@@ -76,7 +76,7 @@ output:
           description: Groovy Map with the preprocessing method as id
       - "${prefix}.tsv":
           type: file
-          description: Per array the reported age, every clock, and with ages the age acceleration (eaa_*) and intrinsic age acceleration (ieaa_*)
+          description: Per array the reported age, every clock, and with ages the age acceleration (eaa_*) and cell-adjusted age acceleration (ieaa_*)
           pattern: "*.tsv"
           ontologies:
             - edam: http://edamontology.org/format_3475

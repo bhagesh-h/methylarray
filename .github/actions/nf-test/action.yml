@@ -57,21 +57,13 @@ runs:
             $(if [ -n "${{ inputs.tags }}" ]; then echo "--tag ${{ inputs.tags }}"; fi) \
             --ci \
             --verbose \
-            --tap=test.tap 2>&1 | tee nf-test.log
-          return "${PIPESTATUS[0]}"
+            --tap=test.tap
         }
 
-        # Image and file downloads sometimes break off on the runners;
-        # images already pulled stay in the cache, so one more run usually passes.
-        # Any other failure fails the job at once.
-        if ! run_tests; then
-          if grep -qE 'connection reset by peer|TLS handshake timeout|Read timed out|connect timed out|Can.t stage file' nf-test.log; then
-            echo "::warning::An image download failed (network); running the shard again"
-            run_tests
-          else
-            exit 1
-          fi
-        fi
+        # A network error repeats the shard (images already pulled stay in the
+        # cache); any other failure fails the job at once
+        source .github/actions/retry_network.sh
+        retry_network nf-test.log run_tests
 
         # Save the absolute path of the test.tap file to the output
         echo "tap_file_path=$(realpath test.tap)" >> $GITHUB_OUTPUT

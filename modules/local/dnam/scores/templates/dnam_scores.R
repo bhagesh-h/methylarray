@@ -8,7 +8,8 @@
 # trained on its own CpG set. Score CpGs are matched through the EPIC v1 and
 # 450K IDs of the probe annotation as well as the CpG ID. Values that failed
 # detection are set to the CpG's mean over the other arrays; CpGs missing from
-# the data are left out of the sum. Coverage is reported per score.
+# the data are left out of the sum. The weights apply to beta values, unscaled
+# (Stevenson et al. 2021; MethylDetectR script of the authors of the others). Coverage is reported per score.
 # Scores are named dnam_<score>; dnam_smoking is the @smoking model covariate.
 #
 

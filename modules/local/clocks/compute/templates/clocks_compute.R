@@ -12,10 +12,15 @@
 # Missing values are set to the CpG's mean over the other arrays before the
 # clocks are computed (dnaMethyAge's own filling fails when a single CpG is
 # missing); CpGs missing in every array are left to dnaMethyAge, which uses its
-# reference means. Each clock's coverage and filled values are reported.
+# reference means. Each clock's coverage and filled values are reported, and
+# clocks with less than --min_clock_coverage of their CpGs in the data are marked:
+# a CpG at its reference mean is the same for every array, so the level of the
+# clock moves towards the training population and people differ less. Missing
+# CpGs count by their number and by their share of the absolute weights.
 # With reported ages: age acceleration (EAA, residual of clock on age) and, with
-# cell fractions, intrinsic EAA (also adjusted for six of the seven EpiDISH
-# centDHSbloodDMC fractions).
+# cell fractions, cell-adjusted EAA (ieaa_, also adjusted for the cent12CT
+# lineages but granulocytes: the cells of the 'cells held' tests and of the @cells
+# covariates of the association models). Horvath's IEAA uses other cell types.
 # With a cis-meQTL list (--meqtl): every clock again without the CpGs that have a
 # common SNP or a cis-meQTL (genotype-robust clocks, after Meeks et al. 2025).
 # Each of these CpGs is set to its mean over the arrays, so it no longer varies
@@ -35,7 +40,7 @@ dnamethyage_source <- "${dnamethyage_source}"
 dunedinpace_source <- "${dunedinpace_source}"
 
 defaults <- list(clocks = "HorvathS2013,HannumG2013,LevineM2018,HorvathS2018,DunedinPACE",
-                 dunedinpace_min_probes = "0.8", cores = "${task.cpus}")
+                 dunedinpace_min_probes = "0.8", min_clock_coverage = "0.8", cores = "${task.cpus}")
 parse_args <- function(x, defaults) {
     tokens <- strsplit(trimws(x), "[[:space:]]+")[[1]]
     tokens <- tokens[nzchar(tokens)]
@@ -51,6 +56,7 @@ parse_args <- function(x, defaults) {
 opts <- parse_args("${task.ext.args ?: ''}", defaults)
 clocks <- strsplit(opts[["clocks"]], ",")[[1]]
 dunedinpace_min <- as.numeric(opts[["dunedinpace_min_probes"]])
+min_coverage <- as.numeric(opts[["min_clock_coverage"]])
 # dnaMethyAge forks one worker per core, each with a copy of the data: cap at 3
 cores <- max(1L, min(3L, as.integer(opts[["cores"]])))
 
@@ -171,6 +177,11 @@ if (nrow(weights) == 0) weights <- data.table(clock = character(), cpg = charact
                                               sd_beta = numeric(), standardised = numeric(), snp = logical(), meqtl = logical())
 weights[, `:=`(weight = signif(weight, 6), sd_beta = signif(sd_beta, 4), standardised = signif(standardised, 4))]
 fwrite(weights, paste0(prefix, "_weights.tsv"), sep = "\\t", na = "")
+# Share of the absolute published weights on the CpGs in the data (empty without weights per CpG)
+weight_share <- weights[, .(share = sum(abs(weight)[cpg %in% rownames(beta)]) / sum(abs(weight))), by = clock]
+coverage[, share_weight := round(weight_share[["share"]][match(clock, weight_share[["clock"]])], 4)]
+coverage[, low_coverage := share_present < min_coverage]
+setcolorder(coverage, c("clock", "cpgs", "present", "snp_cpgs", "present_by_legacy_id", "share_present", "share_weight", "low_coverage"))
 
 # Reported age and sex, and the cell fractions
 samples <- read.delim(samples_file, colClasses = "character", na.strings = c("", "NA"), check.names = FALSE)
@@ -227,11 +238,11 @@ add_acceleration <- function(result) {
             if (sum(!is.na(y) & !is.na(age)) < 6) next
             result[, (paste0("eaa_", clock)) := round(residuals(lm(y ~ age, na.action = na.exclude)), 5)]
             if (!is.null(cells)) {
-                # six of the seven fractions: they sum to about one, so one is left out
-                cell_columns <- setdiff(grep("^dhs7_", names(cells), value = TRUE), "dhs7_Neutro")
+                # the lineages sum to about one, so granulocytes are left out
+                cell_columns <- setdiff(grep("^lineage_", names(cells), value = TRUE), "lineage_Gran")
                 design <- data.frame(y = y, age = age, cells[, ..cell_columns])
                 # at least five residual degrees of freedom, so that the residuals are not forced to zero
-                if (sum(complete.cases(design)) - (ncol(design) + 1) >= 5) {
+                if (sum(complete.cases(design)) - ncol(design) >= 5) {
                     result[, (paste0("ieaa_", clock)) := round(residuals(lm(y ~ ., data = design, na.action = na.exclude)), 5)]
                 }
             }
@@ -260,11 +271,12 @@ fwrite(coverage, paste0(prefix, "_coverage.tsv"), sep = "\\t", na = "")
 writeLines(c(
     "# id: 'clock_coverage'",
     "# section_name: 'Epigenetic clocks'",
-    "# description: 'CpGs of each clock in the data after the probe filter (EPIC v2 does not measure every CpG of clocks trained on 450K or EPIC v1, and the filter removes some). Missing CpGs take the reference means of dnaMethyAge; values that failed detection take the CpG mean over the other arrays. SNP CpGs: clock CpGs with a common SNP at the CpG or extension base.'",
+    paste0("# description: 'CpGs of each clock in the data after the probe filter (EPIC v2 does not measure every CpG of clocks trained on 450K or EPIC v1, and the filter removes some). Missing CpGs take the reference means of dnaMethyAge; values that failed detection take the CpG mean over the other arrays. SNP CpGs: clock CpGs with a common SNP at the CpG or extension base. Low coverage: less than ", 100 * min_coverage, "% of the CpGs in the data; compare the accelerations of such a clock, not its ages, and expect weaker associations.'"),
     "# plot_type: 'table'"
 ), paste0(prefix, "_coverage_mqc.tsv"))
 write.table(data.frame(Clock = coverage[["clock"]], CpGs = coverage[["cpgs"]], Present = coverage[["present"]],
-                       `Found by old ID` = coverage[["present_by_legacy_id"]], `Share present` = coverage[["share_present"]], `SNP CpGs` = coverage[["snp_cpgs"]],
+                       `Found by old ID` = coverage[["present_by_legacy_id"]], `Share present` = coverage[["share_present"]],
+                       `Share of the weights` = coverage[["share_weight"]], `Low coverage` = ifelse(coverage[["low_coverage"]], "yes", "no"), `SNP CpGs` = coverage[["snp_cpgs"]],
                        `Filled values` = coverage[["filled_values"]], check.names = FALSE),
             paste0(prefix, "_coverage_mqc.tsv"), sep = "\\t", quote = FALSE, row.names = FALSE, append = TRUE)
 
