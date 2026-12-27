@@ -18,7 +18,9 @@
 #      mapping inaccuracies, when their lists are in the annotation
 #  11. probes of the exclusion list (probe IDs or CpG names), when one is given
 #  12. with --replicate_probe_strategy best: the replicate probes of a CpG but
-#      one: the best of Peters et al. 2024, then the best detected
+#      one: the best of Peters et al. 2024, then the best detected; with mean:
+#      the replicates that Peters et al. 2024 call inferior or that titrate poorly
+#      (Zhou), when the CpG has another replicate without these flags to average
 # --probe_filters applies only the named steps of 2 to 9 (all: every one, none:
 # no one); probes of the other steps are kept and counted as report-only.
 # Report-only flags (counted among the kept probes, never removed): manifest
@@ -129,7 +131,8 @@ if (!illumina_filter) {
 }
 
 report_only <- c(report_only, lapply(not_applied, function(flag) flag %in% TRUE))
-# Replicate probes: of the probes that pass every other step, one per CpG
+# Replicate probes: of the probes that pass every other step, one per CpG (best),
+# or those worth averaging (mean)
 if (replicate_strategy == "best") {
     choice <- c(`Superior probe` = 1, `Superior by WGBS` = 1, `Best precision` = 2, `Best sensitivity` = 3, `Inferior probe` = 5, `Inferior by WGBS` = 5)
     rank <- if ("replicate_choice" %in% names(anno)) unname(choice[anno[["replicate_choice"]]]) else rep(NA_real_, nrow(anno))
@@ -137,6 +140,11 @@ if (replicate_strategy == "best") {
     passing <- which(rowSums(do.call(cbind, reasons)) == 0)
     passing <- passing[order(rank[passing], undetected[passing], rowMeans(detp[passing, , drop = FALSE], na.rm = TRUE), probes[passing])]
     reasons[["replicate_probe"]] <- seq_along(probes) %in% passing[duplicated(anno[["cpg_id"]][passing])]
+} else if (replicate_strategy == "mean") {
+    inferior <- if ("replicate_choice" %in% names(anno)) startsWith(as.character(anno[["replicate_choice"]]), "Inferior") %in% TRUE else rep(FALSE, nrow(anno))
+    poor <- inferior | anno[["zhou_uncorr_titration"]] %in% TRUE
+    passing <- rowSums(do.call(cbind, reasons)) == 0
+    reasons[["poor_replicate"]] <- passing & poor & anno[["cpg_id"]] %in% anno[["cpg_id"]][passing & !poor]
 }
 
 reason_matrix <- do.call(cbind, reasons)
@@ -191,7 +199,7 @@ save_se <- function(assays, row_data, dir) {
 }
 
 # Uncollapsed: every filter except cross-hybridisation, for DMR callers that remap those probes, and all replicate probes
-keep_uncollapsed <- rowSums(reason_matrix[, setdiff(colnames(reason_matrix), c("cross_hybridisation", "replicate_probe")), drop = FALSE]) == 0
+keep_uncollapsed <- rowSums(reason_matrix[, setdiff(colnames(reason_matrix), c("cross_hybridisation", "replicate_probe", "poor_replicate")), drop = FALSE]) == 0
 save_se(
     list(beta = beta[keep_uncollapsed, , drop = FALSE], beta_unmasked = beta_unmasked[keep_uncollapsed, , drop = FALSE]),
     DataFrame(as.data.frame(anno[keep_uncollapsed, ..row_columns]), row.names = probes[keep_uncollapsed]),

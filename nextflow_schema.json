@@ -298,7 +298,7 @@
                     "default": "mean",
                     "enum": ["mean", "best", "none"],
                     "description": "How replicate probes of one CpG are combined in the analysis matrix.",
-                    "help_text": "`mean`: the mean beta value of the replicate probes, so each CpG appears once with its `cg########` ID. `best`: one probe per CpG, the others are removed as a step of the attrition table: the replicate that Peters et al. 2024 call superior, best in precision or best in sensitivity, then the one detected in most arrays. `none`: keep every probe, one row per probe ID; cell fractions use the mean per CpG, regions one probe per position. The uncollapsed output always has one row per probe.",
+                    "help_text": "`mean`: the mean beta value of the replicate probes, so each CpG appears once with its `cg########` ID; replicates that Peters et al. 2024 call inferior or that titrate poorly are left out when the CpG has a better one (step `poor_replicate` of the attrition table). `best`: one probe per CpG, the others are removed as a step of the attrition table: the replicate that Peters et al. 2024 call superior, best in precision or best in sensitivity, then the one detected in most arrays. `none`: keep every probe, one row per probe ID; cell fractions use the mean per CpG, regions one probe per position. The uncollapsed output always has one row per probe.",
                     "fa_icon": "fas fa-compress"
                 },
                 "probe_filters": {

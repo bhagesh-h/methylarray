@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - One array per declared `replicate_group` is analysed; the others get the QC status `REPLICATE`. Before, every array counted as an independent observation. `--replicate_handling all` keeps them.
 - Cell-adjusted age acceleration (`ieaa_` columns) holds the `cent12CT` lineages other than granulocytes, like the `cells held` tests and `@cells`. Before, it held six fractions of the `centDHSbloodDMC` reference, so the two cell-adjusted versions of a clock differed.
 - An array fails sample QC when bisulfite conversion failed: more signal from the unconverted than from the converted controls in both probe designs. Before, it was only flagged. The reasons also say when several arrays of one BeadChip miss a conversion control.
+- Replicate probes that Peters et al. 2024 call inferior, or that titrate poorly, are left out of the mean of a CpG when it has a better replicate (`--replicate_probe_strategy mean`). They are the step `poor_replicate` of the attrition table. About 2,100 CpGs change.
 - The trend test of the quartile groups of acceleration holds the covariates of `--clock_covariates`.
 - Without reported ages, the clocks that estimate age, telomere length or cell divisions are left out of the phenotype, cell and batch tests: their raw values follow age. DunedinPACE and the DNA methylation scores are kept.
 

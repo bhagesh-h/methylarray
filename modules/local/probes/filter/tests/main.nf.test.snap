@@ -132,7 +132,7 @@
                     {
                         "id": "test"
                     },
-                    "test_filtered_attrition.tsv:md5,fcce4a4ef878b226250082fa23697b72"
+                    "test_filtered_attrition.tsv:md5,719bdea31d673ed90a9103f99aec0c67"
                 ]
             ],
             [
@@ -148,14 +148,14 @@
                     {
                         "id": "test"
                     },
-                    "test_filtered_attrition_mqc.tsv:md5,5edd43cba21036ea7cef52a3786a8312"
+                    "test_filtered_attrition_mqc.tsv:md5,13367d8013b58f4c2b11e2a828d68b77"
                 ]
             ],
             [
                 "versions.yml:md5,798d59e19ca3205e15e6e4c6311604c1"
             ]
         ],
-        "timestamp": "2026-11-16T16:03:13.638296969",
+        "timestamp": "2026-12-27T10:21:23.988262263",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.6"

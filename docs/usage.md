@@ -239,7 +239,7 @@ The probe annotation comes from two pinned sources: the Peters et al. 2024 exten
 --probe_filters none --replicate_probe_strategy best            # remove only duplicate probes
 ```
 
-`--replicate_probe_strategy best` keeps the replicate that Peters et al. 2024 call superior, best in precision or best in sensitivity, then the one detected in most arrays. With `none`, rows are probe IDs: cell fractions then use the mean of the replicate probes, gene sets count a CpG as a hit when one of its probes is, and regions use one probe per position.
+With `--replicate_probe_strategy mean`, a replicate that Peters et al. 2024 call inferior, or that titrates poorly in the Zhou lab annotation, is left out of the mean when the CpG has another replicate that passes every filter (step `poor_replicate` of the attrition table). `best` keeps the replicate that Peters et al. 2024 call superior, best in precision or best in sensitivity, then the one detected in most arrays. With `none`, rows are probe IDs: cell fractions then use the mean of the replicate probes, gene sets count a CpG as a hit when one of its probes is, and regions use one probe per position.
 
 Probes with manifest position mismatches (Peters et al. 2024 `MismatchPos`) and probes with poor titration (Zhou) are report-only: they are annotated and counted in the attrition table (`report_only_*` rows), never removed.
 
