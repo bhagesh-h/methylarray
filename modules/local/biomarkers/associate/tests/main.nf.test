@@ -33,7 +33,8 @@ nextflow_process {
                     file("$testData/dnam_scores.tsv", checkIfExists: true),
                     file("$testData/phenotypes.tsv", checkIfExists: true),
                     file("$testData/ancestry_pcs.tsv", checkIfExists: true),
-                    file("$testData/clocks_robust.tsv", checkIfExists: true)
+                    file("$testData/clocks_robust.tsv", checkIfExists: true),
+                    []
                 ]
                 """
             }
@@ -91,7 +92,7 @@ nextflow_process {
                     file("$testData/cell_fractions_mdnlr.tsv", checkIfExists: true),
                     file("$testData/dnam_scores.tsv", checkIfExists: true),
                     file("$testData/phenotypes.tsv", checkIfExists: true),
-                    [], []
+                    [], [], []
                 ]
                 """
             }
@@ -135,7 +136,7 @@ nextflow_process {
                     file("$testData/cell_fractions_mdnlr.tsv", checkIfExists: true),
                     [],
                     file("$testData/phenotypes_sex.tsv", checkIfExists: true),
-                    [], []
+                    [], [], []
                 ]
                 """
             }
@@ -181,7 +182,7 @@ nextflow_process {
                     file("$testData/clocks.tsv", checkIfExists: true),
                     [], [],
                     file("$testData/phenotypes.tsv", checkIfExists: true),
-                    [], []
+                    [], [], []
                 ]
                 """
             }
@@ -210,7 +211,7 @@ nextflow_process {
                     file("$testData/clocks.tsv", checkIfExists: true),
                     file("$testData/cell_fractions_mdnlr.tsv", checkIfExists: true),
                     file("$testData/dnam_scores.tsv", checkIfExists: true),
-                    [], [], []
+                    [], [], [], []
                 ]
                 """
             }
@@ -230,6 +231,38 @@ nextflow_process {
         }
     }
 
+    test("signatures without clocks and scores") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'biomarkers' ],
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    [], [], [],
+                    file("$testData/phenotypes.tsv", checkIfExists: true),
+                    [], [],
+                    file("$testData/cpg_signatures.tsv", checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            def lines = path(process.out.phenotypes[0][1]).readLines().collect { line -> line.split('\t', -1) as List }
+            def rows = lines.drop(1).collect { values -> [lines[0], values].transpose().collectEntries() }
+            assertAll(
+                { assert process.success },
+                { assert rows.collect { row -> row.measure }.unique() == ['sig_bmi'] },
+                // simulated to follow the BMI
+                { assert (rows.find { row -> row.trait == 'bmi' && row.version == 'plain' }.estimate as double) > 0.5 }
+            )
+        }
+    }
+
     test("clocks only - stub") {
 
         tag "fast"
@@ -243,7 +276,7 @@ nextflow_process {
                     file("$testData/samples.tsv", checkIfExists: true),
                     file("$testData/sample_qc.tsv", checkIfExists: true),
                     file("$testData/clocks.tsv", checkIfExists: true),
-                    [], [], [], [], []
+                    [], [], [], [], [], []
                 ]
                 """
             }

@@ -397,17 +397,27 @@ The hits of every model are compared with other sources, on the statistics of `-
 
 - **CpGs of clocks, scores and known traits**: Fisher's exact test of the hits among the CpGs of every clock and DNA methylation score, against all tested CpGs. `--cpg_sets` adds other sets, for example the CpGs of published traits from the [EWAS Catalog](https://www.ewascatalog.org) (Battram et al. 2022). The report says when hits are CpGs of the smoking score and no covariate of the model names smoking.
 - **An external association study** (`--external_ewas`): the direction of the hits, the correlation of z and the replication of the hits of the external study. An external hit is replicated when it has the same direction and FDR < 0.05, with the FDR over the external hits only. Neighbouring CpGs are correlated, so the sign tests are optimistic. Arrays that are in both studies make the agreement meaningless.
-- **Gene expression** (`--eqtm`): genes whose expression goes with the methylation of a hit in a published table, and the share of pairs with a negative effect.
+- **Gene expression** (`--eqtm`): genes whose expression goes with the methylation of a hit in a published table, and the share of pairs with a negative effect. These genes are also tested for gene set enrichment (GO, KEGG and `--gene_set_gmts`, not with `--skip_enrichment`). The background is every gene of the table with a tested CpG, not all genes, and the test accounts for the number of CpGs per gene: a gene linked to many CpGs has more chances of a hit.
+- **Purified cell types** (`--cell_type_reference`): the methylation of the hits in sorted cells. The report gives the share of hits that differ by more than 0.2 between two cell types, against CpGs with the same mean methylation in your data. A share above the expected one is a hint that the cell composition explains part of the association, even when the model holds cell fractions. Compare it with the model key `sensitivity`.
 
-| Parameter           | Default | Meaning                                                                                                                                       |
-| ------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--external_ewas`   | none    | Table with `cpg` and `effect` or `z`; `p` and `label` (several studies in one table) are optional                                             |
-| `--external_ewas_p` | `9e-8`  | CpGs of the external study below this P are its hits. Use `1` for a table that lists only published hits. Without P and z, every CpG is a hit |
-| `--cpg_sets`        | none    | GMT file (set, description, CpGs) or a table with `set` and `cpg`                                                                             |
-| `--eqtm`            | none    | Table with `cpg` and `gene`; `effect`, `p` and `cistrans` are optional, and only cis pairs are kept when `cistrans` is there                  |
-| `--eqtm_p`          | `1e-5`  | Keep pairs with a smaller P                                                                                                                   |
+| Parameter               | Default | Meaning                                                                                                                                              |
+| ----------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--external_ewas`       | none    | Table with `cpg` and `effect` or `z`; `p` and `label` (several studies in one table) are optional                                                    |
+| `--external_ewas_p`     | `9e-8`  | CpGs of the external study below this P are its hits. Use `1` for a table that lists only published hits. Without P and z, every CpG is a hit        |
+| `--cpg_sets`            | none    | GMT file (set, description, CpGs) or a table with `set` and `cpg`                                                                                    |
+| `--eqtm`                | none    | Table with `cpg` and `gene`; `effect`, `p` and `cistrans` are optional, and only cis pairs are kept when `cistrans` is there                         |
+| `--eqtm_p`              | `1e-5`  | Keep pairs with a smaller P                                                                                                                          |
+| `--cell_type_reference` | none    | GEO series matrix with beta values and the sample characteristic `cell type`, or a table with `cpg` and one column of mean beta values per cell type |
 
 CpG names can be from the 450K, EPIC v1 or EPIC v2 array. The pipeline ships none of these tables; check the terms of use of a resource before you share results.
+
+A reference for blood is [GSE110554](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE110554) (Salas et al. 2018): 37 EPIC v1 samples of sorted neutrophils, monocytes, B cells, CD4 T cells, CD8 T cells and natural killer cells. Mixtures in the file are left out.
+
+```bash
+--cell_type_reference https://ftp.ncbi.nlm.nih.gov/geo/series/GSE110nnn/GSE110554/matrix/GSE110554_series_matrix.txt.gz
+```
+
+The file has 208 MB. With `--save_reference`, the table of means is kept as `references/cell_type_reference.tsv.gz`, which later runs can take instead.
 
 ## Differentially methylated regions
 
@@ -438,6 +448,31 @@ The same significant CpGs are also tested for genomic context with KnowYourCG: a
 ## DNA methylation scores
 
 Scores are weighted sums of the beta values of published CpG sets, computed like the clocks on the detection-masked beta values of the arrays that passed QC: smoking, alcohol and BMI (McCartney et al. 2018; 233, 450 and 1,109 CpGs) and IL-6 (Stevenson et al. 2021; 35 CpGs). The published weights apply to beta values, without scaling: the IL-6 paper states it, and the scoring script of the group behind the other three (MethylDetectR, Hillary and Marioni 2020) converts M-values to beta values first and uses the same weights. That script gives missing CpGs their training mean; here they drop out of the sum, which shifts a score by the same amount in every array. Compare scores within a run, not their absolute values between array types. The weights are stored in `assets/dnam_scores` with their sources and licences. Select scores with `--dnam_scores` or skip them with `--skip_dnam_scores`. The smoking score (`dnam_smoking`) is the `@smoking` model covariate.
+
+### CpG signatures
+
+`--cpg_signatures` computes other published CpG lists as one score per array, for example the CpGs that a study found for an exposure, a mutation or a disease that you did not measure. The table (CSV or TSV, may be gzipped) has one row per CpG:
+
+| Column      | Meaning                                                                                                           |
+| ----------- | ----------------------------------------------------------------------------------------------------------------- |
+| `signature` | Name of the signature; one table can hold several                                                                 |
+| `cpg`       | CpG name from the 450K, EPIC v1 or EPIC v2 array                                                                  |
+| `weight`    | Published weight for beta values. The score is the weighted sum                                                   |
+| `direction` | `1` or `-1`, when there are no weights. The score is the mean of the standardised beta values times the direction |
+
+```text
+signature,cpg,direction
+exposure,cg05575921,-1
+exposure,cg03636183,-1
+```
+
+The scores (`sig_<signature>`) are tested against the phenotypes, cell fractions and batches like the other scores. A score can always be computed, also when the signature has no meaning in your data. The pipeline therefore tests whether the CpGs of a signature vary together: their mean correlation, each CpG turned to its direction, is compared with that of 200 random CpG sets with the same mean methylation and directions. The match matters, because CpGs of intermediate methylation follow the cell composition and correlate more than others. The test is repeated with the cell lineages held. Read the result like this:
+
+- not above the random sets: the signature does not measure one process in these arrays; do not interpret the score;
+- above them only without the cell fractions held: the signature follows the cell composition;
+- above them in both: the CpGs share variation that the cell fractions do not explain. This does not prove that its cause is the exposure or disease the signature is named after. CpGs that are close to each other in the genome also vary together.
+
+Like the scores, signatures use all CpGs measured on the array. `cpg_signatures_summary.tsv` counts how many of them pass the probe filter.
 
 ## GEO submission files
 

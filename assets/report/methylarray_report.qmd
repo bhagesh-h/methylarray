@@ -191,7 +191,8 @@ measure_name <- function(measure) {
     accelerated <- endsWith(measure, " acceleration")
     code <- sub(" acceleration$", "", measure)
     name <- paste0(clock_name(code), ifelse(code %in% low_coverage_clocks, "*", ""))
-    paste0(ifelse(startsWith(name, "dnam_"), paste(sub("^dnam_", "", name), "score"), name), ifelse(accelerated, " acceleration", ""))
+    name <- ifelse(startsWith(name, "dnam_"), paste(sub("^dnam_", "", name), "score"), ifelse(startsWith(name, "sig_"), paste(sub("^sig_", "", name), "signature"), name))
+    paste0(name, ifelse(accelerated, " acceleration", ""))
 }
 # knitr::kable rounds every number to 7 decimals, which prints small P-values
 # as 0: format numbers to 4 significant digits instead (scientific below 0.001)
@@ -792,7 +793,7 @@ if (has("^cell_fractions_idol_agreement\\.tsv$") && any(startsWith(names(cells),
 }
 ```
 
-```{r clocks, results = "asis", eval = !is.null(clocks) || has("^dnam_scores_coverage\\.tsv$")}
+```{r clocks, results = "asis", eval = !is.null(clocks) || has("^dnam_scores_coverage\\.tsv$") || has("^cpg_signatures_summary\\.tsv$")}
 part("Clocks and scores")
 if (!is.null(clocks) && nrow(age_agreement) > 0) {
     heading("Agreement with the reported age")
@@ -829,6 +830,23 @@ if (has("^dnam_scores\\.tsv$")) {
             theme(axis.text.x = element_blank()) +
             labs(x = NULL, y = "Score", title = "DNA methylation scores over the arrays", subtitle = "Each score on its own scale."))
     }
+}
+if (has("^cpg_signatures_summary\\.tsv$")) {
+    signatures <- read(find("^cpg_signatures_summary\\.tsv$"))
+    heading("CpG signatures")
+    cat("Signatures of `--cpg_signatures`. The coherence is the mean correlation between the CpGs of a signature, each turned to its direction. Random sets of CpGs with the same mean methylation and directions show what to expect by chance. A signature without coherence does not measure one process in these arrays, so its score says little. When the coherence goes away with the cell fractions held, the signature follows the cell composition.\n\n")
+    signatures[, version := factor(ifelse(version == "all", "As measured", "Cell fractions held"), levels = c("As measured", "Cell fractions held"))]
+    shown <- signatures[!is.na(coherence)]
+    if (nrow(shown) > 0) {
+        shown[, signature := factor(signature, levels = rev(unique(signature)))]
+        show_plot(ggplot(shown, aes(y = signature)) + geom_vline(xintercept = 0, colour = "grey60", linewidth = 0.3) +
+            geom_linerange(aes(xmin = null_low, xmax = null_high, colour = "Random sets (95%)"), linewidth = 4, alpha = 0.6) + geom_point(aes(x = coherence, colour = "Signature"), size = 2.6) +
+            facet_wrap(~version) + scale_colour_manual(values = c(`Random sets (95%)` = "grey65", Signature = "#c44e52"), name = NULL) + theme(legend.position = "bottom") +
+            labs(x = "Mean correlation between the CpGs", y = NULL, title = "Coherence of the CpG signatures", subtitle = "Right of the grey bar: the CpGs vary together more than random CpGs."),
+            9, 2.2 + 0.32 * uniqueN(shown[["signature"]]))
+    }
+    print(kable(signatures[, .(Signature = signature, Version = version, CpGs = cpgs, Present = present, `After the probe filter` = after_probe_filter, Coherence = coherence, `Random sets, 97.5%` = null_high,
+                               P = p_value, `Arrays above random` = share_above_null, Note = note)], caption = "CpG signatures: CpGs found and coherence"))
 }
 heading("CpGs measured")
 if (has("^clocks_coverage\\.tsv$")) {
@@ -1625,7 +1643,36 @@ model_lookup <- function(model, k, label) {
             print(kable(head(pairs[, .(CpG = cpg_id, `Annotated gene` = gene, `Delta beta` = delta_beta, P = p_value, FDR = fdr, `Expressed gene` = eqtm_gene, `Effect on expression` = eqtm_effect,
                                        `Expected expression` = expected_expression)], 20), caption = paste0(label, ": the 20 pairs whose hits have the smallest P")))
         }
+        sets <- model_table("egenes", model, ".tsv")
+        if (!is.null(sets)) sets <- sets[contrast == k]
+        if (!is.null(sets) && nrow(sets) > 0) {
+            print(kable(sets[order(p_value), head(.SD, 5), by = collection][, .(Collection = collection, Set = set, Term = term, `Genes tested` = n, `Genes with a hit` = de, P = p_value, FDR = fdr)],
+                        caption = paste0(label, ": gene sets of the expressed genes, top 5 per collection, against all genes with an expression pair")))
+        }
     }
+    model_cell_types(model, k, label)
+}
+model_cell_types <- function(model, k, label) {
+    d <- model_table("lookup", model, "_celltypes.tsv")
+    values <- model_table("lookup", model, "_celltypes_levels.tsv")
+    if (is.null(d) || is.null(values)) return(invisible(NULL))
+    d <- d[contrast == k]
+    values <- values[contrast == k & query != "all"]
+    if (nrow(d) == 0) return(invisible(NULL))
+    subheading("The hits in purified cell types")
+    all_hits <- d[query == "all"]
+    cat(sprintf("Methylation of the CpGs in the cell types of `--cell_type_reference`. %d of the %d hits in the reference (%.0f%%) differ by more than 0.2 between two cell types; %.0f%% are expected for CpGs with the same mean methylation. Hits that differ between cell types can come from a shift in the cell composition that the model does not capture. They can also be changes within one cell type.\n\n",
+                all_hits[["hits_that_differ"]], all_hits[["hits_in_reference"]], 100 * all_hits[["share_that_differ"]], 100 * all_hits[["share_expected"]]))
+    groups <- c(tested = "All tested CpGs", higher = "Hits, higher methylation", lower = "Hits, lower methylation")
+    values[, group := factor(groups[query], levels = groups)]
+    show_plot(ggplot(values, aes(cell_type, median, colour = group)) + geom_linerange(aes(ymin = q10, ymax = q90), linewidth = 0.5, position = position_dodge(width = 0.7)) +
+              geom_linerange(aes(ymin = q25, ymax = q75), linewidth = 2.4, position = position_dodge(width = 0.7)) + geom_point(shape = 21, fill = "white", size = 2.2, position = position_dodge(width = 0.7)) +
+              scale_colour_manual(values = setNames(c("grey55", "#b2182b", "#2166ac"), groups), name = NULL) + coord_cartesian(ylim = c(0, 1)) + theme(legend.position = "bottom") +
+              labs(x = NULL, y = "Beta value in the purified cells", title = paste0(label, ": the hits in purified cell types"),
+                   subtitle = "Point: median; thick line: middle half of the CpGs; thin line: 10th to 90th percentile."), 9, 5)
+    print(kable(d[, .(Hits = c(all = "All", higher = "Higher methylation", lower = "Lower methylation")[query], `In the reference` = hits_in_reference, `Differ between cell types` = hits_that_differ, Share = share_that_differ,
+                      `Share expected` = share_expected, `Odds ratio` = odds_ratio, P = p_value, `Most often apart` = main_cell_type, `Share of these` = share_main_cell_type)],
+                caption = paste0(label, ": hits that differ between purified cell types, against CpGs with the same mean methylation")))
 }
 model_sensitivity <- function(model) {
     d <- model_table("ewas", model, "_sensitivity.tsv")

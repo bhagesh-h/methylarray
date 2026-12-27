@@ -1,0 +1,67 @@
+name: enrichment_egenes
+description: Gene set enrichment of the genes whose expression goes with the methylation of the hits of an association model, corrected for the number of CpGs per gene
+keywords:
+  - dna methylation
+  - eqtm
+  - gene expression
+  - enrichment
+tools:
+  - limma:
+      description: Gene ontology and pathway tests with a chance per gene
+      homepage: https://bioconductor.org/packages/limma/
+      documentation: https://bioconductor.org/packages/limma/
+      licence: ["GPL-2.0-or-later"]
+input:
+  - - meta:
+        type: map
+        description: Groovy Map with the model name as id
+    - genes:
+        type: file
+        description: Tested CpGs and hits per gene of the expression table (contrast, eqtm_gene, cpgs, hits)
+        pattern: "*.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+    - resolved:
+        type: file
+        description: Resolved model of EWAS_LIMMA
+        pattern: "*.json"
+        ontologies:
+          - edam: http://edamontology.org/format_3464
+  - gmts:
+      type: file
+      description: Gene sets as GMT files with Entrez IDs
+      pattern: "*.gmt"
+      ontologies:
+        - edam: http://edamontology.org/format_2330
+output:
+  enrichment:
+    - - meta:
+          type: map
+          description: Groovy Map with the model name as id
+      - "${prefix}.tsv":
+          type: file
+          description: Enrichment per collection, contrast and gene set
+          pattern: "*.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  summary:
+    - - meta:
+          type: map
+          description: Groovy Map with the model name as id
+      - "${prefix}_summary.json":
+          type: file
+          description: Genes tested and with a hit, and why a collection did not run
+          pattern: "*_summary.json"
+          ontologies:
+            - edam: http://edamontology.org/format_3464
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software versions
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"

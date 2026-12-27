@@ -1,0 +1,100 @@
+{
+    "GEO series matrix": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "cell_types"
+                        },
+                        "cell_type_reference.tsv.gz:md5,a23b69c91b4d8f62ea4f085e06b2a551"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "cell_types"
+                        },
+                        "cell_type_reference_samples.tsv:md5,6c7b36dd5ad1f670abdd6353dc2a83aa"
+                    ]
+                ],
+                "2": [
+                    "versions.yml:md5,a6577daf0e6255f6564877d2f21d2384"
+                ],
+                "reference": [
+                    [
+                        {
+                            "id": "cell_types"
+                        },
+                        "cell_type_reference.tsv.gz:md5,a23b69c91b4d8f62ea4f085e06b2a551"
+                    ]
+                ],
+                "samples": [
+                    [
+                        {
+                            "id": "cell_types"
+                        },
+                        "cell_type_reference_samples.tsv:md5,6c7b36dd5ad1f670abdd6353dc2a83aa"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,a6577daf0e6255f6564877d2f21d2384"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-27T18:37:10.39423606",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    },
+    "GEO series matrix - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "cell_types"
+                        },
+                        "cell_type_reference.tsv.gz:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "cell_types"
+                        },
+                        "cell_type_reference_samples.tsv:md5,32b0df91e3df349a0a7f5be3f20c9a38"
+                    ]
+                ],
+                "2": [
+                    "versions.yml:md5,a3d24a81c00d77b9c0f24b0118e0160c"
+                ],
+                "reference": [
+                    [
+                        {
+                            "id": "cell_types"
+                        },
+                        "cell_type_reference.tsv.gz:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "samples": [
+                    [
+                        {
+                            "id": "cell_types"
+                        },
+                        "cell_type_reference_samples.tsv:md5,32b0df91e3df349a0a7f5be3f20c9a38"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,a3d24a81c00d77b9c0f24b0118e0160c"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-27T18:37:19.192111357",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    }
+}

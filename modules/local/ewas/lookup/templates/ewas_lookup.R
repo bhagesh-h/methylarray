@@ -7,7 +7,12 @@
 #   2. An external association study (--external_ewas): direction of the hits,
 #      correlation of z, and replication of the external hits
 #   3. CpG and gene expression pairs (--eqtm): genes of the hits, and the share of
-#      pairs with a negative effect
+#      pairs with a negative effect. The tested and the hit CpGs of every gene are
+#      counted for the gene set enrichment (ENRICHMENT_EGENES)
+#   4. Purified cell types (--cell_type_reference): the methylation of the hits in
+#      every cell type, and whether the hits differ between cell types more often
+#      than other CpGs with the same mean methylation. Such hits can come from the
+#      cell composition instead of a change within a cell type
 # Hits are the CpGs at FDR < 0.05 of the statistics chosen with --correction.
 # CpG names of the supplied tables (450K, EPIC v1 or EPIC v2) are matched to the
 # CpGs of the data through the legacy IDs of the probe annotation.
@@ -20,9 +25,10 @@ scores_file <- "${scores_weights}"
 external_file <- "${external}"
 sets_file <- "${cpg_sets}"
 eqtm_file <- "${eqtm}"
+celltypes_file <- "${celltypes}"
 prefix <- "${prefix}"
 
-defaults <- list(correction = "bacon", fdr = "0.05", external_p = "9e-8", eqtm_p = "1e-5")
+defaults <- list(correction = "bacon", fdr = "0.05", external_p = "9e-8", eqtm_p = "1e-5", cell_type_difference = "0.2")
 parse_args <- function(x, defaults) {
     tokens <- strsplit(trimws(x), "[[:space:]]+")[[1]]
     tokens <- tokens[nzchar(tokens)]
@@ -40,6 +46,7 @@ if (!opts[["correction"]] %in% c("bacon", "none")) stop("Unknown --correction: "
 fdr_level <- as.numeric(opts[["fdr"]])
 external_p <- as.numeric(opts[["external_p"]])
 eqtm_p <- as.numeric(opts[["eqtm_p"]])
+cell_type_difference <- as.numeric(opts[["cell_type_difference"]])
 
 suppressPackageStartupMessages(library(data.table))
 writeLines(c('"${task.process}":', paste0("    R: ", getRversion()), paste0("    data.table: ", packageVersion("data.table"))), "versions.yml")
@@ -90,7 +97,7 @@ stats <- if (file.size(stats_plain) > 1) fread(stats_plain, na.strings = "") els
 if (nrow(stats) > 0) {
     p_column <- if (opts[["correction"]] == "bacon") "p_bacon" else "p_value"
     fdr_column <- if (opts[["correction"]] == "bacon") "fdr_bacon" else "fdr"
-    stats <- stats[, .(cpg_id, gene = as.character(gene), contrast = as.character(contrast), t, delta_beta, p = get(p_column), fdr = get(fdr_column))][!is.na(p)]
+    stats <- stats[, .(cpg_id, gene = as.character(gene), contrast = as.character(contrast), t, delta_beta, mean_beta, p = get(p_column), fdr = get(fdr_column))][!is.na(p)]
     stats[, z := sign(t) * qnorm(log(pmax(p, 1e-300) / 2), lower.tail = FALSE, log.p = TRUE)]
     stats[, hit := !is.na(fdr) & fdr < fdr_level]
 }
@@ -217,8 +224,11 @@ if (nzchar(eqtm_file)) {
     pairs <- unique(pairs, by = c("cpg_id", "gene"))[, .(cpg_id, eqtm_gene = as.character(gene), eqtm_effect = effect, eqtm_p = p)]
     rows <- list()
     summary <- list()
+    gene_counts <- list()
     for (this_contrast in contrasts) {
         s <- stats[contrast == this_contrast]
+        gene_counts[[this_contrast]] <- merge(pairs[, .(cpg_id, eqtm_gene)], s[, .(contrast, cpg_id, hit)], by = "cpg_id")[
+            , .(cpgs = uniqueN(cpg_id), hits = uniqueN(cpg_id[hit])), by = .(contrast, eqtm_gene)][order(eqtm_gene)]
         member <- s[["cpg_id"]] %in% pairs[["cpg_id"]]
         found <- merge(s[hit == TRUE, .(contrast, cpg_id, gene, delta_beta, p_value = p, fdr)], pairs, by = "cpg_id")
         tested_pairs <- pairs[cpg_id %in% s[["cpg_id"]] & !is.na(eqtm_effect)]
@@ -241,4 +251,65 @@ if (nzchar(eqtm_file)) {
     empty <- data.table(contrast = character(), cpg_id = character())
     write_tsv(if (length(rows) > 0) rbindlist(rows) else empty, "_eqtm.tsv")
     write_tsv(if (length(summary) > 0) rbindlist(summary) else empty[, .(contrast)], "_eqtm_summary.tsv")
+    write_tsv(if (length(gene_counts) > 0) rbindlist(gene_counts) else data.table(contrast = character(), eqtm_gene = character(), cpgs = integer(), hits = integer()), "_eqtm_genes.tsv")
+}
+
+# 4. Purified cell types
+if (nzchar(celltypes_file)) {
+    reference <- fread(plain(celltypes_file))
+    cell_types <- setdiff(names(reference), "cpg")
+    # the reference has the names of its own array: the name of the CpG itself first
+    reference <- to_cpg_id(reference)[order(cpg_id, name != sub("_[TB][CO][0-9]+\$", "", cpg_id))]
+    reference <- unique(reference, by = "cpg_id")[, c("cpg_id", cell_types), with = FALSE]
+    values <- as.matrix(reference[, cell_types, with = FALSE])
+    # the largest difference between two cell types, and the type farthest from the mean of the others
+    from_others <- values - (rowSums(values) - values) / (ncol(values) - 1)
+    reference[, difference := round(do.call(pmax, as.data.frame(values)) - do.call(pmin, as.data.frame(values)), 4)]
+    reference[, cell_type := cell_types[max.col(abs(from_others), ties.method = "first")]]
+    rows <- list()
+    levels <- list()
+    cpgs <- list()
+    for (this_contrast in contrasts) {
+        s <- merge(stats[contrast == this_contrast & !is.na(mean_beta)], reference, by = "cpg_id")
+        if (nrow(s) == 0) next
+        s[, `:=`(differs = difference > cell_type_difference, level = pmin(floor(mean_beta * 10), 9))]
+        # share of CpGs that differ between cell types at every level of methylation
+        s[, share_at_level := mean(differs), by = level]
+        total_hits <- stats[contrast == this_contrast, sum(hit)]
+        queries <- list(tested = rep(TRUE, nrow(s)), all = s[["hit"]], higher = s[["hit"]] & s[["delta_beta"]] > 0, lower = s[["hit"]] & s[["delta_beta"]] < 0)
+        for (query_name in names(queries)) {
+            query <- queries[[query_name]]
+            if (!any(query)) next
+            q <- s[query]
+            levels[[paste(this_contrast, query_name)]] <- rbindlist(lapply(cell_types, function(type) {
+                at <- quantile(q[[type]], c(0.1, 0.25, 0.5, 0.75, 0.9), names = FALSE)
+                data.table(contrast = this_contrast, query = query_name, cell_type = type, cpgs = nrow(q), q10 = round(at[1], 4), q25 = round(at[2], 4),
+                           median = round(at[3], 4), q75 = round(at[4], 4), q90 = round(at[5], 4))
+            }))
+            if (query_name == "tested") next
+            # odds of a difference between cell types, hits against the other CpGs of the same level
+            usable <- s[, .(varies = uniqueN(differs) == 2, both = any(query[.I]) && !all(query[.I])), by = level][varies & both, level]
+            inside <- s[["level"]] %in% usable
+            test <- if (length(usable) > 1) {
+                counts <- table(factor(query[inside], c(TRUE, FALSE)), factor(s[["differs"]][inside], c(TRUE, FALSE)), s[["level"]][inside])
+                # the test multiplies the counts, which overflows integers with 850,000 CpGs
+                storage.mode(counts) <- "double"
+                fit <- mantelhaen.test(counts)
+                list(odds_ratio = unname(fit[["estimate"]]), ci_low = fit[["conf.int"]][1], ci_high = fit[["conf.int"]][2], p_value = fit[["p.value"]])
+            } else if (length(usable) == 1) {
+                fisher(query[inside], s[["differs"]][inside])
+            } else list(odds_ratio = NA_real_, ci_low = NA_real_, ci_high = NA_real_, p_value = NA_real_)
+            typical <- q[differs == TRUE, .N, by = cell_type][order(-N, cell_type)]
+            rows[[paste(this_contrast, query_name)]] <- data.table(contrast = this_contrast, query = query_name, hits = if (query_name == "all") total_hits else stats[contrast == this_contrast, sum(hit & (delta_beta > 0) == (query_name == "higher"))],
+                hits_in_reference = nrow(q), hits_that_differ = sum(q[["differs"]]), share_that_differ = round(mean(q[["differs"]]), 4),
+                share_expected = round(mean(q[["share_at_level"]]), 4), share_tested = round(mean(s[["differs"]]), 4),
+                odds_ratio = signif(test[["odds_ratio"]], 4), ci_low = signif(test[["ci_low"]], 4), ci_high = signif(test[["ci_high"]], 4), p_value = signif(test[["p_value"]], 4),
+                main_cell_type = if (nrow(typical) > 0) typical[["cell_type"]][1] else NA_character_,
+                share_main_cell_type = if (nrow(typical) > 0) round(typical[["N"]][1] / sum(typical[["N"]]), 4) else NA_real_)
+        }
+        cpgs[[this_contrast]] <- s[hit == TRUE][order(p), c("contrast", "cpg_id", "gene", "delta_beta", "p", "fdr", "mean_beta", cell_types, "difference", "cell_type"), with = FALSE]
+    }
+    write_tsv(if (length(rows) > 0) rbindlist(rows) else data.table(contrast = character(), query = character()), "_celltypes.tsv")
+    write_tsv(if (length(levels) > 0) rbindlist(levels) else data.table(contrast = character(), query = character(), cell_type = character()), "_celltypes_levels.tsv")
+    write_tsv(if (length(cpgs) > 0) setnames(rbindlist(cpgs), "p", "p_value") else data.table(contrast = character(), cpg_id = character()), "_celltypes_cpgs.tsv")
 }

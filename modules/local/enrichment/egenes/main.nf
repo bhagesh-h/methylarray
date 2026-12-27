@@ -1,0 +1,29 @@
+process ENRICHMENT_EGENES {
+    tag "${meta.id}"
+    label 'process_low'
+
+    conda "${moduleDir}/environment.yml"
+    // The image of ENRICHMENT_MISSMETHYL: limma, org.Hs.eg.db, GO.db and BiasedUrn
+    container 'docker.io/bhagesh/methylarray-enrichment@sha256:81293c7b16ad744c38bd8dca9cb06e2a598e7970c03cbf979662a6b7bd1a883e'
+
+    input:
+    tuple val(meta), path(genes), path(resolved)
+    path gmts, stageAs: 'gmt/*'
+
+    output:
+    tuple val(meta), path("${prefix}.tsv")         , emit: enrichment
+    tuple val(meta), path("${prefix}_summary.json"), emit: summary
+    path "versions.yml", emit: versions, topic: versions
+
+    script:
+    prefix = task.ext.prefix ?: "egenes_${meta.id}"
+    template 'enrichment_egenes.R'
+
+    stub:
+    prefix = task.ext.prefix ?: "egenes_${meta.id}"
+    """
+    printf 'collection\\tcontrast\\tset\\tterm\\tontology\\tn\\tde\\tp_value\\tfdr\\n' > ${prefix}.tsv
+    printf '{"model": "${meta.id}", "status": "stub"}\\n' > ${prefix}_summary.json
+    printf '"%s":\\n    limma: stub\\n    org.Hs.eg.db: stub\\n    GO.db: stub\\n' "${task.process}" > versions.yml
+    """
+}

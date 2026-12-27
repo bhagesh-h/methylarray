@@ -414,8 +414,8 @@ def validateOutcomes(phenotype_types, mediation, phenotype_columns) {
     if (!phenotype_columns) {
         error("${options}: give the phenotype table with --phenotypes")
     }
-    if (params.skip_clocks && params.skip_dnam_scores) {
-        error("${options}: not with both --skip_clocks and --skip_dnam_scores")
+    if (params.skip_clocks && params.skip_dnam_scores && !params.cpg_signatures) {
+        error("${options}: not with both --skip_clocks and --skip_dnam_scores, unless --cpg_signatures is given")
     }
     if (!phenotype_types) {
         return
@@ -511,15 +511,17 @@ def toolCitationText() {
     def ewas = params.models ? "Each association model was fitted at every CpG with limma (Ritchie et al. 2015) on M-values with eBayes moderation (trend and robust), effect sizes were taken from the same model on beta values, and test statistics were corrected for bias and inflation with bacon (van Iterson et al. 2017). ${params.ewas_correction == 'bacon' ? 'Hits, regions and enrichment are based on the corrected statistics.' : 'Hits, regions and enrichment are based on the uncorrected statistics.'} CpGs were reported at FDR < 0.05 and at P < ${params.p_epigenome_wide} (Mansell et al. 2019); across several models, this threshold was divided by the effective number of independent tests, estimated from the correlation of the model statistics (Galwey 2009).${(params.ewas_outlier_iqr as double) > 0 ? ' M-values further than ' + params.ewas_outlier_iqr + ' interquartile ranges from the quartiles of their CpG were set to missing.' : ''}${params.ewas_cells == 'idol' ? ' The cell fractions of the models were the six IDOL cell types.' : ''}" : ''
     def cell_ewas = params.models && params.tissue == 'blood' && !params.skip_cell_ewas ? "Cell-type-specific associations were tested with the CellDMC design (Zheng et al. 2018): beta values on the six leukocyte lineages, the trait times each lineage and the other covariates, fitted with limma, with an ordinary t-test of each interaction and FDR within each lineage." : ''
     def dmr = params.models && !params.skip_dmr ? "Differentially methylated regions were called with DMRcate (Peters et al. 2015; lambda ${params.dmr_lambda}, C ${params.dmr_c}) and dmrff (Suderman et al. 2018) from the same model statistics, and regions found by both methods in the same direction were reported as consensus regions." : ''
-    def enrichment = params.models && !params.skip_enrichment ? "Gene set enrichment of the CpGs at FDR < 0.05 against all tested CpGs was tested with missMethyl (Maksimovic et al. 2021), which accounts for the number of CpGs per gene, for Gene Ontology and KEGG terms and the MSigDB gene set collections." : ''
+    def enrichment = params.models && !params.skip_enrichment ? "Gene set enrichment of the CpGs at FDR < 0.05 against all tested CpGs was tested with missMethyl (Maksimovic et al. 2021), which accounts for the number of CpGs per gene, for Gene Ontology and KEGG terms and the MSigDB gene set collections.${params.eqtm ? ' Genes whose expression goes with a significant CpG in the supplied table were tested against all genes of the table with a tested CpG, with the chance of a gene estimated from its number of CpGs.' : ''}" : ''
+    def cell_types = params.models && params.cell_type_reference ? "The methylation of the significant CpGs was compared between purified cell types of a supplied reference, against CpGs with the same mean methylation (Mantel-Haenszel test)." : ''
     def held = params.clock_covariates ? params.clock_covariates.tokenize(',').collect { name -> ['@sex': 'reported sex', '@cells': 'blood cell fractions', '@smoking': 'the DNA methylation smoking score', '@ancestry': 'genetic ancestry components'][name] ?: name } : []
-    def clock_tests = params.skip_clocks && params.skip_dnam_scores ? '' : "Clock accelerations (residuals on reported age) and scores were tested against each phenotype${held ? ' in one model per test with these covariates held: ' + held.join(', ') + ' (and age for accelerations); differences between groups are in SD, continuous phenotypes as partial Spearman correlations' : ' without covariates (t-test or Spearman correlation)'}."
+    def clock_tests = params.skip_clocks && params.skip_dnam_scores && !params.cpg_signatures ? '' : "Clock accelerations (residuals on reported age) and scores were tested against each phenotype${held ? ' in one model per test with these covariates held: ' + held.join(', ') + ' (and age for accelerations); differences between groups are in SD, continuous phenotypes as partial Spearman correlations' : ' without covariates (t-test or Spearman correlation)'}."
     def scores = params.skip_dnam_scores ? '' : "DNA methylation scores for smoking, alcohol and BMI (McCartney et al. 2018) and IL-6 (Stevenson et al. 2021) were computed as weighted sums of the published CpG sets."
+    def signatures = params.cpg_signatures ? "CpG signatures from a supplied table were computed per array as the weighted sum of beta values or, for signatures with directions only, as the mean of the standardised beta values times the direction. The mean correlation between the CpGs of a signature was compared with that of 200 random CpG sets with the same mean methylation and directions." : ''
     // One point per step, so that the methods read as a list rather than one long paragraph
     def steps = [
         'Preprocessing': preprocessing[params.preprocessing] ?: '', 'Sample quality control': sample_qc, 'Probe filtering': probe_filter,
-        'Cell composition': cells, 'Epigenetic clocks': clocks, 'DNA methylation scores': scores, 'Clocks, scores and phenotypes': clock_tests, 'Exploration': exploration,
-        'Association models': ewas, 'Cell-type-specific associations': cell_ewas, 'Regions': dmr, 'Enrichment': enrichment,
+        'Cell composition': cells, 'Epigenetic clocks': clocks, 'DNA methylation scores': scores, 'CpG signatures': signatures, 'Clocks, scores and phenotypes': clock_tests, 'Exploration': exploration,
+        'Association models': ewas, 'Cell-type-specific associations': cell_ewas, 'Regions': dmr, 'Enrichment': enrichment, 'Purified cell types': cell_types,
         'Reporting': "Results were summarised with MultiQC (Ewels et al. 2016) and a Quarto report."
     ].findAll { _name, text -> text }
     return "<ul>" + steps.collect { name, text -> "<li><strong>${name}.</strong> ${text}</li>" }.join('') + "</ul>"

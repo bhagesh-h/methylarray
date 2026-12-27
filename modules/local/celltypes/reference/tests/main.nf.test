@@ -1,0 +1,84 @@
+nextflow_process {
+
+    name "Test Process CELLTYPES_REFERENCE"
+    script "../main.nf"
+    process "CELLTYPES_REFERENCE"
+
+    def testData = new TestData("celltypes/reference")
+
+    tag "modules"
+    tag "modules_local"
+    tag "celltypes"
+    tag "celltypes/reference"
+
+    // Made-up files (make_fixture.py): a GEO series matrix of 40 CpGs in three cell
+    // types and a mixture, where one sample has its cell type in another row, and a
+    // table with two probes of one CpG
+
+    test("GEO series matrix") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [ [ id: 'cell_types' ], file("$testData/series_matrix.txt.gz", checkIfExists: true) ]
+                """
+            }
+        }
+
+        then {
+            def table = path(process.out.reference[0][1]).linesGzip
+            def first = table[1].split('\t')
+            assertAll(
+                { assert process.success },
+                // the mixture, the SNP probe and the CpG without a value in monocytes are left out
+                { assert table[0] == 'cpg\tBcell\tMono\tNeu' && table.size() == 40 },
+                { assert first[0] == 'cg00000001' && Math.abs((first[1] as double) - 0.8) < 0.02 && Math.abs((first[3] as double) - 0.1) < 0.02 },
+                { assert path(process.out.samples[0][1]).readLines().drop(1) == ['Bcell\t2\t39', 'Mono\t2\t39', 'Neu\t2\t39'] },
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+
+    test("table of means") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [ [ id: 'cell_types' ], file("$testData/table.csv", checkIfExists: true) ]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert path(process.out.reference[0][1]).linesGzip == ['cpg\tBcell\tCD4_T', 'cg00000001\t0.7\t0.3', 'cg00000002\t0.5\t0.5'] }
+            )
+        }
+    }
+
+    test("GEO series matrix - stub") {
+
+        tag "fast"
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = [ [ id: 'cell_types' ], file("$testData/series_matrix.txt.gz", checkIfExists: true) ]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+}

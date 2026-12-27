@@ -33,7 +33,7 @@ The pipeline is built for the **Infinium MethylationEPIC v2.0 BeadChip** and han
 
 ![methylarray workflow](docs/images/metro_map.svg)
 
-> **Status:** released, the latest version is 1.1.0. [CHANGELOG.md](CHANGELOG.md) lists what each version contains.
+> **Status:** released. [CHANGELOG.md](CHANGELOG.md) lists what each version contains.
 
 ## Pipeline summary
 
@@ -58,7 +58,7 @@ The pipeline is built for the **Infinium MethylationEPIC v2.0 BeadChip** and han
 
 5. Estimate leukocyte fractions with [EpiDISH](https://bioconductor.org/packages/EpiDISH/) (12-type `cent12CT` reference, with the 7-type `centDHSbloodDMC` reference for comparison).
 6. Compute epigenetic clocks with [dnaMethyAge](https://github.com/yiluyucheng/dnaMethyAge) (Horvath, Hannum, PhenoAge, skin and blood, PC clocks, DNAmTL, epiTOC2 and others) and [DunedinPACE](https://github.com/danbelsky/DunedinPACE), with age acceleration and the probe coverage of every clock.
-7. Compute DNA methylation scores for smoking, alcohol and BMI (McCartney et al. 2018) and IL-6 (Stevenson et al. 2021), with their probe coverage.
+7. Compute DNA methylation scores for smoking, alcohol and BMI (McCartney et al. 2018) and IL-6 (Stevenson et al. 2021), with their probe coverage, and optionally published CpG signatures (`--cpg_signatures`) with a test whether their CpGs vary together.
 8. Exploratory analysis:
    - control-probe principal components, used as model covariates
    - genetic ancestry components from the SNP probes (EpiAnceR+ approach), used as model covariates with `@ancestry`
@@ -69,7 +69,7 @@ The pipeline is built for the **Infinium MethylationEPIC v2.0 BeadChip** and han
 9. When a models file is given, for every model:
    - [limma](https://bioconductor.org/packages/limma/) on M-values, with effect sizes reported as differences in beta values, and a design check (confounding with plate and Sentrix row, collinearity)
    - bias and inflation control with [bacon](https://bioconductor.org/packages/bacon/)
-   - the hits against the CpGs of the clocks and scores, and optionally CpG sets (`--cpg_sets`), an external study (`--external_ewas`) and gene expression pairs (`--eqtm`)
+   - the hits against the CpGs of the clocks and scores, and optionally CpG sets (`--cpg_sets`), an external study (`--external_ewas`), gene expression pairs with their gene sets (`--eqtm`) and purified cell types (`--cell_type_reference`)
    - optional fits with other cell covariates, by stratum with a meta-analysis, and against a dose
    - a study-wide threshold across models from the effective number of independent tests (Meff)
    - differentially methylated regions with [DMRcate](https://bioconductor.org/packages/DMRcate/) and [dmrff](https://github.com/perishky/dmrff), and their consensus
@@ -189,7 +189,7 @@ results/
 ├── probe_filter/       filtered data (CpG and probe level), attrition and exclusion tables
 ├── cell_composition/   cell-type fractions and reference coverage
 ├── clocks/             epigenetic clocks, age acceleration, coverage and standardised weights
-├── dnam_scores/        DNA methylation scores, coverage and standardised weights
+├── dnam_scores/        DNA methylation scores, coverage and standardised weights, CpG signatures
 ├── biomarkers/         clocks, scores and cell fractions against each other, the batches and the phenotypes
 ├── exploration/        control-probe PCs, PCA scores, variance, associations, outlier flags
 ├── ewas/               statistics, top CpGs and design checks per model, summary across models

@@ -60,15 +60,19 @@ graph LR
         epidish[EpiDISH]
         clocks[dnaMethyAge]
         pace[DunedinPACE]
+        scores[Scores]
         isva[isva]
         ancestry[Ancestry]
         varpart[variancePartition]
+        phenotypes[Phenotypes]
 
         epidish -->|minfi,sesame,enmix,combined| clocks
         clocks -->|minfi,sesame,enmix,combined| pace
-        pace -->|minfi,sesame,enmix,combined| isva
+        pace -->|minfi,sesame,enmix,combined| scores
+        scores -->|minfi,sesame,enmix,combined| isva
         isva -->|minfi,sesame,enmix,combined| varpart
         varpart -->|minfi,sesame,enmix,combined| ancestry
+        ancestry -->|minfi,sesame,enmix,combined| phenotypes
     end
 
     subgraph association [Association]
@@ -119,7 +123,7 @@ graph LR
     sesame -->|sesame| ewastools
     enmix -->|enmix,combined| ewastools
     pfilter -->|minfi,sesame,enmix,combined| epidish
-    ancestry -->|minfi,sesame,enmix,combined| limma
+    phenotypes -->|minfi,sesame,enmix,combined| limma
     bacon -->|minfi,sesame,enmix,combined| dmrcate
     kycg -->|minfi,sesame,enmix,combined| multiqc
     kycg -->|minfi,sesame,enmix,combined| quarto
