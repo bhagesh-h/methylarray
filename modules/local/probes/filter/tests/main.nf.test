@@ -214,6 +214,41 @@ nextflow_process {
         }
     }
 
+    test("replicate probe of EPIC v1 preferred") {
+
+        tag "fast"
+
+        when {
+            params {
+                replicate_probe_strategy = 'legacy'
+                probe_filters            = 'none'
+            }
+            process {
+                """
+                input[0] = [
+                    [ id: 'test' ],
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/retained.txt", checkIfExists: true),
+                    file("$testData/annotation_epicv1.tsv.gz", checkIfExists: true),
+                    []
+                ]
+                """
+            }
+        }
+
+        then {
+            def removed = path(process.out.attrition[0][1]).readLines().drop(1).findAll { line -> !line.startsWith('report_only') }.collectEntries { line ->
+                def f = line.split('\t'); [ f[0], f[1] as int ]
+            }
+            def exclusions = path(process.out.exclusions[0][1]).linesGzip.drop(1).collectEntries { line -> def f = line.split('\t'); [ f[0], f[1] ] }
+            assertAll(
+                { assert process.success },
+                { assert removed == [ start: 0, probe_type: 1, not_epicv1_probe: 1, poor_replicate: 0 ] },
+                { assert exclusions == [ 'rs00000003_TC11': 'probe_type', 'cg00000002_TC11': 'not_epicv1_probe' ] }
+            )
+        }
+    }
+
     test("replicate probes kept") {
 
         tag "fast"

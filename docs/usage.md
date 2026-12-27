@@ -290,7 +290,7 @@ The arrays with QC status `PASS` or `FLAG` go on to probe filtering. Every remov
 | `--illumina_filter`          | `false`      | Remove the probes of the two Illumina lists (see below) instead of only counting them                           |
 | `--exclude_probes`           |              | List of probe IDs or CpG names to remove (URL or path; first column of a text, CSV or TSV file)                 |
 | `--keep_sex_chr`             | `false`      | Keep chrX and chrY probes                                                                                       |
-| `--replicate_probe_strategy` | `mean`       | `mean`: one row per CpG, the mean of its replicate probes; `best`: one probe per CpG; `none`: one row per probe |
+| `--replicate_probe_strategy` | `mean`       | `mean`: one row per CpG, the mean of its replicate probes; `best`: one probe per CpG; `legacy`: the mean of the EPIC v1 probes; `none`: one row per probe |
 | `--probe_filters`            | `all`        | Filter steps to apply: `all`, `none` or a comma-separated list (see below)                                      |
 | `--probe_annotation`         |              | Saved `probe_annotation.tsv.gz`, used instead of building it                                                    |
 
@@ -303,7 +303,7 @@ The probe annotation comes from two pinned sources: the Peters et al. 2024 exten
 --probe_filters none --replicate_probe_strategy best            # remove only duplicate probes
 ```
 
-With `--replicate_probe_strategy mean`, a replicate that Peters et al. 2024 call inferior, or that titrates poorly in the Zhou lab annotation, is left out of the mean when the CpG has another replicate that passes every filter (step `poor_replicate` of the attrition table). `best` keeps the replicate that Peters et al. 2024 call superior, best in precision or best in sensitivity, then the one detected in most arrays. With `none`, rows are probe IDs: cell fractions then use the mean of the replicate probes, gene sets count a CpG as a hit when one of its probes is, and regions use one probe per position.
+With `--replicate_probe_strategy mean`, a replicate that Peters et al. 2024 call inferior, or that titrates poorly in the Zhou lab annotation, is left out of the mean when the CpG has another replicate that passes every filter (step `poor_replicate` of the attrition table). `best` keeps the replicate that Peters et al. 2024 call superior, best in precision or best in sensitivity, then the one detected in most arrays. `legacy` first leaves out the replicates that are not the same probe as on EPIC v1 when the CpG has one that is (step `not_epicv1_probe`), then works like `mean`; it is meant for clocks and references made with EPIC v1. Its effect is small: of the 5,222 CpGs with replicate probes, 3,485 have only EPIC v1 probes, 1,665 have none, and 72 have both kinds. With `none`, rows are probe IDs: cell fractions then use the mean of the replicate probes, gene sets count a CpG as a hit when one of its probes is, and regions use one probe per position.
 
 Probes with manifest position mismatches (Peters et al. 2024 `MismatchPos`) and probes with poor titration (Zhou) are report-only: they are annotated and counted in the attrition table (`report_only_*` rows), never removed.
 

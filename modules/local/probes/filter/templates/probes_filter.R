@@ -20,13 +20,15 @@
 #  12. with --replicate_probe_strategy best: the replicate probes of a CpG but
 #      one: the best of Peters et al. 2024, then the best detected; with mean:
 #      the replicates that Peters et al. 2024 call inferior or that titrate poorly
-#      (Zhou), when the CpG has another replicate without these flags to average
+#      (Zhou), when the CpG has another replicate without these flags to average;
+#      with legacy: first the replicates that are not the probe of EPIC v1, when
+#      the CpG has a replicate that is (Illumina manifest), then as with mean
 # --probe_filters applies only the named steps of 2 to 9 (all: every one, none:
 # no one); probes of the other steps are kept and counted as report-only.
 # Report-only flags (counted among the kept probes, never removed): manifest
 # position mismatches (MismatchPos) and poor titration (Zhou).
 # Remaining individual failures stay NA. Replicate probes are collapsed to the
-# CpG (--replicate_probe_strategy mean; best keeps one, none keeps all) and M-values are computed from
+# CpG (--replicate_probe_strategy mean or legacy; best keeps one, none keeps all) and M-values are computed from
 # betas clipped to [1e-4, 1 - 1e-4].
 # The uncollapsed output skips step 9, so that DMR callers can remap
 # cross-hybridising probes to their off-target locus.
@@ -61,7 +63,7 @@ crosshyb_filter <- match.arg(opts[["crosshyb_filter"]], c("wgbs", "blat", "none"
 snp_mask <- match.arg(opts[["snp_mask"]], c("common_1pt", "common_5pt", "afr", "amr", "eas", "eur", "sas", "none"))
 keep_sex_chr <- tolower(opts[["keep_sex_chr"]]) == "true"
 illumina_filter <- tolower(opts[["illumina_filter"]]) == "true"
-replicate_strategy <- match.arg(opts[["replicate_probe_strategy"]], c("mean", "best", "none"))
+replicate_strategy <- match.arg(opts[["replicate_probe_strategy"]], c("mean", "best", "legacy", "none"))
 selectable <- c("non_cg", "no_position", "sex_chromosome", "detection", "bead_or_quality_mask", "snp", "zhou_general_mask", "cross_hybridisation")
 probe_filters <- switch(opts[["probe_filters"]], all = selectable, none = character(), strsplit(opts[["probe_filters"]], ",", fixed = TRUE)[[1]])
 unknown <- setdiff(probe_filters, selectable)
@@ -140,7 +142,12 @@ if (replicate_strategy == "best") {
     passing <- which(rowSums(do.call(cbind, reasons)) == 0)
     passing <- passing[order(rank[passing], undetected[passing], rowMeans(detp[passing, , drop = FALSE], na.rm = TRUE), probes[passing])]
     reasons[["replicate_probe"]] <- seq_along(probes) %in% passing[duplicated(anno[["cpg_id"]][passing])]
-} else if (replicate_strategy == "mean") {
+} else if (replicate_strategy %in% c("mean", "legacy")) {
+    if (replicate_strategy == "legacy") {
+        if (!"epicv1_probe" %in% names(anno)) stop("The probe annotation has no column epicv1_probe, which --replicate_probe_strategy legacy needs: make it again without --probe_annotation")
+        passing <- rowSums(do.call(cbind, reasons)) == 0
+        reasons[["not_epicv1_probe"]] <- passing & !anno[["epicv1_probe"]] & anno[["cpg_id"]] %in% anno[["cpg_id"]][passing & anno[["epicv1_probe"]]]
+    }
     inferior <- if ("replicate_choice" %in% names(anno)) startsWith(as.character(anno[["replicate_choice"]]), "Inferior") %in% TRUE else rep(FALSE, nrow(anno))
     poor <- inferior | anno[["zhou_uncorr_titration"]] %in% TRUE
     passing <- rowSums(do.call(cbind, reasons)) == 0
@@ -199,7 +206,7 @@ save_se <- function(assays, row_data, dir) {
 }
 
 # Uncollapsed: every filter except cross-hybridisation, for DMR callers that remap those probes, and all replicate probes
-keep_uncollapsed <- rowSums(reason_matrix[, setdiff(colnames(reason_matrix), c("cross_hybridisation", "replicate_probe", "poor_replicate")), drop = FALSE]) == 0
+keep_uncollapsed <- rowSums(reason_matrix[, setdiff(colnames(reason_matrix), c("cross_hybridisation", "replicate_probe", "poor_replicate", "not_epicv1_probe")), drop = FALSE]) == 0
 save_se(
     list(beta = beta[keep_uncollapsed, , drop = FALSE], beta_unmasked = beta_unmasked[keep_uncollapsed, , drop = FALSE]),
     DataFrame(as.data.frame(anno[keep_uncollapsed, ..row_columns]), row.names = probes[keep_uncollapsed]),
@@ -217,7 +224,7 @@ collapse_mean <- function(x) {
     out[counts == 0] <- NA_real_
     out
 }
-if (replicate_strategy == "mean") {
+if (replicate_strategy %in% c("mean", "legacy")) {
     beta_out <- collapse_mean(beta[kept, , drop = FALSE])
     unmasked_out <- collapse_mean(beta_unmasked[kept, , drop = FALSE])
     row_anno <- anno[kept][, .SD[1], by = cpg_id][, n_probes := anno[kept][, .N, by = cpg_id][["N"]]]
