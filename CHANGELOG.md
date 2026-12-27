@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--replicate_handling` (`one_per_donor` or `all`): how the arrays of one `replicate_group` enter the analysis.
 - The enrichment summary and the report record the KEGG release or last update, the date it was retrieved and the number of pathways.
 - The report says when a model holds the DNA methylation smoking score (`@smoking`), and how many CpGs of the score are hits.
+- The hits of every association model are compared with the CpGs of the clocks and scores (`EWAS_LOOKUP`), and optionally with CpG sets (`--cpg_sets`), an external association study (`--external_ewas`, `--external_ewas_p`) and gene expression pairs (`--eqtm`, `--eqtm_p`).
+- Model keys `sensitivity` (fits without cell fractions or with twelve cell types), `stratify_by` (one fit per stratum and a meta-analysis) and `dose` (the hits against a measure outside the reference group).
+- The report shows the methylation of the top CpGs by trait group and the transcription factor binding sites of the hits by direction. The tables of top CpGs have the effect and standard error on M-values, and with `--meqtl` whether a CpG has a cis-meQTL.
 
 ### `Changed`
 

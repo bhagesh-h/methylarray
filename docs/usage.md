@@ -89,21 +89,24 @@ A YAML list with one entry per association model. Each model tests one trait aga
   block: plate
 ```
 
-| Field             | Required    | Description                                                                                                                             |
-| ----------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`            | yes         | Unique model name; lower-case letters, digits and `_`. Used in output file names                                                        |
-| `trait`           | yes         | Column tested for association                                                                                                           |
-| `trait_type`      | yes         | `continuous`, `binary` or `categorical`                                                                                                 |
-| `transform`       | no          | Transformation of a continuous trait: `none` (default), `log`, `log2`, `log10`, `log1p`, `rint` (rank-based inverse normal) or `zscore` |
-| `reference`       | conditional | Reference level, required for binary and categorical traits                                                                             |
-| `contrasts`       | no          | Categorical traits only: a list of comparisons written `levelA-levelB`                                                                  |
-| `covariates`      | no          | Columns or tokens to adjust for                                                                                                         |
-| `block`           | no          | Column modelled as a random effect (limma `duplicateCorrelation`), for example `plate`                                                  |
-| `subset`          | no          | Restrict the model to some samples: `{column: sex, equals: F}` or `{column: group, in: [a, b]}`                                         |
-| `min_n`           | no          | Minimum number of complete cases (default 50, at least 10)                                                                              |
-| `skip_dmr`        | no          | `true` to skip region analysis for this model                                                                                           |
-| `skip_enrichment` | no          | `true` to skip enrichment for this model                                                                                                |
-| `description`     | no          | Free text shown in the report                                                                                                           |
+| Field             | Required    | Description                                                                                                                                    |
+| ----------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`            | yes         | Unique model name; lower-case letters, digits and `_`. Used in output file names                                                               |
+| `trait`           | yes         | Column tested for association                                                                                                                  |
+| `trait_type`      | yes         | `continuous`, `binary` or `categorical`                                                                                                        |
+| `transform`       | no          | Transformation of a continuous trait: `none` (default), `log`, `log2`, `log10`, `log1p`, `rint` (rank-based inverse normal) or `zscore`        |
+| `reference`       | conditional | Reference level, required for binary and categorical traits                                                                                    |
+| `contrasts`       | no          | Categorical traits only: a list of comparisons written `levelA-levelB`                                                                         |
+| `covariates`      | no          | Columns or tokens to adjust for                                                                                                                |
+| `block`           | no          | Column modelled as a random effect (limma `duplicateCorrelation`), for example `plate`                                                         |
+| `subset`          | no          | Restrict the model to some samples: `{column: sex, equals: F}` or `{column: group, in: [a, b]}`                                                |
+| `min_n`           | no          | Minimum number of complete cases (default 50, at least 10)                                                                                     |
+| `sensitivity`     | no          | Fits with other cell covariates to compare with the model: a list of `no_cells` (without the cell fractions) and `cells12` (twelve cell types) |
+| `stratify_by`     | no          | Column whose groups are also fitted one by one and combined by meta-analysis, for example `predicted_sex` or a study centre                    |
+| `dose`            | no          | Binary and categorical traits only: a numeric column that the hits are tested against outside the reference group, for example `pack_years`    |
+| `skip_dmr`        | no          | `true` to skip region analysis for this model                                                                                                  |
+| `skip_enrichment` | no          | `true` to skip enrichment for this model                                                                                                       |
+| `description`     | no          | Free text shown in the report                                                                                                                  |
 
 Columns can come from the samplesheet, the phenotype table or the covariates the pipeline derives from the methylation data:
 
@@ -383,7 +386,28 @@ Each model of `--models` is tested at every CpG of the filtered data with limma:
 - Before testing, the trait is checked for association with plate and Sentrix row, every covariate for collinearity (VIF), and every numeric covariate against the trait. Confounding is flagged in `ewas_<model>_design_check.tsv`. A methylation-derived covariate (cell fractions, control-probe or ancestry PCs, a DNA methylation score) that follows the trait is flagged too: Uddin et al. (2022) showed that adjusting for methylation PCs that the trait drives can hide its whole association. Consider leaving such a covariate out, or compare the model with and without it.
 - Thresholds: FDR < 0.05, `--p_epigenome_wide` (default 9e-8, the EPIC threshold of Mansell et al. 2019) and `--p_suggestive` (default 1e-5).
 - Several models: the summary adds a study-wide threshold, `--p_epigenome_wide` divided by the effective number of independent tests across the tested models and contrasts (Meff, Galwey 2009). Meff comes from the correlation of their t statistics over the CpGs, which under the null follows the correlation of the traits; it lies between 1 and the number of tests.
+- `sensitivity` fits the same arrays with other cell covariates and reports how many hits stay (same direction, FDR < 0.05), the ratio of the effects and the correlation of t. A hit that disappears without the cell fractions, or with finer ones, may come from the cell composition. With `cells12` neutrophils are the reference.
+- `stratify_by` fits every group of the column with at least 20 arrays (at most 10 groups) with the same covariates; covariates that do not vary within a group are left out of it. The estimates are combined by an inverse-variance fixed-effect meta-analysis, with Cochran's Q and I squared for differences between the groups (Cochran 1954, Higgins et al. 2003). With `--ewas_correction bacon`, bias and inflation are corrected in every group before they are combined. The regions and the enrichment use the main model, not the meta-analysis.
+- `dose` tests the hits against a numeric measure among the arrays outside the reference group, with the covariates of the model. It needs at least 20 such arrays and does not use `block`. The hits were chosen with the same arrays, so it shows whether the association follows the measure; it is not a replication.
 - Cell-type-specific association (not with `--skip_cell_ewas`): every model with a binary or continuous trait and blood cell fractions is also fitted with the CellDMC design of EpiDISH (Zheng et al. 2018). Beta values are modelled on the six cell lineages, the trait times each lineage and the other covariates of the model, without an intercept. Each interaction asks whether the trait changes methylation within one lineage, which separates a change inside a cell type from a shift in cell composition. The estimates equal those of CellDMC's per-CpG linear model; the pipeline fits all CpGs at once with limma (with the model's `block`, if any) and tests each interaction with an ordinary t-test, with FDR within each lineage. Lineages with a median fraction below 5% or a genomic lambda above 1.3 are marked unreliable and left out of the report's plots and top tables: with small fractions the interaction estimate is unstable and can give thousands of false hits. The results are only as good as the cell fractions. To change the limits, add `--min_cell_fraction` and `--max_cell_lambda` to the `ext.args` of `EWAS_LIMMA` in a custom config (keeping the arguments of `conf/modules.config`), for example `--min_cell_fraction 0.03 --max_cell_lambda 1.5`.
+
+### What is known about the hits
+
+The hits of every model are compared with other sources, on the statistics of `--ewas_correction`:
+
+- **CpGs of clocks, scores and known traits**: Fisher's exact test of the hits among the CpGs of every clock and DNA methylation score, against all tested CpGs. `--cpg_sets` adds other sets, for example the CpGs of published traits from the [EWAS Catalog](https://www.ewascatalog.org) (Battram et al. 2022). The report says when hits are CpGs of the smoking score and no covariate of the model names smoking.
+- **An external association study** (`--external_ewas`): the direction of the hits, the correlation of z and the replication of the hits of the external study. An external hit is replicated when it has the same direction and FDR < 0.05, with the FDR over the external hits only. Neighbouring CpGs are correlated, so the sign tests are optimistic. Arrays that are in both studies make the agreement meaningless.
+- **Gene expression** (`--eqtm`): genes whose expression goes with the methylation of a hit in a published table, and the share of pairs with a negative effect.
+
+| Parameter           | Default | Meaning                                                                                                                                       |
+| ------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--external_ewas`   | none    | Table with `cpg` and `effect` or `z`; `p` and `label` (several studies in one table) are optional                                             |
+| `--external_ewas_p` | `9e-8`  | CpGs of the external study below this P are its hits. Use `1` for a table that lists only published hits. Without P and z, every CpG is a hit |
+| `--cpg_sets`        | none    | GMT file (set, description, CpGs) or a table with `set` and `cpg`                                                                             |
+| `--eqtm`            | none    | Table with `cpg` and `gene`; `effect`, `p` and `cistrans` are optional, and only cis pairs are kept when `cistrans` is there                  |
+| `--eqtm_p`          | `1e-5`  | Keep pairs with a smaller P                                                                                                                   |
+
+CpG names can be from the 450K, EPIC v1 or EPIC v2 array. The pipeline ships none of these tables; check the terms of use of a resource before you share results.
 
 ## Differentially methylated regions
 

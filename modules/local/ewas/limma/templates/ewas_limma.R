@@ -20,6 +20,14 @@
 #      or its genomic lambda is above --max_cell_lambda (1.3): with a small
 #      fraction, the interaction estimate is unstable and can give thousands of
 #      false hits, even for traits without a hit in the main model
+#   7. Methylation of the top CpGs by trait group (quantiles only, no single array)
+#   8. On request of the model:
+#      sensitivity: the same arrays without the cell fractions (no_cells), or with
+#        the twelve cent12CT cell types (cells12), against the main model
+#      stratify_by: one fit per stratum and an inverse-variance fixed-effect
+#        meta-analysis with Cochran's Q and I squared
+#      dose: the hits against a continuous measure among the arrays outside the
+#        reference group
 # Token expansion: @cells = cc_CD4T, cc_CD8T, cc_B, cc_NK, cc_Mono (granulocytes
 # as reference); @ctrlpcs = the kept control-probe PCs (ctrlpc1..k); @technical =
 # plate, sentrix_row; @sex = predicted_sex; @smoking = dnam_smoking (McCartney et al. 2018);
@@ -37,7 +45,7 @@ ctrl_file <- "${ctrl_pcs}"
 ancestry_file <- "${ancestry_pcs}"
 scores_file <- "${dnam_scores}"
 
-defaults <- list(p_epigenome_wide = "9e-8", p_suggestive = "1e-5", fdr = "0.05", n_top = "1000", block_cpgs = "50000", cell_ewas = "true", min_cell_fraction = "0.05", max_cell_lambda = "1.3", cells = "cent12ct", outlier_iqr = "0", correction = "bacon")
+defaults <- list(p_epigenome_wide = "9e-8", p_suggestive = "1e-5", fdr = "0.05", n_top = "1000", block_cpgs = "50000", cell_ewas = "true", min_cell_fraction = "0.05", max_cell_lambda = "1.3", cells = "cent12ct", outlier_iqr = "0", correction = "bacon", n_top_values = "8", min_stratum_n = "20")
 parse_args <- function(x, defaults) {
     tokens <- strsplit(trimws(x), "[[:space:]]+")[[1]]
     tokens <- tokens[nzchar(tokens)]
@@ -100,6 +108,8 @@ if (nzchar(cells_file)) {
     }
     lineages <- grep("^lineage_", names(cells), value = TRUE)
     join(setnames(cells[, c("sample", lineages), with = FALSE], lineages, sub("^lineage_", "cc_", lineages)))
+    cent12 <- grep("^cent12_", names(cells), value = TRUE)
+    if (length(cent12) > 0) join(cells[, c("sample", cent12), with = FALSE])
 }
 if (nzchar(ctrl_file)) {
     ctrl <- read_table(ctrl_file)
@@ -143,7 +153,7 @@ covariate_names <- unique(unlist(lapply(as.character(unlist(model[["covariates"]
 trait <- model[["trait"]]
 block <- if (is.null(model[["block"]])) NULL else model[["block"]]
 needed <- unique(c(trait, covariate_names, block))
-absent <- setdiff(needed, names(covariates))
+absent <- setdiff(c(needed, model[["stratify_by"]], model[["dose"]]), names(covariates))
 if (length(absent) > 0) stop("Model '", model[["name"]], "' uses columns without data: ", paste(absent, collapse = ", "))
 
 # Subset, then complete cases; record why arrays are dropped
@@ -174,6 +184,7 @@ rownames(data) <- data[["sample"]]
 report <- list(model = model[["name"]], trait = trait, trait_type = model[["trait_type"]], n = n,
                 n_dropped = sum(!keep), covariates = covariate_names, block = block)
 characteristics <- data.table(variable = character(), level = character(), p_value = numeric())
+top_values <- data.table(contrast = character(), cpg_id = character(), group = character())
 empty_cells <- data.table(cpg_id = character(), chr = character(), pos = integer(), gene = character(), contrast = character(), cell = character(),
                           estimate = numeric(), se = numeric(), t = numeric(), p_value = numeric(), fdr = numeric(), lineage_status = character())
 # fwrite leaves a header-only .gz without its gzip trailer: write those through a connection
@@ -190,6 +201,7 @@ write_outputs <- function(stats, top, design_check, status, cells = empty_cells)
     fwrite(top, paste0(prefix, "_top.tsv"), sep = "\\t", na = "")
     fwrite(design_check, paste0(prefix, "_design_check.tsv"), sep = "\\t", na = "")
     fwrite(characteristics, paste0(prefix, "_characteristics.tsv"), sep = "\\t", na = "")
+    fwrite(top_values, paste0(prefix, "_top_values.tsv"), sep = "\\t", na = "")
     # bias and inflation of every contrast, for the region calling
     bacon_values <- lapply(report[["contrasts"]], function(x) list(bias = x[["bacon_bias"]], inflation = x[["bacon_inflation"]]))
     write_json(list(model = model, covariates = covariate_names, n = n, dropped = dropped, bacon = bacon_values),
@@ -337,31 +349,36 @@ if (!is.null(block)) {
 }
 fit_m <- lmFit(mvalue, design, block = if (is.null(block)) NULL else data[[block]], correlation = correlation)
 fit_b <- lmFit(beta, design, block = if (is.null(block)) NULL else data[[block]], correlation = correlation)
-trait_columns <- grep(paste0("^`?", trait, "`?"), colnames(design), value = TRUE)
-if (model[["trait_type"]] == "categorical" && !is.null(model[["contrasts"]])) {
-    level_of <- function(level) {
-        column <- paste0("`", trait, "`", level)
-        if (column %in% colnames(design)) column else if (paste0(trait, level) %in% colnames(design)) paste0(trait, level) else NA
-    }
-    contrasts <- lapply(as.character(unlist(model[["contrasts"]])), function(contrast) {
-        parts <- strsplit(contrast, "-", fixed = TRUE)[[1]]
-        vector <- setNames(rep(0, ncol(design)), colnames(design))
-        for (i in 1:2) {
-            if (parts[i] == as.character(model[["reference"]])) next
-            column <- level_of(parts[i])
-            if (is.na(column)) stop("Model '", model[["name"]], "': contrast level ", parts[i], " is not a level of ", trait)
-            vector[column] <- if (i == 1) 1 else -1
+# One column per contrast of the trait, for any design of this model
+contrasts_of <- function(design) {
+    if (model[["trait_type"]] == "categorical" && !is.null(model[["contrasts"]])) {
+        level_of <- function(level) {
+            column <- paste0("`", trait, "`", level)
+            if (column %in% colnames(design)) column else if (paste0(trait, level) %in% colnames(design)) paste0(trait, level) else NA
         }
-        vector
-    })
-    contrast_matrix <- do.call(cbind, contrasts)
-    colnames(contrast_matrix) <- as.character(unlist(model[["contrasts"]]))
-} else {
-    contrast_matrix <- diag(ncol(design))[, match(trait_columns, colnames(design)), drop = FALSE]
-    rownames(contrast_matrix) <- colnames(design)
-    colnames(contrast_matrix) <- if (model[["trait_type"]] == "continuous") trait
-                                 else paste0(sub(paste0("^`?", trait, "`?"), "", trait_columns), "-", model[["reference"]])
+        contrasts <- lapply(as.character(unlist(model[["contrasts"]])), function(contrast) {
+            parts <- strsplit(contrast, "-", fixed = TRUE)[[1]]
+            vector <- setNames(rep(0, ncol(design)), colnames(design))
+            for (i in 1:2) {
+                if (parts[i] == as.character(model[["reference"]])) next
+                column <- level_of(parts[i])
+                if (is.na(column)) stop("Model '", model[["name"]], "': contrast level ", parts[i], " is not a level of ", trait)
+                vector[column] <- if (i == 1) 1 else -1
+            }
+            vector
+        })
+        contrast_matrix <- do.call(cbind, contrasts)
+        colnames(contrast_matrix) <- as.character(unlist(model[["contrasts"]]))
+    } else {
+        trait_columns <- grep(paste0("^`?", trait, "`?"), colnames(design), value = TRUE)
+        contrast_matrix <- diag(ncol(design))[, match(trait_columns, colnames(design)), drop = FALSE]
+        rownames(contrast_matrix) <- colnames(design)
+        colnames(contrast_matrix) <- if (model[["trait_type"]] == "continuous") trait
+                                     else paste0(sub(paste0("^`?", trait, "`?"), "", trait_columns), "-", model[["reference"]])
+    }
+    contrast_matrix
 }
+contrast_matrix <- contrasts_of(design)
 fit_m <- eBayes(contrasts.fit(fit_m, contrast_matrix), trend = TRUE, robust = TRUE)
 fit_b <- contrasts.fit(fit_b, contrast_matrix)
 
@@ -484,4 +501,219 @@ if (nrow(cells_table) > 0) {
         status = x[["lineage_status"]][1],
         top_cpg = x[["cpg_id"]][1], top_p = x[["p_value"]][1], top_estimate = x[["estimate"]][1]))
 }
+# Methylation of the top CpGs by group: quantiles of at least 10 arrays, so that no
+# single array can be read from them. A continuous trait is cut into up to five
+# groups of equal size.
+if (model[["trait_type"]] == "continuous") {
+    n_groups <- max(2, min(5, n %/% 10))
+    value_group <- cut(rank(data[[trait]], ties.method = "average"), quantile(seq_len(n), seq(0, 1, length.out = n_groups + 1)), include.lowest = TRUE, labels = FALSE)
+    value_labels <- paste("group", seq_len(n_groups), "of", n_groups)
+} else {
+    value_group <- as.integer(data[[trait]])
+    value_labels <- levels(data[[trait]])
+}
+top_values <- rbindlist(lapply(names(tops), function(contrast) {
+    rbindlist(lapply(head(tops[[contrast]][["cpg_id"]], as.integer(opts[["n_top_values"]])), function(cpg) {
+        rbindlist(lapply(seq_along(value_labels), function(g) {
+            use <- which(value_group == g & !is.na(beta[cpg, ]))
+            if (length(use) < 10) return(NULL)
+            q <- quantile(beta[cpg, use], c(0.1, 0.25, 0.5, 0.75, 0.9), names = FALSE)
+            data.table(contrast = contrast, cpg_id = cpg, group = value_labels[g], group_order = g, n = length(use),
+                       trait_mean = if (model[["trait_type"]] == "continuous") signif(mean(data[[trait]][use]), 4) else NA_real_,
+                       q10 = round(q[1], 4), q25 = round(q[2], 4), median = round(q[3], 4), q75 = round(q[4], 4), q90 = round(q[5], 4))
+        }))
+    }))
+}))
+
+# A fit of the same trait on some of the arrays or with other covariates. Returns a
+# note instead when the design cannot be fitted. P-values are corrected like those
+# of the main model (--correction).
+refit <- function(rows, covariate_columns) {
+    part <- data[rows, , drop = FALSE]
+    covariate_columns <- covariate_columns[vapply(covariate_columns, function(column) length(unique(part[[column]])) > 1, logical(1))]
+    for (column in covariate_columns) if (is.factor(part[[column]])) part[[column]] <- droplevels(part[[column]])
+    if (is.factor(part[[trait]])) {
+        if (any(table(part[[trait]]) < 5)) return(list(note = "not tested: fewer than 5 arrays in a trait group"))
+    } else if (length(unique(part[[trait]])) < 3) return(list(note = "not tested: the trait does not vary"))
+    part_design <- model.matrix(as.formula(paste("~", paste0("`", c(trait, covariate_columns), "`", collapse = " + "))), data = part)
+    if (qr(part_design)[["rank"]] < ncol(part_design)) return(list(note = "not tested: confounded covariates"))
+    if (nrow(part) - ncol(part_design) < 10) return(list(note = sprintf("not tested: %d arrays for %d design columns", nrow(part), ncol(part_design))))
+    fit <- function(values) contrasts.fit(lmFit(values[, rows, drop = FALSE], part_design, block = if (is.null(block)) NULL else part[[block]], correlation = correlation),
+                                          contrasts_of(part_design))
+    m <- eBayes(fit(mvalue), trend = TRUE, robust = TRUE)
+    b <- fit(beta)
+    contrasts <- lapply(seq_len(ncol(m[["coefficients"]])), function(k) {
+        t_stat <- m[["t"]][, k]
+        z <- -sign(t_stat) * qnorm(pt(-abs(t_stat), m[["df.total"]], log.p = TRUE), log.p = TRUE)
+        effect <- m[["coefficients"]][, k]
+        # the standard error that gives this z: normal instead of t quantiles, for the meta-analysis
+        se <- ifelse(abs(z) > 1e-6, effect / z, m[["stdev.unscaled"]][, k] * sqrt(m[["s2.post"]]))
+        lambda <- genomic_lambda(2 * pnorm(-abs(z)))
+        if (opts[["correction"]] == "bacon") {
+            bc <- bacon(teststatistics = z, na.exclude = TRUE)
+            effect <- effect - as.numeric(bias(bc)) * se
+            se <- se * as.numeric(inflation(bc))
+            z <- effect / se
+        }
+        p <- 2 * pnorm(-abs(z))
+        list(t = t_stat, z = z, effect = effect, se = se, delta_beta = b[["coefficients"]][, k], p = p, fdr = p.adjust(p, "BH"), lambda = lambda)
+    })
+    names(contrasts) <- colnames(m[["coefficients"]])
+    list(note = "tested", n = nrow(part), covariates = covariate_columns, contrasts = contrasts)
+}
+main_of <- function(contrast) {
+    table <- stats[[contrast]][match(rownames(mvalue), cpg_id)]
+    list(t = table[["t"]], fdr = table[[if (opts[["correction"]] == "bacon") "fdr_bacon" else "fdr"]], delta_beta = table[["delta_beta"]])
+}
+
+# Sensitivity to the cell composition
+sensitivity_rows <- list()
+sensitivity_cpgs <- list()
+for (variant in as.character(unlist(model[["sensitivity"]]))) {
+    without_cells <- setdiff(used_covariates, grep("^(cc|cent12)_", used_covariates, value = TRUE))
+    cent12 <- setdiff(grep("^cent12_", names(data), value = TRUE), "cent12_Neu")
+    variant_covariates <- if (variant == "no_cells") without_cells else c(without_cells, cent12)
+    same <- setequal(variant_covariates, used_covariates)
+    result <- if (same) list(note = "not tested: the model holds no cell fractions")
+              else if (variant == "cells12" && (length(cent12) == 0 || anyNA(data[, cent12]))) list(note = "not tested: no cent12CT fractions")
+              else refit(seq_len(n), variant_covariates)
+    for (contrast in names(stats)) {
+        main <- main_of(contrast)
+        hits <- which(main[["fdr"]] < fdr_level)
+        row <- data.table(contrast = contrast, variant = variant, note = result[["note"]], n = n, hits_main = length(hits))
+        if (result[["note"]] == "tested") {
+            other <- result[["contrasts"]][[contrast]]
+            other_hit <- !is.na(other[["fdr"]]) & other[["fdr"]] < fdr_level
+            agree <- sign(other[["effect"]]) == sign(main[["t"]])
+            row[, `:=`(hits_variant = sum(other_hit), hits_kept = sum(other_hit[hits] & agree[hits]),
+                       share_kept = if (length(hits) > 0) round(mean(other_hit[hits] & agree[hits]), 4) else NA_real_,
+                       share_same_direction = if (length(hits) > 0) round(mean(agree[hits], na.rm = TRUE), 4) else NA_real_,
+                       median_effect_ratio = if (length(hits) > 0) round(median(other[["delta_beta"]][hits] / main[["delta_beta"]][hits], na.rm = TRUE), 4) else NA_real_,
+                       r_t = round(cor(main[["t"]], other[["t"]], use = "complete.obs"), 4),
+                       lambda = round(other[["lambda"]], 4))]
+            main_hit <- seq_along(other_hit) %in% hits
+            shown <- which(main_hit | other_hit | seq_along(other_hit) %% 100 == 0)
+            sensitivity_cpgs[[paste(variant, contrast)]] <- data.table(contrast = contrast, variant = variant, cpg_id = rownames(mvalue)[shown], t_main = signif(main[["t"]][shown], 4),
+                t_variant = signif(other[["t"]][shown], 4),
+                hit = fifelse(main_hit[shown], fifelse(other_hit[shown], "both", "main model only"), fifelse(other_hit[shown], "variant only", "neither")))
+        }
+        sensitivity_rows[[paste(variant, contrast)]] <- row
+    }
+}
+if (length(sensitivity_rows) > 0) {
+    fwrite(rbindlist(sensitivity_rows, fill = TRUE), paste0(prefix, "_sensitivity.tsv"), sep = "\\t", na = "")
+    if (length(sensitivity_cpgs) > 0) write_gz(rbindlist(sensitivity_cpgs), paste0(prefix, "_sensitivity_cpgs.tsv.gz"))
+}
+
+# One fit per stratum, combined by an inverse-variance fixed-effect meta-analysis
+if (!is.null(model[["stratify_by"]])) {
+    strata_values <- as.character(data[[model[["stratify_by"]]]])
+    strata <- sort(unique(strata_values[!is.na(strata_values)]))
+    if (length(strata) > 10) stop("Model '", model[["name"]], "': stratify_by column ", model[["stratify_by"]], " has ", length(strata), " values; at most 10 strata are fitted")
+    fits <- setNames(lapply(strata, function(stratum) {
+        rows <- which(strata_values == stratum)
+        if (length(rows) < as.integer(opts[["min_stratum_n"]])) return(list(note = sprintf("not tested: fewer than %s arrays", opts[["min_stratum_n"]])))
+        refit(rows, setdiff(used_covariates, model[["stratify_by"]]))
+    }), strata)
+    fitted <- strata[vapply(fits, function(x) x[["note"]] == "tested", logical(1))]
+    dir.create("strata", showWarnings = FALSE)
+    for (stratum in fitted) for (contrast in names(stats)) {
+        x <- fits[[stratum]][["contrasts"]][[contrast]]
+        rows <- which(strata_values == stratum)
+        file <- gsub("[^A-Za-z0-9_.-]+", "_", paste0(prefix, "_", stratum, if (length(stats) > 1) paste0("_", contrast)))
+        write_gz(data.table(cpg_id = rownames(mvalue), effect = signif(x[["effect"]], 5), se = signif(x[["se"]], 5), p_value = signif(x[["p"]], 5),
+                            delta_beta = signif(x[["delta_beta"]], 5), n = rowSums(!is.na(mvalue[, rows, drop = FALSE]))), file.path("strata", paste0(file, ".tsv.gz")))
+    }
+    strata_rows <- list()
+    meta_rows <- list()
+    forest_rows <- list()
+    for (contrast in names(stats)) {
+        for (stratum in strata) {
+            x <- fits[[stratum]]
+            k <- sum(strata_values == stratum, na.rm = TRUE)
+            tested <- x[["note"]] == "tested"
+            strata_rows[[paste(contrast, stratum)]] <- data.table(contrast = contrast, stratum = stratum, arrays = if (k < 5) "<5" else as.character(k), note = x[["note"]],
+                lambda = if (tested) round(x[["contrasts"]][[contrast]][["lambda"]], 4) else NA_real_,
+                hits = if (tested) sum(x[["contrasts"]][[contrast]][["fdr"]] < fdr_level, na.rm = TRUE) else NA_integer_)
+        }
+        if (length(fitted) < 2) next
+        column <- function(name) vapply(fitted, function(s) fits[[s]][["contrasts"]][[contrast]][[name]], numeric(nrow(mvalue)))
+        effect <- column("effect")
+        se <- column("se")
+        weight <- 1 / se^2
+        weight[!is.finite(weight) | is.na(effect)] <- 0
+        effect[weight == 0] <- 0
+        k <- rowSums(weight > 0)
+        total <- rowSums(weight)
+        combined <- rowSums(weight * effect) / total
+        combined_se <- 1 / sqrt(total)
+        q <- rowSums(weight * (effect - combined)^2)
+        delta <- column("delta_beta")
+        delta[weight == 0] <- 0
+        p <- 2 * pnorm(-abs(combined / combined_se))
+        p[k < 2] <- NA
+        signs <- ifelse(weight == 0, "?", ifelse(effect > 0, "+", "-"))
+        main <- main_of(contrast)
+        meta <- data.table(annotation[, .(cpg_id, chr, pos, gene)], contrast = contrast, strata = k, effect = signif(combined, 5), se = signif(combined_se, 5),
+                           delta_beta = signif(rowSums(weight * delta) / total, 5), p_value = signif(p, 5), fdr = signif(p.adjust(p, "BH"), 5),
+                           q = signif(q, 5), heterogeneity_p = signif(ifelse(k > 1, pchisq(q, k - 1, lower.tail = FALSE), NA), 5),
+                           i_squared = round(ifelse(k > 1 & q > 0, pmax(0, (q - (k - 1)) / q), 0), 4), direction = do.call(paste0, as.data.frame(signs)), fdr_main = main[["fdr"]])
+        order_p <- order(meta[["p_value"]])
+        top <- head(order_p, 12)
+        forest_rows[[contrast]] <- rbindlist(c(
+            lapply(fitted, function(s) {
+                x <- fits[[s]][["contrasts"]][[contrast]]
+                data.table(contrast = contrast, cpg_id = rownames(mvalue)[top], stratum = s, effect = signif(x[["effect"]][top], 5), se = signif(x[["se"]][top], 5))
+            }),
+            list(data.table(contrast = contrast, cpg_id = rownames(mvalue)[top], stratum = "all strata", effect = signif(combined[top], 5), se = signif(combined_se[top], 5)))))
+        meta_rows[[contrast]] <- meta[order_p]
+        strata_rows[[paste(contrast, "meta")]] <- data.table(contrast = contrast, stratum = "all strata", arrays = as.character(sum(vapply(fitted, function(s) fits[[s]][["n"]], numeric(1)))),
+            note = "meta-analysis", lambda = round(genomic_lambda(p), 4), hits = sum(meta[["fdr"]] < fdr_level, na.rm = TRUE))
+    }
+    fwrite(rbindlist(strata_rows, fill = TRUE), paste0(prefix, "_strata.tsv"), sep = "\\t", na = "")
+    if (length(meta_rows) > 0) {
+        write_gz(rbindlist(meta_rows), paste0(prefix, "_meta.tsv.gz"))
+        fwrite(rbindlist(forest_rows), paste0(prefix, "_strata_top.tsv"), sep = "\\t", na = "")
+    }
+}
+
+# The hits against a continuous measure (per SD) among the arrays outside the reference group
+if (!is.null(model[["dose"]])) {
+    dose_values <- suppressWarnings(as.numeric(as.character(data[[model[["dose"]]]])))
+    if (all(is.na(dose_values))) stop("Model '", model[["name"]], "': dose column ", model[["dose"]], " has no numeric value")
+    dose_rows <- lapply(names(stats), function(contrast) {
+        # of a contrast A-B, the arrays of A; the group itself when A is the reference
+        level <- if (model[["trait_type"]] == "categorical" && !is.null(model[["contrasts"]])) strsplit(contrast, "-", fixed = TRUE)[[1]][1]
+                 else sub(paste0("-", model[["reference"]], "\$"), "", contrast)
+        rows <- which(as.character(data[[trait]]) == level & !is.na(dose_values))
+        main <- main_of(contrast)
+        hits <- which(main[["fdr"]] < fdr_level)
+        note <- if (length(hits) == 0) "not tested: no hits"
+                else if (length(rows) < as.integer(opts[["min_stratum_n"]])) sprintf("not tested: fewer than %s arrays with the measure", opts[["min_stratum_n"]])
+                else if (length(unique(dose_values[rows])) < 3) "not tested: the measure does not vary" else "tested"
+        report[["dose"]][[contrast]] <<- list(note = note, arrays = if (length(rows) < 5) "<5" else as.character(length(rows)), hits = length(hits))
+        if (note != "tested") return(NULL)
+        part <- data[rows, , drop = FALSE]
+        part[["dose_sd"]] <- as.numeric(scale(dose_values[rows]))
+        kept <- used_covariates[vapply(used_covariates, function(column) length(unique(part[[column]])) > 1, logical(1))]
+        for (column in kept) if (is.factor(part[[column]])) part[[column]] <- droplevels(part[[column]])
+        kept <- setdiff(kept, model[["dose"]])
+        dose_design <- model.matrix(as.formula(paste("~", paste0("`", c("dose_sd", kept), "`", collapse = " + "))), data = part)
+        if (qr(dose_design)[["rank"]] < ncol(dose_design) || nrow(part) - ncol(dose_design) < 10) {
+            report[["dose"]][[contrast]][["note"]] <<- "not tested: too few arrays for the covariates"
+            return(NULL)
+        }
+        fit_dose <- lmFit(mvalue[hits, rows, drop = FALSE], dose_design)
+        fit_dose_beta <- lmFit(beta[hits, rows, drop = FALSE], dose_design)
+        se <- fit_dose[["stdev.unscaled"]][, 2] * fit_dose[["sigma"]]
+        p <- 2 * pt(-abs(fit_dose[["coefficients"]][, 2] / se), fit_dose[["df.residual"]])
+        data.table(annotation[hits, .(cpg_id, gene)], contrast = contrast, n = length(rows), effect_per_sd = signif(fit_dose[["coefficients"]][, 2], 5), se = signif(se, 5),
+                   delta_beta_per_sd = signif(fit_dose_beta[["coefficients"]][, 2], 5), p_value = signif(p, 5), fdr = signif(p.adjust(p, "BH"), 5),
+                   delta_beta_trait = main[["delta_beta"]][hits], same_direction = sign(fit_dose[["coefficients"]][, 2]) == sign(main[["t"]][hits]))[order(p_value)]
+    })
+    dose_table <- rbindlist(dose_rows)
+    if (nrow(dose_table) == 0) dose_table <- data.table(cpg_id = character(), gene = character(), contrast = character())
+    fwrite(dose_table, paste0(prefix, "_dose.tsv"), sep = "\\t", na = "")
+}
+
 write_outputs(rbindlist(stats), rbindlist(tops), design_check, "tested", cells_table)

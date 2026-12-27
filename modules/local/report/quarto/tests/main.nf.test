@@ -54,6 +54,10 @@ nextflow_process {
                           'Cell types', 'cell-type-specific hits per lineage', 'with higher methylation and the smallest P', 'with lower methylation and the smallest P',
                           'Figure 1.', 'CpGs with higher and lower methylation', 'volcano plot', 'genomic context of the hits', 'binomial test of the balance',
                           'characteristics of the arrays', 'Overlap and agreement of every pair', 'follows the trait'].every { section -> html.contains(section) } },
+                // the options of a model, the supplied tables and the lookups of the hits
+                { assert ['Methylation of the top CpGs', 'CpGs of clocks, scores and known traits', '8 of the 20 hits (40.0%) are CpGs of the smoking score', 'External association study', 'replication of the external hits',
+                          'Expression of nearby genes', 'EXPR05', 'Sensitivity to the cell composition', 'Without cell fractions', 'Strata', 'the top CpGs of the meta-analysis in every stratum', 'heterogeneity between the strata',
+                          'Dose response', 'dose response of the hits', 'transcription factor binding sites of the hits, by direction', 'cis-meQTL', 'SE (M)'].every { section -> html.contains(section) } },
                 // UpSet plots: filter reasons, shared clock CpGs, flagged clock CpGs, missing phenotypes and model variables, shared hits
                 { assert ['Reasons for removing probes.', 'CpGs shared between the clocks and scores.', 'Clock CpGs with a SNP, removed by the probe filter or associated.',
                           'Arrays with missing phenotypes.', 'score: arrays left out, by missing variable.', 'Hits shared between the model contrasts.',

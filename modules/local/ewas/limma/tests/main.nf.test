@@ -250,6 +250,63 @@ nextflow_process {
         }
     }
 
+    test("sensitivity, strata and dose response") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'options' ],
+                    file("$testData/model_options.json", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/phenotypes_dose.tsv", checkIfExists: true),
+                    file("$testData/cell_fractions_12.tsv", checkIfExists: true),
+                    [],
+                    [],
+                    []
+                ]
+                """
+            }
+        }
+
+        then {
+            def table = { lines -> def t = lines.collect { line -> line.split('\t', -1) as List }
+                t.drop(1).collect { values -> [t[0], values].transpose().collectEntries() } }
+            def planted = (21..40).collect { i -> String.format('cg%08d', i) }
+            def sensitivity = table(path(process.out.sensitivity[0][1].find { f -> f.endsWith('_sensitivity.tsv') }).readLines())
+            def strata = table(path(process.out.strata[0][1].find { f -> f.endsWith('_strata.tsv') }).readLines())
+            def meta = table(path(process.out.meta_analysis[0][1]).linesGzip)
+            def heterogeneous = meta.count { row -> (row.heterogeneity_p as double) < 0.05 } / meta.size()
+            def unrelated = meta.findAll { row -> !(row.cpg_id in planted) && (row.cpg_id.substring(2) as int) > 40 }
+            def falsePositives = unrelated.count { row -> (row.p_value as double) < 0.05 } / unrelated.size()
+            def dose = table(path(process.out.dose[0][1]).readLines())
+            def values = table(path(process.out.top_values[0][1]).readLines())
+            assertAll(
+                { assert process.success },
+                // the fractions are random, so the planted CpGs stay in both variants with the same effect
+                { assert sensitivity.collect { row -> row.variant } == ['no_cells', 'cells12'] && sensitivity.every { row -> row.note == 'tested' } },
+                { assert sensitivity.every { row -> (row.hits_main as int) >= 18 && (row.share_same_direction as double) == 1 } },
+                { assert (sensitivity[0].share_kept as double) > 0.9 && Math.abs((sensitivity[0].median_effect_ratio as double) - 1) < 0.15 },
+                // two strata of 20 arrays; the meta-analysis finds the planted CpGs with one direction
+                { assert strata.collect { row -> row.stratum } == ['female', 'male', 'all strata'] && strata.every { row -> row.note in ['tested', 'meta-analysis'] } },
+                { assert meta.size() == 2000 && meta.take(12).every { row -> row.cpg_id in planted && row.direction == '++' && (row.fdr as double) < 0.05 } },
+                { assert falsePositives > 0.03 && falsePositives < 0.08 },
+                // no difference between the strata was planted
+                { assert heterogeneous > 0.02 && heterogeneous < 0.09 },
+                { assert process.out.strata_stats[0][1].size() == 2 },
+                // pack-years follow CpGs 21-25 among the smokers
+                { assert dose.take(2).every { row -> row.cpg_id in planted.take(5) && (row.p_value as double) < 0.01 } },
+                { assert dose.findAll { row -> row.cpg_id in planted.take(5) }.every { row -> row.same_direction == 'TRUE' } && dose.every { row -> row.n == '20' } },
+                // quantiles of the two groups for the top eight CpGs
+                { assert values.size() == 16 && values.every { row -> (row.n as int) >= 10 } }
+            )
+        }
+    }
+
     test("fewer complete cases than min_n") {
 
         tag "fast"

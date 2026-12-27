@@ -69,6 +69,8 @@ The pipeline is built for the **Infinium MethylationEPIC v2.0 BeadChip** and han
 9. When a models file is given, for every model:
    - [limma](https://bioconductor.org/packages/limma/) on M-values, with effect sizes reported as differences in beta values, and a design check (confounding with plate and Sentrix row, collinearity)
    - bias and inflation control with [bacon](https://bioconductor.org/packages/bacon/)
+   - the hits against the CpGs of the clocks and scores, and optionally CpG sets (`--cpg_sets`), an external study (`--external_ewas`) and gene expression pairs (`--eqtm`)
+   - optional fits with other cell covariates, by stratum with a meta-analysis, and against a dose
    - a study-wide threshold across models from the effective number of independent tests (Meff)
    - differentially methylated regions with [DMRcate](https://bioconductor.org/packages/DMRcate/) and [dmrff](https://github.com/perishky/dmrff), and their consensus
    - gene set enrichment with [missMethyl](https://bioconductor.org/packages/missMethyl/): GO, KEGG (downloaded at run time) and MSigDB collections

@@ -569,6 +569,50 @@
                     "help_text": "Used in the same way by the summary, the report, the regions and the enrichment. The table of every CpG has both versions. The cell-type-specific tests are not corrected.",
                     "fa_icon": "fas fa-balance-scale-right"
                 },
+                "external_ewas": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.(csv|tsv|txt)(\\.gz)?$",
+                    "description": "Optional table of an external association study, to compare with the association models (CSV or TSV, may be gzipped).",
+                    "help_text": "Needs a `cpg` column (450K, EPIC v1 or EPIC v2 names) and `effect` or `z`; `p` and `label` (several studies in one table) are used when present. Gives the share of hits with the same direction, the correlation of z and the replication of the external hits.",
+                    "fa_icon": "fas fa-file-csv"
+                },
+                "external_ewas_p": {
+                    "type": "number",
+                    "default": 9e-8,
+                    "exclusiveMinimum": 0,
+                    "maximum": 1,
+                    "description": "CpGs of the external study with a P below this value are its hits, which the models are tested to replicate.",
+                    "help_text": "Set it to 1 when the table lists only published hits. Without a P or z column, every CpG of the table is a hit.",
+                    "fa_icon": "fas fa-filter"
+                },
+                "cpg_sets": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.(csv|tsv|txt|gmt)(\\.gz)?$",
+                    "description": "Optional CpG sets to test the association hits for overlap with, for example the CpGs of published traits.",
+                    "help_text": "A GMT file (set, description, CpGs) or a table with the columns `set` and `cpg`. The CpGs of the clocks and of the DNA methylation scores are always tested.",
+                    "fa_icon": "fas fa-layer-group"
+                },
+                "eqtm": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.(csv|tsv|txt)(\\.gz)?$",
+                    "description": "Optional table of CpGs whose methylation goes with the expression of a gene (eQTM; CSV or TSV, may be gzipped).",
+                    "help_text": "Needs the columns `cpg` and `gene`; `effect` (of methylation on expression), `p` and `cistrans` (cis pairs are kept) are used when present. The pipeline ships no such table.",
+                    "fa_icon": "fas fa-file-csv"
+                },
+                "eqtm_p": {
+                    "type": "number",
+                    "default": 1e-5,
+                    "exclusiveMinimum": 0,
+                    "maximum": 1,
+                    "description": "Keep pairs of `--eqtm` with a P below this value (when the table has a `p` column).",
+                    "fa_icon": "fas fa-filter"
+                },
                 "skip_cell_ewas": {
                     "type": "boolean",
                     "description": "Skip the cell-type-specific association of every model.",

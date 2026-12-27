@@ -18,6 +18,21 @@
                         "ewas_score_cells.tsv.gz:md5,d41d8cd98f00b204e9800998ecf8427e"
                     ]
                 ],
+                "10": [
+                    
+                ],
+                "11": [
+                    
+                ],
+                "12": [
+                    
+                ],
+                "13": [
+                    
+                ],
+                "14": [
+                    "versions.yml:md5,c844c3649cf66be3426d50d9a5bc8b27"
+                ],
                 "2": [
                     [
                         {
@@ -67,7 +82,15 @@
                     ]
                 ],
                 "8": [
-                    "versions.yml:md5,c844c3649cf66be3426d50d9a5bc8b27"
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "ewas_score_top_values.tsv:md5,c4fc1d98a88e2f569291b504147899a9"
+                    ]
+                ],
+                "9": [
+                    
                 ],
                 "cells": [
                     [
@@ -93,6 +116,12 @@
                         "ewas_score_design_check.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
                     ]
                 ],
+                "dose": [
+                    
+                ],
+                "meta_analysis": [
+                    
+                ],
                 "missing": [
                     [
                         {
@@ -109,6 +138,9 @@
                         "ewas_score_resolved.json:md5,8a80554c91d9fca8acb82f023de02f11"
                     ]
                 ],
+                "sensitivity": [
+                    
+                ],
                 "stats": [
                     [
                         {
@@ -116,6 +148,12 @@
                         },
                         "ewas_score_stats.tsv.gz:md5,d41d8cd98f00b204e9800998ecf8427e"
                     ]
+                ],
+                "strata": [
+                    
+                ],
+                "strata_stats": [
+                    
                 ],
                 "summary": [
                     [
@@ -133,12 +171,20 @@
                         "ewas_score_top.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
                     ]
                 ],
+                "top_values": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "ewas_score_top_values.tsv:md5,c4fc1d98a88e2f569291b504147899a9"
+                    ]
+                ],
                 "versions": [
                     "versions.yml:md5,c844c3649cf66be3426d50d9a5bc8b27"
                 ]
             }
         ],
-        "timestamp": "2026-11-25T14:03:30.528195622",
+        "timestamp": "2026-12-27T14:50:52.156696748",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.6"

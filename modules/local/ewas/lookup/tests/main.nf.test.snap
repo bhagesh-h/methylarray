@@ -1,0 +1,196 @@
+{
+    "lookups - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "lookup_score_sets.tsv:md5,f1dcb67ba641ac8bfd3027b851dd0a52"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "lookup_score_external.tsv:md5,c69c2f724f9f279f54639a11315d47fe"
+                    ]
+                ],
+                "2": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "lookup_score_external_cpgs.tsv.gz:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "3": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "lookup_score_eqtm.tsv:md5,5ca8bd05e18b8e6935ca7b7e1066ce20"
+                    ]
+                ],
+                "4": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "lookup_score_eqtm_summary.tsv:md5,2a03797e66cb76e771946fa11bc1a093"
+                    ]
+                ],
+                "5": [
+                    "versions.yml:md5,f03c1f1f52ae410ea849c173c07b4104"
+                ],
+                "eqtm": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "lookup_score_eqtm.tsv:md5,5ca8bd05e18b8e6935ca7b7e1066ce20"
+                    ]
+                ],
+                "eqtm_summary": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "lookup_score_eqtm_summary.tsv:md5,2a03797e66cb76e771946fa11bc1a093"
+                    ]
+                ],
+                "external": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "lookup_score_external.tsv:md5,c69c2f724f9f279f54639a11315d47fe"
+                    ]
+                ],
+                "external_cpgs": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "lookup_score_external_cpgs.tsv.gz:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "sets": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "lookup_score_sets.tsv:md5,f1dcb67ba641ac8bfd3027b851dd0a52"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,f03c1f1f52ae410ea849c173c07b4104"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-27T14:46:46.157096773",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    },
+    "sets, external study and expression pairs": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "lookup_score_sets.tsv:md5,015f1e2a1edb75c0bb00ffa6c9bb388b"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "lookup_score_external.tsv:md5,5afa3c1268f98f72863eab0bf110f573"
+                    ]
+                ],
+                "2": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "lookup_score_external_cpgs.tsv.gz:md5,b3cc8cd00f9f161387e8ed1ba6fa2188"
+                    ]
+                ],
+                "3": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "lookup_score_eqtm.tsv:md5,e97f4ab06cb84489af050c7def74f47a"
+                    ]
+                ],
+                "4": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "lookup_score_eqtm_summary.tsv:md5,bbdb923645343b32992f45d9f695922d"
+                    ]
+                ],
+                "5": [
+                    "versions.yml:md5,df7094dca7daa2067af81dd3e88099c8"
+                ],
+                "eqtm": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "lookup_score_eqtm.tsv:md5,e97f4ab06cb84489af050c7def74f47a"
+                    ]
+                ],
+                "eqtm_summary": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "lookup_score_eqtm_summary.tsv:md5,bbdb923645343b32992f45d9f695922d"
+                    ]
+                ],
+                "external": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "lookup_score_external.tsv:md5,5afa3c1268f98f72863eab0bf110f573"
+                    ]
+                ],
+                "external_cpgs": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "lookup_score_external_cpgs.tsv.gz:md5,b3cc8cd00f9f161387e8ed1ba6fa2188"
+                    ]
+                ],
+                "sets": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "lookup_score_sets.tsv:md5,015f1e2a1edb75c0bb00ffa6c9bb388b"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,df7094dca7daa2067af81dd3e88099c8"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-27T14:47:00.532454696",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    }
+}

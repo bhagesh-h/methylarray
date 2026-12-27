@@ -1385,6 +1385,8 @@ model_smoking_score <- function(model, s) {
     cat(sprintf("\n\nThis model holds the DNA methylation smoking score. %d of the %d CpGs of the score are tested, and %d are hits. The score is made of these CpGs, so holding it removes signal at them, and at CpGs that go with them, even when the trait itself is the cause. Compare with a model that holds recorded smoking.\n\n",
                 uniqueN(on_score[["cpg"]]), length(score_cpgs), uniqueN(on_score[hit == TRUE, cpg])))
 }
+# CpGs with a cis-meQTL in the table of --meqtl
+meqtl_cpg_ids <- if (has("^meqtl_cpgs\\.tsv$")) read(find("^meqtl_cpgs\\.tsv$"))[["cpg_id"]] else NULL
 model_association <- function(s, label) {
     n <- nrow(s)
     print(kable(direction_summary(s, "delta_beta"), caption = paste0(label, ": CpGs at FDR < 0.05 with higher and lower methylation (binomial test of the balance)")))
@@ -1423,8 +1425,10 @@ model_association <- function(s, label) {
                   7, 4.5)
     }
     tabs(panels)
+    if (!is.null(meqtl_cpg_ids)) s[, meqtl := fifelse(sub("_[TB][CO][0-9]+$", "", cpg_id) %in% meqtl_cpg_ids, "yes", "no")]
     top_by_direction(s, "t", c(CpG = "cpg_id", Chr = "chr", Position = "pos", Gene = "gene", `Gene feature` = "gene_group", `CpG island` = "cgi_relation",
-                               `Delta beta` = "delta_beta", t = "t", P = "p_value", FDR = "fdr",
+                               if (!is.null(meqtl_cpg_ids)) c(`cis-meQTL` = "meqtl"),
+                               `Delta beta` = "delta_beta", `Effect (M)` = "logfc_m", `SE (M)` = "se_m", t = "t", P = "p_value", FDR = "fdr",
                                if (corrected) c(`P (before bacon)` = "p_uncorrected") else c(`P (bacon)` = "p_bacon")), label)
 }
 model_context <- function(s, label) {
@@ -1519,6 +1523,196 @@ model_gene_sets <- function(model) {
                     caption = paste0(model, ": ", coll, ", top 10")))
     }
 }
+# Tables that a model has only with its options, or with a supplied table
+model_table <- function(prefix, model, suffix) {
+    file <- file.path(inputs, paste0(prefix, "_", model, suffix))
+    if (!file.exists(file) || file.info(file)[["size"]] == 0) return(NULL)
+    d <- read(file)
+    if (nrow(d) > 0) d else NULL
+}
+# Forest plot of odds ratios: rows in the order of the levels of label. An odds ratio of 0
+# or infinity is drawn at the edge of the panel.
+odds_plot <- function(d, title, subtitle, colour_by = NULL) {
+    edge <- c(0.05, 200)
+    d <- copy(d)[, `:=`(point = pmin(pmax(odds_ratio, edge[1]), edge[2]), low = pmin(pmax(ci_low, edge[1]), edge[2]), high = pmin(pmax(ci_high, edge[1]), edge[2]))]
+    ggplot(d, aes(point, label, colour = query, group = query)) + geom_vline(xintercept = 1, linetype = 2, colour = "grey40") +
+        geom_errorbar(aes(xmin = low, xmax = high), width = 0, linewidth = 0.6, orientation = "y", position = position_dodge(width = 0.6)) +
+        geom_point(aes(shape = fdr < 0.05), size = 2.4, position = position_dodge(width = 0.6)) +
+        scale_x_log10(limits = edge, breaks = c(0.1, 1, 10, 100), labels = c("0.1", "1", "10", "100")) +
+        scale_shape_manual(values = c(`TRUE` = 16, `FALSE` = 1), labels = c(`TRUE` = "FDR < 0.05", `FALSE` = "FDR >= 0.05"), name = NULL, drop = FALSE) +
+        scale_colour_manual(values = c(`All hits` = "grey20", `Higher methylation` = "#b2182b", `Lower methylation` = "#2166ac"), name = NULL) +
+        labs(x = "Odds ratio (log scale)", y = NULL, title = title, subtitle = subtitle)
+}
+model_top_values <- function(model, k, label) {
+    d <- model_table("ewas", model, "_top_values.tsv")
+    if (is.null(d)) return(invisible(NULL))
+    d <- d[contrast == k]
+    if (nrow(d) == 0) return(invisible(NULL))
+    subheading("Methylation of the top CpGs")
+    continuous <- any(!is.na(d[["trait_mean"]]))
+    d[, cpg_id := factor(cpg_id, levels = unique(cpg_id))]
+    d[, x := if (continuous) factor(signif(trait_mean, 3), levels = unique(signif(sort(trait_mean), 3))) else factor(group, levels = unique(group[order(group_order)]))]
+    show_plot(ggplot(d, aes(x, median)) + geom_linerange(aes(ymin = q10, ymax = q90), colour = "grey55", linewidth = 0.5) +
+              geom_linerange(aes(ymin = q25, ymax = q75), colour = "#4c72b0", linewidth = 2.6) + geom_line(aes(group = 1), colour = "#4c72b0", linewidth = 0.4) +
+              geom_point(shape = 21, fill = "white", colour = "black", size = 2) + facet_wrap(~ cpg_id, scales = "free_y", ncol = 4) +
+              theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+              labs(x = if (continuous) "Mean of the trait in the group" else NULL, y = "Beta value", title = paste0(label, ": methylation of the CpGs with the smallest P"),
+                   subtitle = paste0(if (continuous) "The arrays in groups of equal size, by the trait. " else "", "Point: median; thick line: middle half; thin line: 10th to 90th percentile. Not adjusted for the covariates; groups with fewer than 10 arrays are left out.")),
+              10, 5.4)
+}
+model_lookup <- function(model, k, label) {
+    sets <- model_table("lookup", model, "_sets.tsv")
+    if (!is.null(sets)) sets <- sets[contrast == k]
+    if (!is.null(sets) && nrow(sets) > 0) {
+        subheading("CpGs of clocks, scores and known traits")
+        all_hits <- sets[query == "all"]
+        smoking <- all_hits[source == "score" & set == "smoking"]
+        checks <- model_table("ewas", model, "_design_check.tsv")
+        holds_smoking <- !is.null(checks) && "check" %in% names(checks) && any(grepl("smok|pack_?year|cigar", checks[["check"]], ignore.case = TRUE))
+        if (nrow(smoking) == 1 && smoking[["hits_in_set"]] > 0 && !holds_smoking) {
+            cat(sprintf("\n\n%d of the %d hits (%.1f%%) are CpGs of the smoking score, and no covariate of the model names smoking. Smoking may explain part of the association. The score has only %d of the tested CpGs, so other CpGs that follow smoking are not counted.\n\n",
+                        smoking[["hits_in_set"]], smoking[["hits"]], 100 * smoking[["share_of_hits"]], smoking[["set_tested"]]))
+        }
+        # sets without a hit say little one by one: the figure has the sets with a hit
+        shown <- sets[set %in% all_hits[hits_in_set > 0, set]]
+        if (nrow(shown) > 0) {
+            keep <- head(all_hits[hits_in_set > 0][order(p_value), set], 25)
+            shown <- shown[set %in% keep]
+            shown[, label := factor(ifelse(source == "user", set, measure_name(set)), levels = rev(unique(ifelse(source == "user", set, measure_name(set))[order(match(set, keep))])))]
+            shown[, query := factor(query, levels = c("all", "higher", "lower"), labels = c("All hits", "Higher methylation", "Lower methylation"))]
+            show_plot(odds_plot(shown, paste0(label, ": hits among the CpGs of clocks, scores and supplied sets"),
+                                "Fisher's exact test against all tested CpGs, with the 95% confidence interval. Odds ratios outside 0.05 to 200 are drawn at the edge. Sets without a hit are left out."),
+                      9, 1.8 + 0.42 * length(keep))
+        }
+        print(kable(all_hits[order(p_value), .(Source = c(clock = "Clock", score = "Score", user = "Supplied")[source], Set = ifelse(source == "user", set, measure_name(set)), `CpGs tested` = set_tested,
+                                               Hits = hits_in_set, `Share of all hits` = share_of_hits, `Odds ratio` = odds_ratio, P = p_value, FDR = fdr)],
+                    caption = paste0(label, ": hits among the CpGs of the clocks, the scores and the supplied sets")))
+    }
+    external <- model_table("lookup", model, "_external.tsv")
+    if (!is.null(external)) external <- external[contrast == k]
+    if (!is.null(external) && nrow(external) > 0) {
+        subheading("External association study")
+        cat(sprintf("Comparison with the table of `--external_ewas`. Its hits are the CpGs with P < %s, or every CpG when it has no P. A hit is replicated when the model has it with the same direction at FDR < 0.05, corrected for the external hits only. Neighbouring CpGs are correlated, so the sign tests are optimistic.\n\n",
+                    param("external_ewas_p")))
+        cpgs <- model_table("lookup", model, "_external_cpgs.tsv.gz")[contrast == k]
+        cpgs[, class := fifelse(external_hit & !is.na(fdr) & fdr < 0.05, "Hit of both", fifelse(external_hit, "External hit only", fifelse(!is.na(fdr) & fdr < 0.05, "Hit of the model only", "Neither")))]
+        cpgs[, class := factor(class, levels = c("Neither", "External hit only", "Hit of the model only", "Hit of both"))]
+        cpgs <- cpgs[class != "Neither" | seq_len(.N) %% max(1, nrow(cpgs) %/% 20000) == 0]
+        if (any(!is.na(cpgs[["z_external"]]))) {
+            show_plot(ggplot(cpgs[!is.na(z_external)][order(class)], aes(z_external, z, colour = class)) + geom_hline(yintercept = 0, colour = "grey60", linewidth = 0.3) + geom_vline(xintercept = 0, colour = "grey60", linewidth = 0.3) +
+                      geom_point(size = 1) + facet_wrap(~ label, scales = "free_x") +
+                      scale_colour_manual(values = c(Neither = "grey75", `External hit only` = "#dd8452", `Hit of the model only` = "#4c72b0", `Hit of both` = "#c44e52"), name = NULL) +
+                      guides(colour = guide_legend(override.aes = list(size = 2.5))) + theme(legend.position = "bottom") +
+                      labs(x = "z in the external study", y = "z in this model", title = paste0(label, ": agreement with the external study"),
+                           subtitle = "Points in the lower left and the upper right have the same direction."), 7.5, 5.5)
+        }
+        print(kable(external[, .(Study = label, `CpGs in the table` = external_cpgs, `CpGs in both` = shared_cpgs, `Hits of the model in the table` = hits, `Same direction` = share_same_direction,
+                                 `P (sign test)` = sign_test_p, `Correlation of z` = r_z, `Correlation of z, hits` = r_z_hits)], caption = paste0(label, ": hits of the model in the external study")))
+        print(kable(external[, .(Study = label, `External hits tested` = external_hits, `Same direction` = external_share_same_direction, `P (sign test)` = external_sign_test_p, Replicated = replicated_lookup,
+                                 `Share replicated` = share_replicated_lookup, `Also hits of the model` = replicated_epigenome_wide)], caption = paste0(label, ": replication of the external hits")))
+    }
+    eqtm <- model_table("lookup", model, "_eqtm_summary.tsv")
+    if (!is.null(eqtm)) eqtm <- eqtm[contrast == k]
+    if (!is.null(eqtm) && nrow(eqtm) > 0) {
+        subheading("Expression of nearby genes")
+        cat("Hits whose methylation goes with the expression of a gene in the table of `--eqtm`. The expected expression combines the direction of the hit with the direction of the pair; expression was not measured here.\n\n")
+        print(kable(eqtm[, .(`Tested CpGs with a gene` = tested_with_eqtm, Hits = hits, `Hits with a gene` = hits_with_eqtm, `Odds ratio` = odds_ratio, P = p_value, Genes = genes,
+                             `Negative pairs, hits` = share_negative_hits, `Negative pairs, all tested` = share_negative_tested, `P (negative pairs)` = negative_p)],
+                    caption = paste0(label, ": hits with an expression pair")))
+        pairs <- model_table("lookup", model, "_eqtm.tsv")
+        if (!is.null(pairs)) pairs <- pairs[contrast == k]
+        if (!is.null(pairs) && nrow(pairs) > 0) {
+            print(kable(head(pairs[, .(CpG = cpg_id, `Annotated gene` = gene, `Delta beta` = delta_beta, P = p_value, FDR = fdr, `Expressed gene` = eqtm_gene, `Effect on expression` = eqtm_effect,
+                                       `Expected expression` = expected_expression)], 20), caption = paste0(label, ": the 20 pairs whose hits have the smallest P")))
+        }
+    }
+}
+model_sensitivity <- function(model) {
+    d <- model_table("ewas", model, "_sensitivity.tsv")
+    if (is.null(d)) return(invisible(NULL))
+    subheading("Sensitivity to the cell composition")
+    variants <- c(no_cells = "Without cell fractions", cells12 = "Twelve cell types")
+    cat("The same arrays with other cell covariates. Hits that need one particular set of cell covariates may come from the cell composition.\n\n")
+    if (!"share_kept" %in% names(d)) {
+        print(kable(d[, .(Contrast = contrast, Fit = variants[variant], Note = note)], caption = paste0(model, ": fits with other cell covariates")))
+        return(invisible(NULL))
+    }
+    cpgs <- model_table("ewas", model, "_sensitivity_cpgs.tsv.gz")
+    if (!is.null(cpgs)) {
+        cpgs[, class := factor(hit, levels = c("neither", "variant only", "main model only", "both"), labels = c("Neither", "Hit of the other fit only", "Hit of the model only", "Hit of both"))]
+        cpgs[, panel := paste0(if (uniqueN(contrast) > 1) paste0(contrast, ": ") else "", variants[variant])]
+        show_plot(ggplot(cpgs[order(class)], aes(t_main, t_variant, colour = class)) + geom_abline(linetype = 2, colour = "grey40") + geom_point(size = 1) + facet_wrap(~ panel) +
+                  scale_colour_manual(values = c(Neither = "grey75", `Hit of the other fit only` = "#dd8452", `Hit of the model only` = "#4c72b0", `Hit of both` = "#c44e52"), name = NULL) +
+                  guides(colour = guide_legend(override.aes = list(size = 2.5))) + theme(legend.position = "bottom") +
+                  labs(x = "t in the model", y = "t with the other cell covariates", title = paste0(model, ": the model against fits with other cell covariates"),
+                       subtitle = "Every hit, and every 100th of the other CpGs. Dashed line: no change."), 9, 5)
+    }
+    print(kable(d[, .(Contrast = contrast, Fit = variants[variant], Note = note, `Hits of the model` = hits_main, `Hits of this fit` = hits_variant, `Hits kept` = hits_kept, `Share kept` = share_kept,
+                      `Same direction` = share_same_direction, `Median effect ratio` = median_effect_ratio, `Correlation of t` = r_t, Lambda = lambda)],
+                caption = paste0(model, ": fits with other cell covariates")))
+}
+model_strata <- function(model) {
+    d <- model_table("ewas", model, "_strata.tsv")
+    if (is.null(d)) return(invisible(NULL))
+    subheading("Strata")
+    cat("One fit per stratum, combined by an inverse-variance fixed-effect meta-analysis. Cochran's Q tests whether the strata differ; I squared is the share of the variation that comes from such differences.\n\n")
+    print(kable(d[, .(Contrast = contrast, Stratum = stratum, Arrays = arrays, Note = note, Lambda = lambda, `Hits (FDR < 0.05)` = hits)], caption = paste0(model, ": strata")))
+    meta <- model_table("ewas", model, "_meta.tsv.gz")
+    top <- model_table("ewas", model, "_strata_top.tsv")
+    if (is.null(meta) || is.null(top)) return(invisible(NULL))
+    for (k in unique(meta[["contrast"]])) {
+        label <- paste0(model, " (", k, ")")
+        m <- meta[contrast == k & !is.na(p_value)]
+        forest <- top[contrast == k]
+        panels <- list()
+        strata_names <- setdiff(unique(forest[["stratum"]]), "all strata")
+        forest[, stratum := factor(stratum, levels = rev(c(strata_names, "all strata")))]
+        forest[, cpg_id := factor(cpg_id, levels = unique(cpg_id))]
+        panels[["Forest plot"]] <- function() show_plot(ggplot(forest, aes(effect, stratum, colour = stratum == "all strata")) + geom_vline(xintercept = 0, linetype = 2, colour = "grey40") +
+            geom_errorbar(aes(xmin = effect - 1.96 * se, xmax = effect + 1.96 * se), width = 0, linewidth = 0.6, orientation = "y") + geom_point(aes(shape = stratum == "all strata"), size = 2.2) +
+            scale_colour_manual(values = c(`TRUE` = "#c44e52", `FALSE` = "grey25"), guide = "none") + scale_shape_manual(values = c(`TRUE` = 18, `FALSE` = 16), guide = "none") +
+            facet_wrap(~ cpg_id, ncol = 4) + labs(x = "Difference in M-value, with the 95% confidence interval", y = NULL, title = paste0(label, ": the top CpGs of the meta-analysis in every stratum")),
+            10, 2 + 3 * (0.6 + 0.22 * (length(strata_names) + 1)))
+        het <- sort(m[!is.na(heterogeneity_p), heterogeneity_p])
+        if (length(het) > 100) panels[["Differences between strata"]] <- function() {
+            qq <- data.table(expected = -log10(ppoints(length(het))), observed = -log10(pmax(het, 1e-300)))[expected > 2 | seq_along(expected) %% 50 == 0]
+            show_plot(ggplot(qq, aes(expected, observed)) + geom_abline(linetype = 2, colour = "grey40") + geom_point(size = 0.7, colour = "#4c72b0") +
+                      labs(x = expression("Expected" ~ -log[10](italic(P))), y = expression("Observed" ~ -log[10](italic(P))), title = paste0(label, ": heterogeneity between the strata"),
+                           subtitle = "P-values of Cochran's Q. Points above the dashed line: more differences between the strata than chance gives."), 6, 4.5)
+        }
+        tabs(panels)
+        print(kable(head(m[order(p_value), .(CpG = cpg_id, Chr = chr, Position = pos, Gene = gene, `Delta beta` = delta_beta, `Effect (M)` = effect, `SE (M)` = se, P = p_value, FDR = fdr, Direction = direction,
+                                             `I squared` = i_squared, `P (heterogeneity)` = heterogeneity_p)], 20),
+                    caption = paste0(label, ": the 20 CpGs with the smallest P in the meta-analysis (direction in the strata ", paste(strata_names, collapse = ", "), ")")))
+    }
+}
+model_dose <- function(model) {
+    if (!file.exists(file.path(inputs, paste0("ewas_", model, "_dose.tsv")))) return(invisible(NULL))
+    subheading("Dose response")
+    d <- model_table("ewas", model, "_dose.tsv")
+    if (is.null(d) || !"effect_per_sd" %in% names(d)) {
+        cat("Not tested: the model has no hits, or too few arrays outside the reference group have the measure.\n\n")
+        return(invisible(NULL))
+    }
+    cat("The hits against the continuous measure of `dose`, among the arrays outside the reference group only. The estimate is the change per standard deviation of the measure.\n\n")
+    summary <- d[, .(Arrays = n[1], `Hits tested` = .N, `Same direction as the trait` = sum(same_direction), `P (sign test)` = binom.test(sum(same_direction), .N)[["p.value"]], `FDR < 0.05` = sum(fdr < 0.05, na.rm = TRUE)), by = .(Contrast = contrast)]
+    print(kable(summary, caption = paste0(model, ": dose response of the hits")))
+    print(kable(head(d[order(p_value), .(Contrast = contrast, CpG = cpg_id, Gene = gene, `Delta beta per SD` = delta_beta_per_sd, P = p_value, FDR = fdr, `Delta beta of the trait` = delta_beta_trait,
+                                         `Same direction` = ifelse(same_direction, "yes", "no"))], 20), caption = paste0(model, ": the 20 hits with the smallest P for the dose")))
+}
+# TFBS sets of KnowYourCG by direction, as in Uddin et al. 2022 for the motifs
+model_tfbs <- function(table, model) {
+    tf <- table[grepl("TFBS", database) & query %in% c("higher", "lower") & log2_or > 0 & fdr < 0.05]
+    if (nrow(tf) == 0) return(invisible(NULL))
+    tf <- tf[order(p_value), head(.SD, 15), by = .(contrast, query)]
+    tf[, key := factor(paste(contrast, query, set, sep = "__"), levels = rev(unique(paste(contrast, query, set, sep = "__"))))]
+    tf[, panel := paste0(if (uniqueN(contrast) > 1) paste0(contrast, ": ") else "", c(higher = "Higher methylation", lower = "Lower methylation")[query])]
+    cat("\n\nTranscription factors of one family bind similar sequences, so read the families (such as ETS, RUNX, GATA or HOX) rather than single factors. The sites come from many cell types: a set shows where the hits lie, not that the factor acts in these samples.\n\n")
+    show_plot(ggplot(tf, aes(pmin(log2_or, 8), key, size = overlap, colour = -log10(pmax(fdr, 1e-300)))) + geom_point() + scale_y_discrete(labels = function(x) sub("^.*__", "", x)) +
+              scale_colour_gradient(low = "grey60", high = "#c44e52") + facet_wrap(~ panel, scales = "free_y") +
+              labs(x = "log2 odds ratio (capped at 8)", y = NULL, size = "Overlap", colour = "-log10 FDR", title = paste0(model, ": transcription factor binding sites of the hits, by direction"),
+                   subtitle = "The 15 sets at FDR < 0.05 with the smallest P in each direction."), 10, 5.5)
+}
 model_kycg <- function(model) {
     file <- file.path(inputs, paste0("kycg_", model, ".tsv"))
     if (!file.exists(file) || file.info(file)[["size"]] == 0) return(invisible(NULL))
@@ -1536,6 +1730,7 @@ model_kycg <- function(model) {
         facet_wrap(~ paste(contrast, query, sep = ": "), scales = "free_y", ncol = 3) + theme(axis.text.y = element_text(size = 7)) +
         labs(x = "log2 odds ratio (capped at 8)", y = NULL, size = "Overlap", colour = "-log10 FDR",
              title = paste0(model, ": the 8 most enriched sets per query")), 12, 8)
+    model_tfbs(table, model)
     print(kable(head(table[fdr < 0.05 & log2_or > 0][order(p_value), .(Contrast = contrast, Query = query, Database = database, Set = set,
                                                                      `Log2 OR` = round(log2_or, 2), Overlap = overlap, FDR = signif(fdr, 3))], 15),
                 caption = paste0(model, ": enriched sets at FDR < 0.05")))
@@ -1560,7 +1755,12 @@ for (model in models) {
         model_association(s, label)
         model_smoking_score(model, s)
         model_context(s, label)
+        model_top_values(model, k, label)
+        model_lookup(model, k, label)
     }
+    model_sensitivity(model)
+    model_strata(model)
+    model_dose(model)
     model_cells(model)
     model_regions(model)
     model_gene_sets(model)
