@@ -6,7 +6,8 @@
 #             bisulfite conversion (the converted controls give less signal than
 #             the unconverted ones in both probe designs, Infinium I and II)
 #   FLAG      control metrics below Illumina's thresholds, sex predictors that
-#             disagree or fall between the clusters, genotype conflicts
+#             disagree or fall between the clusters, genotype conflicts between the
+#             arrays or with the external genotypes (--genotypes)
 #   PASS      none of the above
 #   REPLICATE a second array of a declared replicate_group (--replicate_handling
 #             one_per_donor): two arrays of one person are not two independent
@@ -153,6 +154,12 @@ for (i in seq_len(nrow(samples))) {
         }
     }
 
+    if (ew_value("genotype_result")[i] %in% "mismatch") {
+        other <- ew_value("genotype_best_match")[i]
+        flag <- c(flag, sprintf("genotypes do not match %s of --genotypes%s", ew_value("genotype_expected")[i],
+                                if (is.na(other)) "" else paste0(", they match ", other)))
+    }
+
     statuses[i] <- if (length(fail) > 0) "FAIL" else if (length(flag) > 0) "FLAG" else "PASS"
     reasons[i] <- paste(c(fail, flag), collapse = "; ")
 }
@@ -197,6 +204,7 @@ qc <- data.frame(
     check.names = FALSE
 )
 names(qc)[names(qc) == "predicted_sex"] <- paste0("predicted_sex_", method)
+if (!is.null(ew) && "genotype_result" %in% names(ew)) qc[["genotype_result"]] <- ew[["genotype_result"]]
 # The Illumina control metrics of ewastools, for the PCA associations
 if (!is.null(ew)) for (column in grep("^ctrl_", names(ew), value = TRUE)) qc[[column]] <- ew[[column]]
 write.table(qc, paste0(prefix, ".tsv"), sep = "\\t", quote = FALSE, row.names = FALSE, na = "")

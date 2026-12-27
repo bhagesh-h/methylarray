@@ -74,6 +74,7 @@ Rows are probes (EPIC v2 probe IDs such as `cg00000029_TC21`; `rowData(se)$cpg_i
   - `relatives`: arrays called identical or first-degree relatives from the SNP genotypes (see `ewastools_relatedness.tsv.gz`); reported only, the status is set by the identity conflicts
   - `inferred_donor`: donor number from the SNP genotypes; technical replicates share a number
   - `replicate_group`, `failed_controls`
+  - `genotype_result` (with `--genotypes`): the comparison with the external genotypes, see `ewastools_genotype_concordance.tsv`
   - `ctrl_*` (with ewastools): the 21 Illumina BeadArray Controls Reporter metrics, also tested against the principal components
 - `qc/sample_qc_retained.txt`: the arrays with status `PASS` or `FLAG`, one per line. Later steps use these arrays.
 - `qc/ewastools/` (not with `--skip_ewastools`)
@@ -83,6 +84,7 @@ Rows are probes (EPIC v2 probe IDs such as `cg00000029_TC21`; `rowData(se)$cpg_i
   - `ewastools_snp_histograms.tsv`: counts of the autosomal SNP probe betas and of the pairwise genotype agreement, in bins of 0.02, for the report.
   - `ewastools_relatedness.tsv.gz`: every pair of arrays below the SNP outlier threshold, from the autosomal SNP genotypes: the SNPs called in both (`snps`), the mean and variance of identity by state (alleles shared per SNP, 0 to 2; the omicsPrint plot), the log10 likelihood ratios against unrelated for identical (`lod_identical`) and first-degree pairs (`lod_first_degree`, the better of parent-offspring and full siblings), the `relation` (`identical`, `first-degree`, `unrelated`, or `too few SNPs` below 20) and whether the samplesheet expects the same donor (`expected_same_donor`, same `replicate_group`). A pair is related when its likelihood ratio exceeds 60 times the number of pairs, which keeps the chance of any false call at or below 5%.
   - `ewastools_relatedness_summary.tsv`: the arrays and SNPs used, the number of pairs, the log10 threshold, the expected log10 likelihood ratio of a true first-degree pair (below the threshold, most relatives are missed: with the 60 or so SNP probes of the array this is the usual case, while identical pairs are always detected), and the counts of identical pairs, identical pairs from different expected donors, first-degree pairs and replicate pairs that are not identical.
+  - `ewastools_genotype_concordance.tsv` (with `--genotypes`): per array, the `expected` individual, the SNPs called in both (`snps`), the share of identical genotypes (`agreement`), the log10 likelihood ratio of the same person against an unrelated one (`lod`), the individual that matches (`best_match`, with its `best_agreement` and `best_lod`) and the `result` (see [docs/usage.md](usage.md#external-genotypes)).
   - `ewastools_snp_conflicts.tsv`: pairs of arrays whose genotypes contradict the samplesheet: arrays from the same `replicate_group` with different genotypes, or arrays from different donors with the same genotypes. Each pair has its genotype agreement (0 to 1); pairs in the same `group` form one connected conflict.
 
 How the status is set:
@@ -90,7 +92,7 @@ How the status is set:
 | Status      | Reason                                                                                                                                                                                                              |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `FAIL`      | more than `--max_undetected_fraction` of probes undetected; every sex prediction contradicts the reported sex; SNP outlier score above `--snp_outlier_threshold`; bisulfite conversion failed in both probe designs |
-| `FLAG`      | control metrics below Illumina's thresholds; sex predictions disagree with each other; X and Y intensities between the male and female clusters; genotype conflict                                                  |
+| `FLAG`      | control metrics below Illumina's thresholds; sex predictions disagree with each other; X and Y intensities between the male and female clusters; genotype conflict between the arrays or with `--genotypes`         |
 | `PASS`      | none of the above                                                                                                                                                                                                   |
 | `REPLICATE` | another array of the same `replicate_group` is analysed instead (`--replicate_handling one_per_donor`)                                                                                                              |
 | `EXCLUDED`  | `exclude` set in the samplesheet; the array was not processed                                                                                                                                                       |

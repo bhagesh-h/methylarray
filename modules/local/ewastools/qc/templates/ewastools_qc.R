@@ -9,11 +9,15 @@
 #   - SNP probe genotypes (detection-masked at p > 0.01, dye-bias corrected):
 #     contamination score, inferred donors and conflicts with the expected donors
 #     (replicate_group, otherwise the sample itself)
+#   - with --genotypes: the array genotypes against those of a VCF file, to find
+#     swapped samples
 # Nothing is removed here: SAMPLEQC_SUMMARY applies the thresholds.
 #
 
 prefix <- "${prefix}"
 samples_file <- "${samples}"
+genotypes_file <- "${genotypes}"
+snp_annotation_file <- "${snp_annotation}"
 
 defaults <- list(platform = "EPICv2", snp_outlier_threshold = "-4")
 parse_args <- function(x, defaults) {
@@ -293,6 +297,149 @@ write.table(data.frame(
               sum(related[["relation"]] == "identical" & !related[["expected_same_donor"]]), sum(related[["relation"]] == "first-degree"),
               sum(pairs[["expected_same_donor"]] & pairs[["relation"]] != "identical"))
 ), paste0(prefix, "_relatedness_summary.tsv"), sep = "\\t", quote = FALSE, row.names = FALSE, na = "")
+
+# External genotypes (--genotypes, VCF): every array against every individual of
+# the file, at the autosomal SNP probes with known alleles.
+#   - The annotation gives for each probe the hg38 position, the alleles and which
+#     of them reads as unmethylated, so the array calls become counts of the
+#     alternative allele. A variant of the file is used when its rs number or its
+#     hg38 position agrees and it has the same two alleles, in either order.
+#   - SNPs heterozygous in more than 90% of ten or more arrays are left out: some
+#     probes of the array do not genotype and read as heterozygous in everyone.
+#   - log10 likelihood ratio of the same person against an unrelated one, with the
+#     allele frequencies of both sources (shrunk towards 0.5) and an error rate of
+#     2%. An array matches above 60 times the number of comparisons, as for the
+#     relatedness. Below that the result is unclear when the evidence still favours
+#     the expected individual and no other one matches, otherwise a mismatch.
+# Expected individual: genotype_id of the samplesheet, otherwise the individual
+# named like the replicate_group or the sample.
+read_vcf_snps <- function(file, sites) {
+    con <- if (grepl("[.]b?gz\$", file)) gzfile(file, "r") else file(file, "r")
+    on.exit(close(con))
+    individuals <- NULL
+    found <- list()
+    repeat {
+        lines <- readLines(con, n = 20000L)
+        if (length(lines) == 0) break
+        if (is.null(individuals)) {
+            header <- grep("^#CHROM\\t", lines, value = TRUE)
+            if (length(header) > 0) {
+                individuals <- strsplit(header[1], "\\t", fixed = TRUE)[[1]][-(1:9)]
+                if (length(individuals) == 0 || anyNA(individuals)) stop("--genotypes: the VCF file has no genotype columns")
+            }
+        }
+        lines <- lines[!startsWith(lines, "#")]
+        if (length(lines) == 0) next
+        if (is.null(individuals)) stop("--genotypes: not a VCF file with a #CHROM header line")
+        # Only the first columns are split for every variant; the genotypes of the few SNPs of the array
+        start <- tstrsplit(substr(lines, 1, 400), "\\t", fixed = TRUE, keep = 1:3)
+        position <- paste(sub("^chr", "", start[[1]]), start[[2]])
+        rs <- sub("[;:_].*", "", start[[3]])
+        row <- match(rs, sites[["rs"]])
+        row[is.na(row)] <- match(rs[is.na(row)], sites[["rs_now"]])
+        row[is.na(row)] <- match(position[is.na(row)], sites[["position"]])
+        for (i in which(!is.na(row))) {
+            f <- strsplit(lines[i], "\\t", fixed = TRUE)[[1]]
+            site <- sites[row[i], ]
+            alleles <- toupper(f[4:5])
+            # files written by PLINK can have the two alleles in the other order
+            swapped <- identical(alleles, c(site[["alt"]], site[["ref"]]))
+            if (!swapped && !identical(alleles, c(site[["ref"]], site[["alt"]]))) next
+            if (!"GT" %in% strsplit(f[9], ":", fixed = TRUE)[[1]][1]) next
+            gt <- gsub("|", "/", sub(":.*", "", f[-(1:9)]), fixed = TRUE)
+            copies <- unname(c("0/0" = 0L, "0/1" = 1L, "1/0" = 1L, "1/1" = 2L)[gt])
+            found[[site[["rs"]]]] <- if (swapped) 2L - copies else copies
+        }
+    }
+    if (is.null(individuals)) stop("--genotypes: not a VCF file with a #CHROM header line")
+    if (length(found) == 0) return(matrix(integer(), 0, length(individuals), dimnames = list(NULL, individuals)))
+    matrix(unlist(found), nrow = length(found), byrow = TRUE, dimnames = list(names(found), individuals))
+}
+same_person <- function(array, external, eps = 0.02, shrink = 5) {
+    copies <- rowSums(array, na.rm = TRUE) + rowSums(external, na.rm = TRUE)
+    called <- rowSums(!is.na(array)) + rowSums(!is.na(external))
+    p <- (copies + shrink) / (2 * called + 2 * shrink)
+    error <- matrix(eps / 2, 3, 3)
+    diag(error) <- 1 - eps
+    lod <- shared <- agree <- matrix(0, ncol(array), ncol(external), dimnames = list(colnames(array), colnames(external)))
+    for (s in seq_len(nrow(array))) {
+        a <- which(!is.na(array[s, ]))
+        x <- which(!is.na(external[s, ]))
+        if (length(a) == 0 || length(x) == 0) next
+        hw <- c((1 - p[s])^2, 2 * p[s] * (1 - p[s]), p[s]^2)
+        observed <- as.vector(error %*% hw)
+        ratio <- log10((error %*% diag(hw) %*% t(error)) / outer(observed, observed))
+        lod[a, x] <- lod[a, x] + ratio[array[s, a] + 1L, external[s, x] + 1L]
+        shared[a, x] <- shared[a, x] + 1
+        agree[a, x] <- agree[a, x] + outer(array[s, a], external[s, x], "==")
+    }
+    list(lod = lod, snps = shared, agreement = agree / pmax(shared, 1))
+}
+if (nzchar(genotypes_file)) {
+    # the text connection reads the compressed file without the R.utils package
+    sites <- fread(text = readLines(gzfile(snp_annotation_file)), na.strings = c("", "NA"), colClasses = "character")
+    sites <- sites[grepl("^rs[0-9]+", Probe_ID) & chrm %in% paste0("chr", 1:22) & grepl("^rs[0-9]+[.][ACGT]>[ACGT]\$", sites[["rs"]])]
+    # rs: name of the probe; rs_now: current rs number of the SNP, when the older one was merged into it
+    sites <- data.frame(rs = sub("_.*", "", sites[["Probe_ID"]]), rs_now = sub("[.].*", "", sites[["rs"]]),
+                        position = paste(sub("^chr", "", sites[["chrm"]]), sites[["end"]]),
+                        ref = sub(".*[.](.)>.", "\\\\1", sites[["rs"]]), alt = sub(".*>", "", sites[["rs"]]), unmethylated = sites[["U"]])
+    sites <- sites[!duplicated(sites[["rs"]]) & sites[["rs"]] %in% rs, , drop = FALSE]
+    calls <- geno[match(sites[["rs"]], rs), , drop = FALSE]
+    dimnames(calls) <- list(sites[["rs"]], samples[["sample"]])
+    alternative_unmethylated <- sites[["unmethylated"]] == "ALT"
+    calls[alternative_unmethylated, ] <- 2L - calls[alternative_unmethylated, ]
+    if (n >= 10) {
+        genotyping <- !(rowMeans(calls == 1L, na.rm = TRUE) > 0.9)
+        sites <- sites[genotyping, , drop = FALSE]
+        calls <- calls[genotyping, , drop = FALSE]
+    }
+    external <- read_vcf_snps(genotypes_file, sites)
+    if (nrow(external) < 20) {
+        stop("--genotypes: ", nrow(external), " of the ", nrow(sites), " usable SNPs of the array are in the VCF file, at least 20 are needed. ",
+             "The SNPs are found by rs number (ID column) or by position (hg38), with single-letter REF and ALT alleles")
+    }
+    comparison <- same_person(calls[rownames(external), , drop = FALSE], external)
+    threshold <- log10(60 * length(comparison[["lod"]]))
+    given <- if ("genotype_id" %in% names(samples)) samples[["genotype_id"]] else rep(NA_character_, n)
+    unknown <- setdiff(na.omit(given), colnames(external))
+    if (length(unknown) > 0) stop("Samplesheet: genotype_id not among the individuals of --genotypes: ", paste(head(unknown, 5), collapse = ", "))
+    named <- function(x) ifelse(x %in% colnames(external), x, NA_character_)
+    expected <- fcoalesce(given, named(samples[["replicate_group"]]), named(samples[["sample"]]))
+    best <- colnames(external)[apply(comparison[["lod"]], 1, which.max)]
+    pick <- function(table, individual) ifelse(is.na(individual), NA_real_, table[cbind(seq_len(n), match(individual, colnames(external)))])
+    lod_expected <- pick(comparison[["lod"]], expected)
+    lod_best <- pick(comparison[["lod"]], best)
+    snps_used <- pick(comparison[["snps"]], fcoalesce(expected, best))
+    concordance <- data.frame(
+        sample = samples[["sample"]],
+        expected = expected,
+        snps = snps_used,
+        agreement = round(pick(comparison[["agreement"]], expected), 4),
+        lod = round(lod_expected, 2),
+        best_match = ifelse(lod_best > threshold, best, NA_character_),
+        best_agreement = ifelse(lod_best > threshold, round(pick(comparison[["agreement"]], best), 4), NA_real_),
+        best_lod = ifelse(lod_best > threshold, round(lod_best, 2), NA_real_),
+        result = ifelse(snps_used < 20, "too_few_snps",
+                 ifelse(!is.na(expected), ifelse(lod_expected > threshold, "match", ifelse(lod_expected > 0 & lod_best <= threshold, "unclear", "mismatch")),
+                 ifelse(lod_best > threshold, "match_without_expectation", "not_in_genotypes")))
+    )
+    write.table(concordance, paste0(prefix, "_genotype_concordance.tsv"), sep = "\\t", quote = FALSE, row.names = FALSE, na = "")
+    qc[["genotype_expected"]] <- concordance[["expected"]]
+    qc[["genotype_best_match"]] <- concordance[["best_match"]]
+    qc[["genotype_result"]] <- concordance[["result"]]
+    writeLines(c(
+        "# id: 'genotype_concordance'",
+        "# section_name: 'Genotype concordance'",
+        paste0("# description: 'The SNP probes of every array against the ", ncol(external), " individuals of --genotypes, at up to ", nrow(external),
+               " SNPs. LOD: log10 likelihood ratio of the same person against an unrelated one; an array matches above ", round(threshold, 1),
+               ". A mismatch with another best match points to swapped samples.'"),
+        "# plot_type: 'table'"
+    ), paste0(prefix, "_genotype_mqc.tsv"))
+    write.table(data.frame(Sample = concordance[["sample"]], Result = gsub("_", " ", concordance[["result"]]), Expected = concordance[["expected"]],
+                           `Best match` = concordance[["best_match"]], SNPs = concordance[["snps"]],
+                           `Agreement (%)` = round(100 * concordance[["agreement"]], 1), LOD = concordance[["lod"]], check.names = FALSE),
+                paste0(prefix, "_genotype_mqc.tsv"), sep = "\\t", quote = FALSE, row.names = FALSE, append = TRUE, na = "")
+}
 
 # Related arrays of each array, e.g. "B (identical); C (first-degree)"
 qc[["relatives"]] <- vapply(qc[["sample"]], function(s) {

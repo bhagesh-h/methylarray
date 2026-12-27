@@ -195,6 +195,22 @@
                     "description": "Arrays of one `replicate_group` in the analysis: one, or all of them.",
                     "help_text": "Two arrays of one person are not two independent observations: counted as such they make P-values too small. `one_per_donor` keeps the array of each `replicate_group` with status PASS and the most detected probes, and gives the others the status REPLICATE. `all` keeps every array, for models with `block: replicate_group`.",
                     "fa_icon": "fas fa-clone"
+                },
+                "genotypes": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.vcf(\\.b?gz)?$",
+                    "description": "VCF file with the genotypes of the individuals, to find swapped samples.",
+                    "help_text": "The SNP probes of every array are compared with every individual of the file. An array that does not match its own individual (samplesheet column `genotype_id`, otherwise the individual named like its `replicate_group` or `sample`) gets the status FLAG. The SNPs are found by rs number or hg38 position. Only the SNPs of the array are needed, so cut a genome-wide file down to them first (see the usage documentation).",
+                    "fa_icon": "fas fa-dna"
+                },
+                "snp_annotation_source": {
+                    "type": "string",
+                    "default": "https://raw.githubusercontent.com/zhou-lab/InfiniumAnnotationV1/175566c157b8cb902ba6d9d7525547fca41adbe5/Anno/EPICv2/EPICv2.hg38.snp.tsv.gz",
+                    "description": "Annotation of the SNP probes (URL or local path), read with `--genotypes`.",
+                    "help_text": "Position, alleles and unmethylated allele of the SNP probes of EPIC v2 from the Zhou lab InfiniumAnnotation, at a fixed GitHub commit. For runs without network access, download the file once and give its local path.",
+                    "fa_icon": "fas fa-tags"
                 }
             }
         },

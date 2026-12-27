@@ -82,7 +82,7 @@ This file is the single reference list for the pipeline. The README, the documen
 
 - [InfiniumAnnotation](https://github.com/zhou-lab/InfiniumAnnotationV1)
 
-  > Zhou lab probe annotation and masks for Infinium arrays. The pipeline reads the EPIC v2 hg38 mask table (`EPICv2.hg38.mask.tsv.gz`) at a fixed commit.
+  > Zhou lab probe annotation and masks for Infinium arrays. The pipeline reads the EPIC v2 hg38 mask table (`EPICv2.hg38.mask.tsv.gz`) and, with `--genotypes`, the table of SNP probes (`EPICv2.hg38.snp.tsv.gz`) at a fixed commit.
 
 - IlluminaHumanMethylationEPICv2manifest and IlluminaHumanMethylationEPICv2anno.20a1.hg38
 

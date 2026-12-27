@@ -60,6 +60,37 @@ nextflow_process {
         }
     }
 
+    test("external genotypes") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'sample_qc' ],
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/preprocessing_qc.tsv", checkIfExists: true),
+                    file("$testData/ewastools_qc_genotypes.tsv", checkIfExists: true),
+                    file("$testData/snp_conflicts.tsv", checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            def qc = path(process.out.qc[0][1]).readLines().collect { line -> line.split('\t', -1) as List }
+            def rows = qc.drop(1).collect { values -> [qc[0], values].transpose().collectEntries() }.collectEntries { row -> [row.sample, row] }
+            assertAll(
+                { assert process.success },
+                // an array that does not match its individual is flagged, with the individual it matches
+                { assert rows.A1.status == 'FLAG' && rows.A1.reasons == 'genotypes do not match P1 of --genotypes, they match P7' },
+                { assert rows.A5.reasons.endsWith('genotypes do not match P5 of --genotypes') },
+                { assert rows.A7.status == 'PASS' && rows.A7.genotype_result == 'match' }
+            )
+        }
+    }
+
     test("without ewastools") {
 
         tag "fast"

@@ -59,6 +59,9 @@
                     ]
                 ],
                 "7": [
+                    
+                ],
+                "8": [
                     [
                         {
                             "id": "ewastools"
@@ -66,8 +69,11 @@
                         "ewastools_snp_mqc.tsv:md5,c9aa8a5ac6841ffb3a6cc2de45b44797"
                     ]
                 ],
-                "8": [
+                "9": [
                     "versions.yml:md5,46c736dd2bd622c35dd4f5e5a0acea83"
+                ],
+                "concordance": [
+                    
                 ],
                 "conflicts": [
                     [
@@ -138,7 +144,7 @@
                 ]
             }
         ],
-        "timestamp": "2026-11-16T13:37:47.681356398",
+        "timestamp": "2026-12-27T20:45:30.771058872",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.6"
@@ -175,6 +181,35 @@
             ]
         ],
         "timestamp": "2026-11-16T13:37:44.021238359",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    },
+    "comparison with external genotypes": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "ewastools"
+                    },
+                    "ewastools_genotype_concordance.tsv:md5,5ca76eafb41370ae621885cbb12b5cae"
+                ]
+            ],
+            [
+                [
+                    {
+                        "id": "ewastools"
+                    },
+                    [
+                        "ewastools_genotype_mqc.tsv:md5,ee0b5a95c7bdeb7baa31e8d0e35417e9",
+                        "ewastools_relatedness_mqc.tsv:md5,75c9f5f272fb1d18f612a8d99469baed",
+                        "ewastools_snp_mqc.tsv:md5,c603fdc99fac734cfbcd29d91ce20dfc"
+                    ]
+                ]
+            ]
+        ],
+        "timestamp": "2026-12-27T20:39:38.017891413",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.6"

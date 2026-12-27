@@ -13,6 +13,8 @@ workflow SAMPLE_QC {
     ch_samplesheet      // channel: [ meta, idat_red, idat_grn ] for every array, including excluded ones
     ch_preprocessing_qc // channel: QC table of the preprocessing route
     ewastools_source    // string: ewastools source tarball (URL or path), or null to skip the ewastools QC
+    genotypes           // string: VCF file with the genotypes of the individuals (URL or path), or null
+    snp_annotation      // string: Zhou lab EPIC v2 annotation of the SNP probes (URL or path)
 
     main:
     def ch_arrays = ch_samplesheet.filter { meta, _idat_red, _idat_grn -> !meta.exclude }
@@ -28,10 +30,12 @@ workflow SAMPLE_QC {
             .collect()
             .map { files -> [ files ] }
         EWASTOOLS_QC(
-            sampleTable(ch_arrays, true)
+            sampleTable(ch_arrays, true, genotypes ? ['genotype_id'] : [])
                 .combine(ch_idats)
                 .map { samples, idats -> [ [ id: 'ewastools' ], samples, idats ] },
-            file(ewastools_source, checkIfExists: true)
+            file(ewastools_source, checkIfExists: true),
+            genotypes ? file(genotypes, checkIfExists: true) : [],
+            genotypes ? file(snp_annotation, checkIfExists: true) : []
         )
         ch_ewastools_qc = EWASTOOLS_QC.out.qc.map { _meta, qc -> qc }
         ch_snp_conflicts = EWASTOOLS_QC.out.conflicts.map { _meta, conflicts -> conflicts }
