@@ -41,10 +41,19 @@ with open("sample_qc.tsv", "w") as out:
         out.write("%s\t%s\t%.3f\n" % (r["sample"], "FAIL" if i < 2 else "PASS", outlier))
 write("clocks.tsv", ["sample", "age", "HorvathS2013", "HannumG2013", "DunedinPACE", "eaa_HorvathS2013", "eaa_HannumG2013"],
       lambda r: [r["sample"], r["age"], round(r["age"] + r["eaa_h"], 4), round(r["age"] + r["eaa_hn"], 4), round(r["pace"], 4), round(r["eaa_h"], 4), round(r["eaa_hn"], 4)])
-write("cell_fractions.tsv", ["sample", "lineage_B", "lineage_CD4T", "lineage_CD8T", "lineage_NK", "lineage_Mono", "lineage_Gran"],
-      lambda r: [r["sample"]] + [round(r[k], 5) for k in ("b", "cd4", "cd8", "nk", "mono", "gran")])
+write("cell_fractions.tsv", ["sample", "lineage_B", "lineage_CD4T", "lineage_CD8T", "lineage_NK", "lineage_Mono", "lineage_Gran", "mdnlr"],
+      lambda r: [r["sample"]] + [round(r[k], 5) for k in ("b", "cd4", "cd8", "nk", "mono", "gran")] + [round(r["gran"] / (r["b"] + r["cd4"] + r["cd8"] + r["nk"]), 4)])
 write("dnam_scores.tsv", ["sample", "dnam_smoking"], lambda r: [r["sample"], r["smoke"]])
 write("phenotypes.tsv", ["sample", "bmi", "mets", "group"], lambda r: [r["sample"], r["bmi"], r["mets"], r["group"]])
+# Sex-specific phenotypes from their own random stream: strength rises with the
+# Horvath acceleration in men and falls in women, 'mobile' is the same as a
+# yes/no column, 'shared' rises in both sexes
+sex_random = random.Random(17)
+with open("phenotypes_sex.tsv", "w") as out:
+    out.write("sample\tstrength\tmobile\tshared\n")
+    for r in rows:
+        strength = 40 + (1.5 if r["men"] else -1.5) * r["eaa_h"] + sex_random.gauss(0, 4)
+        out.write("%s\t%.2f\t%s\t%.2f\n" % (r["sample"], strength, "yes" if strength > 40 else "no", 10 + r["eaa_h"] + sex_random.gauss(0, 2)))
 # Ancestry PCs from their own random stream: PC1 rises with the Horvath acceleration
 ancestry_random = random.Random(9)
 with open("ancestry_pcs.tsv", "w") as out:

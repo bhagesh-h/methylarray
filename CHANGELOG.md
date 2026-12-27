@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### `Added`
 
+- Associations in men and in women, and a test of the difference between them, for the clocks, scores and cell fractions against the phenotypes: `biomarkers/biomarkers_sex.tsv`, with report heatmaps. `biomarkers/biomarkers_sex_groups.tsv` holds the quantiles by sex and phenotype group for the box plots of the largest differences.
+- The methylation-derived neutrophil-to-lymphocyte ratio (Koestler et al. 2017): column `mdnlr` of `cell_fractions.tsv`, tested with the cell lineages (`mdNLR`). The adjusted P-values of the lineages count it as one more test.
 - `--clock_covariates`: test the clocks and scores against the phenotypes with covariates held, such as sex, smoking and pack-years. The default is `@sex`. `biomarkers/biomarkers_phenotypes.tsv` gets the version `covariates held`, which the main phenotype figure of the report and MultiQC now show.
 - `--min_clock_coverage` (default 0.8): clocks with a smaller share of their CpGs in the data are marked in `clocks_coverage.tsv`, MultiQC and the report. The table also gives the share of the absolute weights on the CpGs present.
 - `--minfi_detection` (`nonspecific` or `negative`): the background of the detection p-values of the `minfi` and `enmix` routes.

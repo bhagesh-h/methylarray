@@ -1,4 +1,29 @@
 {
+    "men and women": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "biomarkers"
+                    },
+                    "biomarkers_sex.tsv:md5,dbeb1c62906277f600252674e7f4a9a0"
+                ]
+            ],
+            [
+                [
+                    {
+                        "id": "biomarkers"
+                    },
+                    "biomarkers_sex_groups.tsv:md5,1611a3c2cdb0470477d66ac087817965"
+                ]
+            ]
+        ],
+        "timestamp": "2026-12-27T14:14:05.108699626",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    },
     "no covariates - Kendall trend and the plain version": {
         "content": [
             [
@@ -31,7 +56,7 @@
                     {
                         "id": "biomarkers"
                     },
-                    "biomarkers_cells_measures.tsv:md5,34606c199a31a65922b7924b73d3c3fe"
+                    "biomarkers_cells_measures.tsv:md5,b86cf407b8da483be9ee3e9e280bd1eb"
                 ]
             ],
             [
@@ -39,7 +64,7 @@
                     {
                         "id": "biomarkers"
                     },
-                    "biomarkers_cells_phenotypes.tsv:md5,d5ae9d03e1511a1b02f02ae27d9dd3b8"
+                    "biomarkers_cells_phenotypes.tsv:md5,25d1aa44b2000f3a63080d8602656644"
                 ]
             ],
             [
@@ -94,7 +119,7 @@
                 "versions.yml:md5,fb3eefae1ceb2b6012eb2dda1c4d160d"
             ]
         ],
-        "timestamp": "2026-12-23T22:25:35.134165774",
+        "timestamp": "2026-12-27T14:15:26.763722894",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.6"
@@ -120,9 +145,25 @@
                     ]
                 ],
                 "10": [
-                    
+                    [
+                        {
+                            "id": "biomarkers"
+                        },
+                        "biomarkers_robust.tsv:md5,3b34aabf5098dc5fa37f978c8b6c1b65"
+                    ]
                 ],
                 "11": [
+                    [
+                        {
+                            "id": "biomarkers"
+                        },
+                        "biomarkers_missing.tsv:md5,8639884b251d1309904de6f626fcdb29"
+                    ]
+                ],
+                "12": [
+                    
+                ],
+                "13": [
                     "versions.yml:md5,2637a135f7af8c831915758762c98dd1"
                 ],
                 "2": [
@@ -154,7 +195,7 @@
                         {
                             "id": "biomarkers"
                         },
-                        "biomarkers_quartiles.tsv:md5,fe324338b369730600fb20b791bf02e5"
+                        "biomarkers_sex.tsv:md5,aa53f1aa0dd7e7e1a9d70f888700b7ec"
                     ]
                 ],
                 "6": [
@@ -162,7 +203,7 @@
                         {
                             "id": "biomarkers"
                         },
-                        "biomarkers_contamination.tsv:md5,bd80f2be4ca00d182a917b4b01789fb6"
+                        "biomarkers_sex_groups.tsv:md5,79c0bfeb323b948dfe103f70104096f4"
                     ]
                 ],
                 "7": [
@@ -170,7 +211,7 @@
                         {
                             "id": "biomarkers"
                         },
-                        "biomarkers_ancestry.tsv:md5,6e5bdb1df784352e6268011f8b4faf59"
+                        "biomarkers_quartiles.tsv:md5,fe324338b369730600fb20b791bf02e5"
                     ]
                 ],
                 "8": [
@@ -178,7 +219,7 @@
                         {
                             "id": "biomarkers"
                         },
-                        "biomarkers_robust.tsv:md5,3b34aabf5098dc5fa37f978c8b6c1b65"
+                        "biomarkers_contamination.tsv:md5,bd80f2be4ca00d182a917b4b01789fb6"
                     ]
                 ],
                 "9": [
@@ -186,7 +227,7 @@
                         {
                             "id": "biomarkers"
                         },
-                        "biomarkers_missing.tsv:md5,8639884b251d1309904de6f626fcdb29"
+                        "biomarkers_ancestry.tsv:md5,6e5bdb1df784352e6268011f8b4faf59"
                     ]
                 ],
                 "agreement": [
@@ -272,12 +313,28 @@
                         "biomarkers_robust.tsv:md5,3b34aabf5098dc5fa37f978c8b6c1b65"
                     ]
                 ],
+                "sex": [
+                    [
+                        {
+                            "id": "biomarkers"
+                        },
+                        "biomarkers_sex.tsv:md5,aa53f1aa0dd7e7e1a9d70f888700b7ec"
+                    ]
+                ],
+                "sex_groups": [
+                    [
+                        {
+                            "id": "biomarkers"
+                        },
+                        "biomarkers_sex_groups.tsv:md5,79c0bfeb323b948dfe103f70104096f4"
+                    ]
+                ],
                 "versions": [
                     "versions.yml:md5,2637a135f7af8c831915758762c98dd1"
                 ]
             }
         ],
-        "timestamp": "2026-11-25T14:02:26.055762511",
+        "timestamp": "2026-12-27T14:15:50.039539081",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.6"

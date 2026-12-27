@@ -1021,6 +1021,47 @@ if (nrow(pt) > 0) {
 }
 ```
 
+```{r biomarker-sex, results = "asis", eval = has("^biomarkers_sex\\.tsv$")}
+sx <- read(find("^biomarkers_sex\\.tsv$"))
+if (nrow(sx) > 0) {
+    heading("Men and women")
+    panel_names <- c(all = "All arrays", men = "Men", women = "Women", difference = "Men minus women")
+    cat("The tests in all arrays, in men and in women, and the difference between the two. ",
+        "An association at q < 0.05 in one sex only is not a sex difference: that needs a star in the last panel.\n\n", sep = "")
+    sex_heatmap <- function(d, names, title, subtitle) {
+        d <- d[, `:=`(stratum = factor(panel_names[stratum], levels = panel_names), label = names(measure))]
+        show_plot(ggplot(d, aes(factor(label, levels = unique(label)), factor(trait, levels = rev(unique(trait))), fill = estimate)) + geom_tile(colour = "white") +
+            geom_text(aes(label = paste0(sprintf("%.2f", estimate), stars(q))), size = 2.1) + facet_wrap(~ stratum, ncol = 2) +
+            scale_fill_gradient2(low = "#4c72b0", high = "#c44e52", limits = c(-0.6, 0.6), oob = scales::squish) +
+            theme(axis.text.x = element_text(angle = 40, hjust = 1)) + labs(x = NULL, y = NULL, fill = "Estimate", title = title, subtitle = subtitle),
+            max(10, 3.5 + 1 * uniqueN(d[["label"]])), max(6, 3.5 + 0.5 * uniqueN(d[["trait"]])))
+    }
+    held <- if (nzchar(param("clock_covariates"))) paste0("\nCovariates held: ", param("clock_covariates"), "; age for accelerations.") else ""
+    panels <- list()
+    if (any(sx[["set"]] == "measure")) panels[["Clocks and scores"]] <- function() sex_heatmap(sx[set == "measure"], measure_name, "Clocks and scores against the phenotypes, by sex",
+        paste0("Continuous phenotype: Spearman rho. Binary phenotype: difference between the groups in SD.", held, low_coverage_note()))
+    if (any(sx[["set"]] == "cell")) panels[["Cell fractions"]] <- function() sex_heatmap(sx[set == "cell"], identity, "Blood cell fractions against the phenotypes, by sex",
+        "SD of the fraction per SD of a continuous trait, or between the groups of a binary one; age held.")
+    tabs(panels)
+    # Distributions of the pairs with the smallest P of the difference
+    sg <- if (has("^biomarkers_sex_groups\\.tsv$")) read(find("^biomarkers_sex_groups\\.tsv$")) else data.table()
+    if (nrow(sg) > 0) {
+        top <- head(merge(sx[stratum == "difference"][order(p)], unique(sg[, .(set, measure, trait)]), by = c("set", "measure", "trait"), sort = FALSE), 8)
+        if (nrow(top) > 0) {
+            top[, panel := sprintf("%s: %s\nP = %s, q = %s", ifelse(set == "cell", measure, measure_name(measure)), trait, format_number(signif(p, 2)), format_number(signif(q, 2)))]
+            d <- merge(sg, top[, .(set, measure, trait, panel)], by = c("set", "measure", "trait"))
+            d[, `:=`(group = factor(group, levels = c("no", "yes", "low", "middle", "high")), panel = factor(panel, levels = unique(top[["panel"]])))]
+            show_plot(ggplot(d, aes(group, fill = sex)) +
+                geom_boxplot(aes(ymin = p10, lower = p25, middle = median, upper = p75, ymax = p90), stat = "identity", width = 0.7, position = position_dodge(width = 0.8, preserve = "single")) +
+                facet_wrap(~ panel, ncol = 4, scales = "free_x") + scale_fill_manual(values = c(men = "#4c72b0", women = "#dd8452")) +
+                labs(x = "Group of the phenotype (thirds of a continuous one)", y = "Measure (SD)", fill = NULL, title = "Largest differences between men and women",
+                     subtitle = "The pairs with the smallest P of the difference, chosen after testing: only q < 0.05 is evidence. Boxes: quartiles; whiskers: 10th and 90th percentile;\nvalues are not adjusted for the covariates. Groups of fewer than 10 arrays are left out."),
+                14, 1.5 + 3.2 * ceiling(uniqueN(d[["panel"]]) / 4))
+        }
+    }
+}
+```
+
 ```{r quartiles, results = "asis", fig.width = 14, fig.height = 12, eval = has("^biomarkers_quartiles\\.tsv$")}
 qt <- read(find("^biomarkers_quartiles\\.tsv$"))
 if (nrow(qt) > 0) {

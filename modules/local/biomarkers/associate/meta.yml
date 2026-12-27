@@ -117,6 +117,26 @@ output:
           pattern: "*_phenotypes.tsv"
           ontologies:
             - edam: http://edamontology.org/format_3475
+  sex:
+    - - meta:
+          type: map
+          description: Groovy Map with the id 'biomarkers'
+      - "${prefix}_sex.tsv":
+          type: file
+          description: Each measure and cell lineage against the phenotypes in all arrays, in men and in women, and the difference between the sexes
+          pattern: "*_sex.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  sex_groups:
+    - - meta:
+          type: map
+          description: Groovy Map with the id 'biomarkers'
+      - "${prefix}_sex_groups.tsv":
+          type: file
+          description: Quantiles of each measure and cell lineage by sex and group of the phenotype, for groups of at least 10 arrays
+          pattern: "*_sex_groups.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
   quartiles:
     - - meta:
           type: map

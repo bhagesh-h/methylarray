@@ -7,7 +7,7 @@
                         {
                             "id": "minfi"
                         },
-                        "cell_fractions.tsv:md5,d0188d19fdbf34de8cdbd27fffca7700"
+                        "cell_fractions.tsv:md5,936a2cc7039571e1f8a0c7c015796b8a"
                     ]
                 ],
                 "1": [
@@ -53,7 +53,7 @@
                         {
                             "id": "minfi"
                         },
-                        "cell_fractions.tsv:md5,d0188d19fdbf34de8cdbd27fffca7700"
+                        "cell_fractions.tsv:md5,936a2cc7039571e1f8a0c7c015796b8a"
                     ]
                 ],
                 "idol_agreement": [
@@ -80,7 +80,7 @@
                 ]
             }
         ],
-        "timestamp": "2026-11-19T22:24:29.144338927",
+        "timestamp": "2026-12-27T14:15:29.888698224",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.6"

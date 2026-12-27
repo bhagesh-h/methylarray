@@ -326,6 +326,8 @@ Clocks can follow a trait only because both follow a third variable. Men are ahe
 
 It takes samplesheet and phenotype columns, and the tokens `@sex` (reported sex), `@cells` (blood cell lineages other than granulocytes), `@smoking` (DNA methylation smoking score) and `@ancestry` (genetic ancestry components). A list replaces the default, so name `@sex` in it to keep sex held. Each test is one model with the phenotype and the covariates together, on the arrays with complete values; age is always held for accelerations, and a covariate is left out of the test of itself. The figures show these tests; the unadjusted ones stay in the table as the version `plain`. Prefer recorded smoking over `@smoking` for GrimAge: both are estimated from smoking-related DNA methylation, so holding the score can remove real signal. The names are checked before the first task starts.
 
+With at least 20 men and 20 women by reported sex, every association is also tested in each sex, and the difference between the sexes is tested. A result that is significant in men and not in women does not show a difference: the smaller group may only have less power. Read the test of the difference for that. The covariates can act differently in each sex, because the models of men and women are separate.
+
 Without reported ages for at least 20 arrays there is no acceleration. The clocks that estimate age, telomere length or cell divisions are then left out of these analyses, because their raw values follow age and so does any phenotype that goes with age. DunedinPACE (a pace) and the DNA methylation scores are kept. The clock values themselves are always in `clocks/`.
 
 ## Exploratory analysis
