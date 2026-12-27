@@ -48,12 +48,15 @@ nextflow_process {
                 { assert rows.size() == 6 },
                 // EPIC v2 coverage as published: DunedinPACE 144 of 173 CpGs, PhenoAge 495 of 513
                 { assert coverage.DunedinPACE.present == '144' && coverage.LevineM2018.present == '495' },
+                // DunedinPACE has fewer than 90% of its CpGs on EPIC v2
+                { assert coverage.findAll { id, row -> row.low_coverage == 'TRUE' }.keySet() == ['DunedinPACE'] as Set },
+                { assert coverage.values().every { row -> (row.share_weight as double) > 0.7 && (row.share_weight as double) <= 1 } },
                 // the Horvath clock tracks age in these adults, and DunedinPACE is near one year per year
                 { assert rows.values().every { row -> Math.abs((row.HorvathS2013 as double) - (row.age as double)) < 15 } },
                 { assert rows.values().every { row -> (row.DunedinPACE as double) > 0.6 && (row.DunedinPACE as double) < 1.4 } },
                 // technical replicates agree
                 { assert Math.abs((rows.CALERIE_1.HorvathS2013 as double) - (rows.CALERIE_1_rep.HorvathS2013 as double)) < 3 },
-                // age acceleration with six ages; intrinsic age acceleration needs more arrays
+                // age acceleration with six ages; cell-adjusted age acceleration needs more arrays
                 { assert table[0].contains('eaa_HorvathS2013') && !table[0].contains('ieaa_HorvathS2013') },
                 // genotype-robust clocks without the 40 Horvath CpGs of the meQTL list (and the CpGs with a common SNP)
                 { assert (coverage.HorvathS2013.robust_removed as int) >= 40 },

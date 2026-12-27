@@ -375,6 +375,15 @@
                     "description": "DunedinPACE returns NA when a smaller share of its CpGs is in the data.",
                     "fa_icon": "fas fa-percent"
                 },
+                "min_clock_coverage": {
+                    "type": "number",
+                    "default": 0.9,
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Clocks with a smaller share of their CpGs in the data are marked as low coverage.",
+                    "help_text": "The clock is computed and tested as usual, and marked in the coverage table, MultiQC and the report. Missing CpGs take a reference mean that is the same for every array: the level of the clock shifts and differences between people shrink. The PC clocks share one set of CpGs, so they have the same coverage.",
+                    "fa_icon": "fas fa-exclamation-triangle"
+                },
                 "dnamethyage_source": {
                     "type": "string",
                     "default": "https://github.com/yiluyucheng/dnaMethyAge/archive/0d40c9bb02c7d9a4d91ce01d150a9c0b12edf1f4.tar.gz",
