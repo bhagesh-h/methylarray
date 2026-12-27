@@ -1,0 +1,1 @@
+{ "name": "null02", "trait": "null02", "trait_type": "continuous", "transform": "zscore", "covariates": ["reported_age", "@sex", "@cells", "plate"], "min_n": 20, "skip_dmr": true, "skip_enrichment": true }
