@@ -288,6 +288,10 @@ This file is the single reference list for the pipeline. The README, the documen
 
   The smoking, alcohol, BMI and IL-6 weights in `assets/dnam_scores` are taken from the supplementary tables of McCartney et al. (2018) and Stevenson et al. (2021), both published under CC BY 4.0; `assets/dnam_scores/sources.tsv` names each table.
 
+- [MethylDetectR (scale of the score weights)](https://doi.org/10.12688/wellcomeopenres.16458.2)
+
+  > Hillary RF, Marioni RE. MethylDetectR: a software for methylation-based health profiling. Wellcome Open Res. 2020;5:283.
+
 - [Clocks in genetically admixed individuals](https://doi.org/10.7554/eLife.105343)
 
   > Cruz-Gonzalez S, Okpala O, Gu E, et al. Methylation clocks fail to generalize across genetically admixed individuals. eLife. 2026;14.

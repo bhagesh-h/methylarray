@@ -378,7 +378,7 @@ The same significant CpGs are also tested for genomic context with KnowYourCG: a
 
 ## DNA methylation scores
 
-Scores are weighted sums of the beta values of published CpG sets, computed like the clocks on the detection-masked beta values of the arrays that passed QC: smoking, alcohol and BMI (McCartney et al. 2018; 233, 450 and 1,109 CpGs) and IL-6 (Stevenson et al. 2021; 35 CpGs). The weights are stored in `assets/dnam_scores` with their sources and licences. Select scores with `--dnam_scores` or skip them with `--skip_dnam_scores`. The smoking score (`dnam_smoking`) is the `@smoking` model covariate.
+Scores are weighted sums of the beta values of published CpG sets, computed like the clocks on the detection-masked beta values of the arrays that passed QC: smoking, alcohol and BMI (McCartney et al. 2018; 233, 450 and 1,109 CpGs) and IL-6 (Stevenson et al. 2021; 35 CpGs). The published weights apply to beta values, without scaling: the IL-6 paper states it, and the scoring script of the group behind the other three (MethylDetectR, Hillary and Marioni 2020) converts M-values to beta values first and uses the same weights. That script gives missing CpGs their training mean; here they drop out of the sum, which shifts a score by the same amount in every array. Compare scores within a run, not their absolute values between array types. The weights are stored in `assets/dnam_scores` with their sources and licences. Select scores with `--dnam_scores` or skip them with `--skip_dnam_scores`. The smoking score (`dnam_smoking`) is the `@smoking` model covariate.
 
 ## GEO submission files
 
