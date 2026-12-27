@@ -1,0 +1,7 @@
+# Model of a tissue without a cell-type reference (--tissue other), for the stub test of the pipeline
+- name: sex_refactor
+  trait: reported_sex
+  trait_type: binary
+  reference: F
+  covariates: [reported_age, "@refactor"]
+  min_n: 10
