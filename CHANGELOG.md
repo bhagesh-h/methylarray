@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### `Added`
 
 - `--clock_covariates`: test the clocks and scores against the phenotypes with covariates held, such as sex, smoking and pack-years. The default is `@sex`. `biomarkers/biomarkers_phenotypes.tsv` gets the version `covariates held`, which the main phenotype figure of the report and MultiQC now show.
-- `--min_clock_coverage` (default 0.9): clocks with a smaller share of their CpGs in the data are marked in `clocks_coverage.tsv`, MultiQC and the report. The table also gives the share of the absolute weights on the CpGs present.
+- `--min_clock_coverage` (default 0.8): clocks with a smaller share of their CpGs in the data are marked in `clocks_coverage.tsv`, MultiQC and the report. The table also gives the share of the absolute weights on the CpGs present.
 - `--minfi_detection` (`nonspecific` or `negative`): the background of the detection p-values of the `minfi` and `enmix` routes.
 - `--ewas_correction` (`bacon` or `none`): the statistics that define the hits of the association models.
 - `--replicate_handling` (`one_per_donor` or `all`): how the arrays of one `replicate_group` enter the analysis.

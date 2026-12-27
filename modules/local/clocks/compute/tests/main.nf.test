@@ -48,7 +48,7 @@ nextflow_process {
                 { assert rows.size() == 6 },
                 // EPIC v2 coverage as published: DunedinPACE 144 of 173 CpGs, PhenoAge 495 of 513
                 { assert coverage.DunedinPACE.present == '144' && coverage.LevineM2018.present == '495' },
-                // DunedinPACE has fewer than 90% of its CpGs on EPIC v2
+                // the test config sets the threshold to 0.9 (default 0.8), so that DunedinPACE (83% of its CpGs) is marked
                 { assert coverage.findAll { id, row -> row.low_coverage == 'TRUE' }.keySet() == ['DunedinPACE'] as Set },
                 { assert coverage.values().every { row -> (row.share_weight as double) > 0.7 && (row.share_weight as double) <= 1 } },
                 // the Horvath clock tracks age in these adults, and DunedinPACE is near one year per year

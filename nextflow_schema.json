@@ -377,7 +377,7 @@
                 },
                 "min_clock_coverage": {
                     "type": "number",
-                    "default": 0.9,
+                    "default": 0.8,
                     "minimum": 0,
                     "maximum": 1,
                     "description": "Clocks with a smaller share of their CpGs in the data are marked as low coverage.",

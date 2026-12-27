@@ -283,7 +283,7 @@ With `--tissue blood` (default), leukocyte fractions are estimated with EpiDISH 
 
 Clocks are computed with dnaMethyAge and DunedinPACE on the detection-masked beta values of the arrays that passed QC, after the probe filter, averaged per CpG, as in studies that apply the sample and probe rules of Qi et al. (2025) before computing clocks; Qi et al. themselves compute no clocks. Clock CpGs removed by the filter are treated like CpGs that EPIC v2 does not measure. The reference means are the same for every array, so a removed CpG no longer separates people: age acceleration changes little, while the level of a clock can shift. To compute the clocks on every CpG, run with `--probe_filters none`, which also leaves the association tests unfiltered. Values that failed detection are set to the CpG's mean over the other arrays. CpGs that EPIC v2 does not measure take the reference means of dnaMethyAge, and DunedinPACE returns NA when less than `--dunedinpace_min_probes` of its CpGs are present. `clocks/clocks_coverage.tsv` reports the coverage of every clock, by number of CpGs and by share of the absolute weights.
 
-Clocks with less than `--min_clock_coverage` (default 90%) of their CpGs in the data are marked as low coverage in that table, in MultiQC and with a star in the report. They are still computed and tested: the missing CpGs have the same value in every array, so they shift the ages and usually weaken the associations. Compare accelerations of such a clock, not ages, and do not read a missing association as evidence of none.
+Clocks with less than `--min_clock_coverage` (default 80%) of their CpGs in the data are marked as low coverage in that table, in MultiQC and with a star in the report. They are still computed and tested: the missing CpGs have the same value in every array, so they shift the ages and usually weaken the associations. Compare accelerations of such a clock, not ages, and do not read a missing association as evidence of none.
 
 Horvath recommends raw beta values for his 2013 clock, because it has its own normalisation step. The pipeline gives it the values of the preprocessing route, like every other clock. On the six public test arrays, the ages from raw and from Noob values differ by at most 2.3 years (correlation 0.98), so this matters for single ages more than for comparisons between arrays.
 
@@ -291,7 +291,7 @@ Horvath recommends raw beta values for his 2013 clock, because it has its own no
 | -------------------------- | ------------------------ | --------------------------------------------------------- |
 | `--clocks`                 | 15 clocks (see schema)   | Comma-separated dnaMethyAge clock names and `DunedinPACE` |
 | `--dunedinpace_min_probes` | `0.8`                    | Minimum share of DunedinPACE CpGs in the data             |
-| `--min_clock_coverage`     | `0.9`                    | Mark clocks with a smaller share of their CpGs            |
+| `--min_clock_coverage`     | `0.8`                    | Mark clocks with a smaller share of their CpGs            |
 | `--skip_clocks`            | `false`                  | Skip the clocks                                           |
 | `--dnamethyage_source`     | dnaMethyAge 0.2.0 source | dnaMethyAge source package (URL or local path)            |
 | `--dunedinpace_source`     | DunedinPACE 0.99.0       | DunedinPACE source package (URL or local path)            |

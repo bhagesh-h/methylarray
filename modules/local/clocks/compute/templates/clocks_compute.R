@@ -40,7 +40,7 @@ dnamethyage_source <- "${dnamethyage_source}"
 dunedinpace_source <- "${dunedinpace_source}"
 
 defaults <- list(clocks = "HorvathS2013,HannumG2013,LevineM2018,HorvathS2018,DunedinPACE",
-                 dunedinpace_min_probes = "0.8", min_clock_coverage = "0.9", cores = "${task.cpus}")
+                 dunedinpace_min_probes = "0.8", min_clock_coverage = "0.8", cores = "${task.cpus}")
 parse_args <- function(x, defaults) {
     tokens <- strsplit(trimws(x), "[[:space:]]+")[[1]]
     tokens <- tokens[nzchar(tokens)]
