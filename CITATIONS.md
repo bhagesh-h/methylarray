@@ -152,6 +152,14 @@ This file is the single reference list for the pipeline. The README, the documen
 
   > van Iterson M, Cats D, Hop P, BIOS Consortium, Heijmans BT. omicsPrint: detection of data linkage errors in multiple omics studies. Bioinformatics. 2018;34(12):2142-2143.
 
+- [MethylGenotyper (limit for SNPs that deviate from Hardy-Weinberg proportions)](https://doi.org/10.1093/gpbjnl/qzae044)
+
+  > Jiang Y, Qu M, Jiang M, et al. MethylGenotyper: accurate estimation of SNP genotypes and genetic relatedness from DNA methylation data. Genomics Proteomics Bioinformatics. 2024;22(3):qzae044.
+
+- [Exact test of Hardy-Weinberg proportions](https://doi.org/10.1086/429864)
+
+  > Wigginton JE, Cutler DJ, Abecasis GR. A note on exact tests of Hardy-Weinberg equilibrium. Am J Hum Genet. 2005;76(5):887-893.
+
 - [Pairwise relationship likelihoods](https://doi.org/10.1111/j.1469-1809.1975.tb00120.x)
 
   > Thompson EA. The estimation of pairwise relationships. Ann Hum Genet. 1975;39(2):173-188.

@@ -220,12 +220,20 @@ After preprocessing, every array gets a QC status (`PASS`, `FLAG`, `FAIL`, `REPL
 
 ewastools is not available from conda or CRAN. The QC task installs it from its source package (a fixed GitHub commit) into the task directory, so it works with every profile. For runs without network access, download the file given by `--ewastools_source` once and pass its local path.
 
+### SNP probes that do not genotype
+
+Some SNP probes of the array read as heterozygous in almost everyone. No published list names them for EPIC v2, but kinship tools remove such SNPs from the data itself: MethylGenotyper (Jiang et al. 2024) drops SNPs that deviate from Hardy-Weinberg proportions with P below 1e-6 before it estimates relatedness. The pipeline applies the same limit to an excess of heterozygotes, tested in one array per donor (exact test, Wigginton et al. 2005). A deficit does not count, because a mixture of ancestries causes it at good SNPs. This limit can only be reached with 24 or more donors, so from 10 donors on SNPs heterozygous in more than 90% of them are left out too.
+
+These SNPs are not used for the relatedness, the genotype agreement and the comparison with external genotypes. They add the same evidence to every pair, so with them unrelated pairs look slightly more alike. In simulations with 300 donors, identical pairs were always found and no unrelated pair was called related, with and without them. The contamination score and the identity conflicts come from ewastools and use all SNP probes.
+
+The SNP probes find arrays of the same person, not relatives: Jiang et al. (2024) also found that the 53 autosomal SNP probes of EPIC cannot separate relatives from unrelated people.
+
 ### External genotypes
 
 The identity check above compares the arrays with each other, so it cannot see that two samples were swapped when each person has one array. With genotypes from another source, such as a genotyping array or sequencing, `--genotypes` finds these swaps: the SNP probes of every array are compared with every individual of a VCF file (`.vcf` or `.vcf.gz`).
 
 - **Which individual**: the samplesheet column `genotype_id`; without it, the individual named like the `replicate_group` or the `sample`.
-- **Which SNPs**: the autosomal SNP probes of EPIC v2 with known alleles, about 44, by rs number (ID column) or hg38 position. At least 20 must be in the file. REF and ALT may be in either order, but on the forward strand. SNPs heterozygous in more than 90% of ten or more arrays are left out, because some probes do not genotype.
+- **Which SNPs**: the autosomal SNP probes of EPIC v2 with known alleles, about 44, by rs number (ID column) or hg38 position. At least 20 must be in the file. REF and ALT may be in either order, but on the forward strand. SNP probes that do not genotype are left out (see [below](#snp-probes-that-do-not-genotype)).
 - **Result**: the log10 likelihood ratio of the same person against an unrelated one. An array matches above 60 times the number of comparisons, so the chance of any false match is at most 5%. In simulations with 300 arrays and 300 individuals, every array matched its individual with 35 or more SNPs, and none matched another one.
 
 | `result`                    | Meaning                                                                    | QC status |
