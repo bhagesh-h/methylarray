@@ -61,6 +61,9 @@
                     "SummarizedExperiment": "stub",
                     "isva": "stub"
                 },
+                "IDAT_CHECK": {
+                    "illuminaio": "stub"
+                },
                 "KYCG_CACHE": {
                     "ExperimentHub": "stub",
                     "knowYourCG": "stub"
@@ -225,6 +228,8 @@
                 "combined/probe_filter/combined_filtered_se",
                 "combined/probe_filter/combined_filtered_se/assays.h5",
                 "combined/probe_filter/combined_filtered_se/se.rds",
+                "combined/probe_filter/combined_filtered_snp_like.tsv",
+                "combined/probe_filter/combined_filtered_snp_like_histogram.tsv",
                 "combined/qc",
                 "combined/qc/sample_qc.tsv",
                 "combined/qc/sample_qc_retained.txt",
@@ -368,6 +373,8 @@
                 "enmix/probe_filter/enmix_filtered_se",
                 "enmix/probe_filter/enmix_filtered_se/assays.h5",
                 "enmix/probe_filter/enmix_filtered_se/se.rds",
+                "enmix/probe_filter/enmix_filtered_snp_like.tsv",
+                "enmix/probe_filter/enmix_filtered_snp_like_histogram.tsv",
                 "enmix/qc",
                 "enmix/qc/sample_qc.tsv",
                 "enmix/qc/sample_qc_retained.txt",
@@ -486,6 +493,8 @@
                 "minfi/probe_filter/minfi_filtered_se",
                 "minfi/probe_filter/minfi_filtered_se/assays.h5",
                 "minfi/probe_filter/minfi_filtered_se/se.rds",
+                "minfi/probe_filter/minfi_filtered_snp_like.tsv",
+                "minfi/probe_filter/minfi_filtered_snp_like_histogram.tsv",
                 "minfi/qc",
                 "minfi/qc/sample_qc.tsv",
                 "minfi/qc/sample_qc_retained.txt",
@@ -637,6 +646,8 @@
                 "sesame/probe_filter/sesame_filtered_se",
                 "sesame/probe_filter/sesame_filtered_se/assays.h5",
                 "sesame/probe_filter/sesame_filtered_se/se.rds",
+                "sesame/probe_filter/sesame_filtered_snp_like.tsv",
+                "sesame/probe_filter/sesame_filtered_snp_like_histogram.tsv",
                 "sesame/qc",
                 "sesame/qc/sample_qc.tsv",
                 "sesame/qc/sample_qc_retained.txt",
@@ -645,7 +656,7 @@
                 "sesame/report/methylarray_report.html"
             ]
         ],
-        "timestamp": "2026-12-27T21:41:26.716455922",
+        "timestamp": "2026-12-27T23:32:27.498852482",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.6"
