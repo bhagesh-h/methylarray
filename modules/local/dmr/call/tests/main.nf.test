@@ -4,6 +4,8 @@ nextflow_process {
     script "../main.nf"
     process "DMR_CALL"
 
+    def testData = new TestData("dmr/call")
+
     tag "modules"
     tag "modules_local"
     tag "dmr"
@@ -21,9 +23,9 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'score' ],
-                    file("$moduleTestDir/stats.tsv.gz", checkIfExists: true),
-                    file("$moduleTestDir/resolved.json", checkIfExists: true),
-                    file("$moduleTestDir/test_se", checkIfExists: true)
+                    file("$testData/stats.tsv.gz", checkIfExists: true),
+                    file("$testData/resolved.json", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true)
                 ]
                 input[1] = file(params.dmrff_source, checkIfExists: true)
                 """
@@ -56,9 +58,9 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'score' ],
-                    file("$moduleTestDir/stats_inflated.tsv.gz", checkIfExists: true),
-                    file("$moduleTestDir/resolved_inflated.json", checkIfExists: true),
-                    file("$moduleTestDir/test_se", checkIfExists: true)
+                    file("$testData/stats_inflated.tsv.gz", checkIfExists: true),
+                    file("$testData/resolved_inflated.json", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true)
                 ]
                 input[1] = file(params.dmrff_source, checkIfExists: true)
                 """
@@ -88,9 +90,9 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'score' ],
-                    file("$moduleTestDir/stats_inflated.tsv.gz", checkIfExists: true),
-                    file("$moduleTestDir/resolved_inflated.json", checkIfExists: true),
-                    file("$moduleTestDir/test_se", checkIfExists: true)
+                    file("$testData/stats_inflated.tsv.gz", checkIfExists: true),
+                    file("$testData/resolved_inflated.json", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true)
                 ]
                 input[1] = file(params.dmrff_source, checkIfExists: true)
                 """
@@ -115,9 +117,9 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'skipped' ],
-                    file("$moduleTestDir/stats.tsv.gz", checkIfExists: true),
-                    file("$moduleTestDir/resolved_skip.json", checkIfExists: true),
-                    file("$moduleTestDir/test_se", checkIfExists: true)
+                    file("$testData/stats.tsv.gz", checkIfExists: true),
+                    file("$testData/resolved_skip.json", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true)
                 ]
                 input[1] = file(params.dmrff_source, checkIfExists: true)
                 """
@@ -143,9 +145,9 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'score' ],
-                    file("$moduleTestDir/stats.tsv.gz", checkIfExists: true),
-                    file("$moduleTestDir/resolved.json", checkIfExists: true),
-                    file("$moduleTestDir/test_se", checkIfExists: true)
+                    file("$testData/stats.tsv.gz", checkIfExists: true),
+                    file("$testData/resolved.json", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true)
                 ]
                 input[1] = []
                 """

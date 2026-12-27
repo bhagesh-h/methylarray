@@ -4,6 +4,8 @@ nextflow_process {
     script "../main.nf"
     process "BIOMARKERS_ASSOCIATE"
 
+    def testData = new TestData("biomarkers/associate")
+
     tag "modules"
     tag "modules_local"
     tag "biomarkers"
@@ -24,14 +26,14 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'biomarkers' ],
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
-                    file("$moduleTestDir/clocks.tsv", checkIfExists: true),
-                    file("$moduleTestDir/cell_fractions.tsv", checkIfExists: true),
-                    file("$moduleTestDir/dnam_scores.tsv", checkIfExists: true),
-                    file("$moduleTestDir/phenotypes.tsv", checkIfExists: true),
-                    file("$moduleTestDir/ancestry_pcs.tsv", checkIfExists: true),
-                    file("$moduleTestDir/clocks_robust.tsv", checkIfExists: true)
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/clocks.tsv", checkIfExists: true),
+                    file("$testData/cell_fractions.tsv", checkIfExists: true),
+                    file("$testData/dnam_scores.tsv", checkIfExists: true),
+                    file("$testData/phenotypes.tsv", checkIfExists: true),
+                    file("$testData/ancestry_pcs.tsv", checkIfExists: true),
+                    file("$testData/clocks_robust.tsv", checkIfExists: true)
                 ]
                 """
             }
@@ -83,12 +85,12 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'biomarkers' ],
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
-                    file("$moduleTestDir/clocks.tsv", checkIfExists: true),
-                    file("$moduleTestDir/cell_fractions.tsv", checkIfExists: true),
-                    file("$moduleTestDir/dnam_scores.tsv", checkIfExists: true),
-                    file("$moduleTestDir/phenotypes.tsv", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/clocks.tsv", checkIfExists: true),
+                    file("$testData/cell_fractions.tsv", checkIfExists: true),
+                    file("$testData/dnam_scores.tsv", checkIfExists: true),
+                    file("$testData/phenotypes.tsv", checkIfExists: true),
                     [], []
                 ]
                 """
@@ -128,11 +130,11 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'biomarkers' ],
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
-                    file("$moduleTestDir/clocks.tsv", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/clocks.tsv", checkIfExists: true),
                     [], [],
-                    file("$moduleTestDir/phenotypes.tsv", checkIfExists: true),
+                    file("$testData/phenotypes.tsv", checkIfExists: true),
                     [], []
                 ]
                 """
@@ -157,11 +159,11 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'biomarkers' ],
-                    file("$moduleTestDir/samples_no_age.tsv", checkIfExists: true),
-                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
-                    file("$moduleTestDir/clocks.tsv", checkIfExists: true),
-                    file("$moduleTestDir/cell_fractions.tsv", checkIfExists: true),
-                    file("$moduleTestDir/dnam_scores.tsv", checkIfExists: true),
+                    file("$testData/samples_no_age.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/clocks.tsv", checkIfExists: true),
+                    file("$testData/cell_fractions.tsv", checkIfExists: true),
+                    file("$testData/dnam_scores.tsv", checkIfExists: true),
                     [], [], []
                 ]
                 """
@@ -192,9 +194,9 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'biomarkers' ],
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
-                    file("$moduleTestDir/clocks.tsv", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/clocks.tsv", checkIfExists: true),
                     [], [], [], [], []
                 ]
                 """

@@ -3,6 +3,8 @@ nextflow_process {
     name "Test Process CLOCKS_COMPUTE"
     script "../main.nf"
     process "CLOCKS_COMPUTE"
+
+    def testData = new TestData("clocks/compute")
     config "./nextflow.config"
 
     tag "modules"
@@ -23,12 +25,12 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'minfi' ],
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/retained.txt", checkIfExists: true),
-                    file("$moduleTestDir/annotation.tsv.gz", checkIfExists: true),
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/cell_fractions.tsv", checkIfExists: true),
-                    file("$moduleTestDir/meqtl_cpgs.tsv", checkIfExists: true)
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/retained.txt", checkIfExists: true),
+                    file("$testData/annotation.tsv.gz", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/cell_fractions.tsv", checkIfExists: true),
+                    file("$testData/meqtl_cpgs.tsv", checkIfExists: true)
                 ]
                 input[1] = file(params.dnamethyage_source, checkIfExists: true)
                 input[2] = file(params.dunedinpace_source, checkIfExists: true)
@@ -78,10 +80,10 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'minfi' ],
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/retained.txt", checkIfExists: true),
-                    file("$moduleTestDir/annotation.tsv.gz", checkIfExists: true),
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/retained.txt", checkIfExists: true),
+                    file("$testData/annotation.tsv.gz", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
                     [], []
                 ]
                 input[1] = []

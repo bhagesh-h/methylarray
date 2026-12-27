@@ -4,6 +4,8 @@ nextflow_process {
     script "../main.nf"
     process "EPIDISH_RPC"
 
+    def testData = new TestData("epidish/rpc")
+
     tag "modules"
     tag "modules_local"
     tag "epidish"
@@ -19,7 +21,7 @@ nextflow_process {
         when {
             process {
                 """
-                input[0] = [ [ id: 'minfi' ], file("$moduleTestDir/test_se", checkIfExists: true), file("$moduleTestDir/annotation.tsv.gz", checkIfExists: true),
+                input[0] = [ [ id: 'minfi' ], file("$testData/test_se", checkIfExists: true), file("$testData/annotation.tsv.gz", checkIfExists: true),
                              file(params.idol_reference, checkIfExists: true) ]
                 """
             }
@@ -64,7 +66,7 @@ nextflow_process {
         when {
             process {
                 """
-                input[0] = [ [ id: 'minfi' ], file("$moduleTestDir/test_se", checkIfExists: true), file("$moduleTestDir/annotation_chrx.tsv.gz", checkIfExists: true), [] ]
+                input[0] = [ [ id: 'minfi' ], file("$testData/test_se", checkIfExists: true), file("$testData/annotation_chrx.tsv.gz", checkIfExists: true), [] ]
                 """
             }
         }
@@ -91,7 +93,7 @@ nextflow_process {
         when {
             process {
                 """
-                input[0] = [ [ id: 'minfi' ], file("$moduleTestDir/test_se", checkIfExists: true), file("$moduleTestDir/annotation.tsv.gz", checkIfExists: true), [] ]
+                input[0] = [ [ id: 'minfi' ], file("$testData/test_se", checkIfExists: true), file("$testData/annotation.tsv.gz", checkIfExists: true), [] ]
                 """
             }
         }

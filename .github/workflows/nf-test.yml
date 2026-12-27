@@ -65,6 +65,15 @@ jobs:
           echo ${{ steps.set-shards.outputs.shard }}
           echo ${{ steps.set-shards.outputs.total_shards }}
 
+      # The test data are on a branch of their own (see docs/developer.md)
+      - name: Check out the test data
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: bhagesh-h/methylarray
+          ref: test-datasets
+          path: test-datasets
+          persist-credentials: false
+
       # The tests read public GEO IDATs over HTTPS. NCBI refuses part of the
       # requests when many test jobs fetch them at once, so this job fetches
       # each file once (cached between runs) and passes them to the test jobs.
@@ -73,7 +82,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/geo-idats
-          key: geo-idats-${{ hashFiles('tests/data/samplesheet_test.csv') }}
+          key: geo-idats-${{ hashFiles('test-datasets/pipeline/samplesheet_test.csv') }}
           restore-keys: geo-idats-
 
       # NCBI sometimes answers the HTTPS file server with 403 for a whole runner,
@@ -83,7 +92,7 @@ jobs:
         if: ${{ steps.set-shards.outputs.total_shards != '0' }}
         run: |
           prefix="https://ftp.ncbi.nlm.nih.gov/geo/samples/"
-          grep -hoE 'https://ftp\.ncbi\.nlm\.nih\.gov/geo/samples/[^ ,"]+\.idat\.gz' tests/data/samplesheet_test.csv | sort -u > geo-urls.txt
+          grep -hoE 'https://ftp\.ncbi\.nlm\.nih\.gov/geo/samples/[^ ,"]+\.idat\.gz' test-datasets/pipeline/samplesheet_test.csv | sort -u > geo-urls.txt
           fetch() { curl -fsSL --retry 2 --retry-all-errors --retry-delay 10 --connect-timeout 30 --max-time 300 -o "$2" "$1" && gzip -t "$2"; }
           while read -r url; do
             path="${url#"$prefix"}"
@@ -148,6 +157,15 @@ jobs:
         with:
           fetch-depth: 0
 
+      # The test data are on a branch of their own (see docs/developer.md)
+      - name: Check out the test data
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: bhagesh-h/methylarray
+          ref: test-datasets
+          path: test-datasets
+          persist-credentials: false
+
       - name: Get the GEO test IDATs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -158,9 +176,10 @@ jobs:
       # stay the same, so the snapshots do not change
       - name: Use the local GEO test IDATs
         run: |
-          git grep -lF "https://ftp.ncbi.nlm.nih.gov/geo/samples/" -- tests/data/samplesheet_test.csv 'modules/local/**/tests/main.nf.test' \
+          { git grep -lF "https://ftp.ncbi.nlm.nih.gov/geo/samples/" -- 'modules/local/**/tests/main.nf.test'; echo test-datasets/pipeline/samplesheet_test.csv; } \
             | xargs sed -i "s#https://ftp.ncbi.nlm.nih.gov/geo/samples/#${RUNNER_TEMP}/geo-idats/#g"
           git status --short
+          echo "NFT_TESTDATA=${GITHUB_WORKSPACE}/test-datasets" >> "$GITHUB_ENV"
 
       - name: Run nf-test
         id: run_nf_test

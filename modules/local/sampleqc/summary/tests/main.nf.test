@@ -3,6 +3,8 @@ nextflow_process {
     name "Test Process SAMPLEQC_SUMMARY"
     script "../main.nf"
     process "SAMPLEQC_SUMMARY"
+
+    def testData = new TestData("sampleqc/summary")
     config "./nextflow.config"
 
     tag "modules"
@@ -26,10 +28,10 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'sample_qc' ],
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/preprocessing_qc.tsv", checkIfExists: true),
-                    file("$moduleTestDir/ewastools_qc.tsv", checkIfExists: true),
-                    file("$moduleTestDir/snp_conflicts.tsv", checkIfExists: true)
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/preprocessing_qc.tsv", checkIfExists: true),
+                    file("$testData/ewastools_qc.tsv", checkIfExists: true),
+                    file("$testData/snp_conflicts.tsv", checkIfExists: true)
                 ]
                 """
             }
@@ -67,8 +69,8 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'sample_qc' ],
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/preprocessing_qc.tsv", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/preprocessing_qc.tsv", checkIfExists: true),
                     [],
                     []
                 ]
@@ -102,8 +104,8 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'sample_qc' ],
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/preprocessing_qc.tsv", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/preprocessing_qc.tsv", checkIfExists: true),
                     [],
                     []
                 ]

@@ -1,5 +1,0 @@
-clock	cpgs	present	snp_cpgs	present_by_legacy_id	share_present	share_weight	low_coverage	filled_values	note	robust_removed
-HorvathS2013	353	340	0	0	0.9632	0.9671	FALSE	3		40
-HannumG2013	71	65	0	1	0.9155	0.9032	FALSE	1		5
-LevineM2018	513	495	0	0	0.9649	0.9612	FALSE	2		16
-DunedinPACE	173	144	0	0	0.8324	0.8297	TRUE	2		0

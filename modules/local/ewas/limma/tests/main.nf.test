@@ -4,6 +4,8 @@ nextflow_process {
     script "../main.nf"
     process "EWAS_LIMMA"
 
+    def testData = new TestData("ewas/limma")
+
     tag "modules"
     tag "modules_local"
     tag "ewas"
@@ -21,14 +23,14 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'score' ],
-                    file("$moduleTestDir/model_score.json", checkIfExists: true),
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
-                    file("$moduleTestDir/phenotypes.tsv", checkIfExists: true),
-                    file("$moduleTestDir/cell_fractions.tsv", checkIfExists: true),
-                    file("$moduleTestDir/ctrl_pcs.tsv", checkIfExists: true),
-                    file("$moduleTestDir/ancestry_pcs.tsv", checkIfExists: true),
+                    file("$testData/model_score.json", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/phenotypes.tsv", checkIfExists: true),
+                    file("$testData/cell_fractions.tsv", checkIfExists: true),
+                    file("$testData/ctrl_pcs.tsv", checkIfExists: true),
+                    file("$testData/ancestry_pcs.tsv", checkIfExists: true),
                     []
                 ]
                 """
@@ -67,14 +69,14 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'score' ],
-                    file("$moduleTestDir/model_score.json", checkIfExists: true),
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
-                    file("$moduleTestDir/phenotypes.tsv", checkIfExists: true),
-                    file("$moduleTestDir/cell_fractions.tsv", checkIfExists: true),
-                    file("$moduleTestDir/ctrl_pcs.tsv", checkIfExists: true),
-                    file("$moduleTestDir/ancestry_pcs.tsv", checkIfExists: true),
+                    file("$testData/model_score.json", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/phenotypes.tsv", checkIfExists: true),
+                    file("$testData/cell_fractions.tsv", checkIfExists: true),
+                    file("$testData/ctrl_pcs.tsv", checkIfExists: true),
+                    file("$testData/ancestry_pcs.tsv", checkIfExists: true),
                     []
                 ]
                 """
@@ -103,20 +105,20 @@ nextflow_process {
         when {
             process {
                 """
-                def fractions = file("$moduleTestDir/cell_fractions.tsv", checkIfExists: true)
+                def fractions = file("$testData/cell_fractions.tsv", checkIfExists: true)
                 def idol = file("$outputDir/idol/cell_fractions.tsv")
                 idol.parent.mkdirs()
                 idol.text = fractions.text.replace('lineage_Gran', 'idol_Neu').replace('lineage_B', 'idol_Bcell').replace('lineage_', 'idol_')
                 input[0] = [
                     [ id: 'score' ],
-                    file("$moduleTestDir/model_score.json", checkIfExists: true),
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
-                    file("$moduleTestDir/phenotypes.tsv", checkIfExists: true),
+                    file("$testData/model_score.json", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/phenotypes.tsv", checkIfExists: true),
                     idol,
-                    file("$moduleTestDir/ctrl_pcs.tsv", checkIfExists: true),
-                    file("$moduleTestDir/ancestry_pcs.tsv", checkIfExists: true),
+                    file("$testData/ctrl_pcs.tsv", checkIfExists: true),
+                    file("$testData/ancestry_pcs.tsv", checkIfExists: true),
                     []
                 ]
                 """
@@ -149,13 +151,13 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'smoker' ],
-                    file("$moduleTestDir/model_smoker.json", checkIfExists: true),
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
-                    file("$moduleTestDir/phenotypes.tsv", checkIfExists: true),
+                    file("$testData/model_smoker.json", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/phenotypes.tsv", checkIfExists: true),
                     [],
-                    file("$moduleTestDir/ctrl_pcs.tsv", checkIfExists: true),
+                    file("$testData/ctrl_pcs.tsv", checkIfExists: true),
                     [],
                     []
                 ]
@@ -186,15 +188,15 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'score_smoking' ],
-                    file("$moduleTestDir/model_smoking_cov.json", checkIfExists: true),
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
-                    file("$moduleTestDir/phenotypes.tsv", checkIfExists: true),
+                    file("$testData/model_smoking_cov.json", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/phenotypes.tsv", checkIfExists: true),
                     [],
                     [],
                     [],
-                    file("$moduleTestDir/dnam_scores.tsv", checkIfExists: true)
+                    file("$testData/dnam_scores.tsv", checkIfExists: true)
                 ]
                 """
             }
@@ -218,11 +220,11 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'strong' ],
-                    file("$moduleTestDir/model_strong.json", checkIfExists: true),
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
-                    file("$moduleTestDir/phenotypes.tsv", checkIfExists: true),
+                    file("$testData/model_strong.json", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/phenotypes.tsv", checkIfExists: true),
                     [],
                     [],
                     [],
@@ -257,11 +259,11 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'small' ],
-                    file("$moduleTestDir/model_small.json", checkIfExists: true),
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
-                    file("$moduleTestDir/phenotypes.tsv", checkIfExists: true),
+                    file("$testData/model_small.json", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/phenotypes.tsv", checkIfExists: true),
                     [],
                     [],
                     [],
@@ -293,10 +295,10 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'score' ],
-                    file("$moduleTestDir/model_score.json", checkIfExists: true),
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/model_score.json", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
                     [],
                     [],
                     [],

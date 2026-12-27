@@ -3,6 +3,8 @@ nextflow_process {
     name "Test Process MINFI_PREPROCESS"
     script "../main.nf"
     process "MINFI_PREPROCESS"
+
+    def testData = new TestData("minfi/preprocess")
     config "./nextflow.config"
 
     tag "modules"
@@ -22,7 +24,7 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'minfi' ],
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
                     [
                         file('https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM8723nnn/GSM8723468/suppl/GSM8723468_207059430159_R01C01_Red.idat.gz', checkIfExists: true),
                         file('https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM8723nnn/GSM8723468/suppl/GSM8723468_207059430159_R01C01_Grn.idat.gz', checkIfExists: true),
@@ -63,7 +65,7 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'enmix' ],
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
                     [
                         file('https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM8723nnn/GSM8723468/suppl/GSM8723468_207059430159_R01C01_Red.idat.gz', checkIfExists: true),
                         file('https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM8723nnn/GSM8723468/suppl/GSM8723468_207059430159_R01C01_Grn.idat.gz', checkIfExists: true),
@@ -108,7 +110,7 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'minfi' ],
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
                     [
                         file('https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM8723nnn/GSM8723468/suppl/GSM8723468_207059430159_R01C01_Red.idat.gz', checkIfExists: true),
                         file('https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM8723nnn/GSM8723468/suppl/GSM8723468_207059430159_R01C01_Grn.idat.gz', checkIfExists: true),
