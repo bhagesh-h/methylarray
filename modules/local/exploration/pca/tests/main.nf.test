@@ -4,6 +4,8 @@ nextflow_process {
     script "../main.nf"
     process "EXPLORATION_PCA"
 
+    def testData = new TestData("exploration/pca")
+
     tag "modules"
     tag "modules_local"
     tag "exploration"
@@ -22,12 +24,12 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'minfi' ],
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
-                    file("$moduleTestDir/controls.tsv.gz", checkIfExists: true),
-                    file("$moduleTestDir/cell_fractions.tsv", checkIfExists: true),
-                    file("$moduleTestDir/phenotypes.tsv", checkIfExists: true)
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/controls.tsv.gz", checkIfExists: true),
+                    file("$testData/cell_fractions.tsv", checkIfExists: true),
+                    file("$testData/phenotypes.tsv", checkIfExists: true)
                 ]
                 """
             }
@@ -72,9 +74,9 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'minfi' ],
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
                     [],
                     [],
                     []
@@ -103,9 +105,9 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'minfi' ],
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
                     [],
                     [],
                     []

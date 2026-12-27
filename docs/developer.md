@@ -87,7 +87,7 @@ dev/nfdev nextflow run "$PWD" -profile test,docker \
     --outdir "$OUT/results/minfi" -w "$OUT/work" -resume
 ```
 
-The default route is `minfi`. Change it with `--preprocessing sesame|enmix|combined` and a separate `--outdir`. The `test` profile has no models; add `--models "$PWD/tests/data/models_test.yml"` to check the association steps (the six test arrays only test the wiring, not the statistics). Use `--engine apptainer` with `-profile test,apptainer`, or `--engine conda` with `-profile test,conda`, to check the other engines. Run `dev/nfdev clean` when a feature is finished.
+The default route is `minfi`. Change it with `--preprocessing sesame|enmix|combined` and a separate `--outdir`. The `test` profile has no models; add `--models https://raw.githubusercontent.com/bhagesh-h/methylarray/test-datasets/pipeline/models_test.yml` to check the association steps (the six test arrays only test the wiring, not the statistics). Use `--engine apptainer` with `-profile test,apptainer`, or `--engine conda` with `-profile test,conda`, to check the other engines. Run `dev/nfdev clean` when a feature is finished.
 
 ## Repository layout
 
@@ -108,7 +108,7 @@ The default route is `minfi`. Change it with `--preprocessing sesame|enmix|combi
 | `assets/report/methylarray_report.qmd`                  | The Quarto source of the HTML analysis report                                                                                                                                           |
 | `assets/metro_map.mmd`                                  | Source of the workflow diagram `docs/images/metro_map.svg`                                                                                                                              |
 | `containers/`                                           | Dockerfiles for module images that are not built by Wave                                                                                                                                |
-| `tests/`                                                | Pipeline-level nf-test files, snapshots, `.nftignore`, the test samplesheets and the test models file                                                                                   |
+| `tests/`                                                | Pipeline-level nf-test files, snapshots, `.nftignore` and `lib/TestData.groovy`, which fetches the test data from their branch                                                          |
 | `dev/`                                                  | `nfdev`, the devkit Dockerfiles, `wave_container.py` and the hello-world test pipeline                                                                                                  |
 | `docs/`                                                 | `usage.md`, `output.md`, this guide, `CONTRIBUTING.md` and the lint exceptions                                                                                                          |
 
@@ -125,8 +125,7 @@ modules/local/ewastools/qc/
 │   └── ewastools_qc.R    # the script, run by `template`
 └── tests/
     ├── main.nf.test      # nf-test cases
-    ├── main.nf.test.snap # snapshots, written by nf-test
-    └── samples.tsv       # small test inputs, if needed
+    └── main.nf.test.snap # snapshots, written by nf-test
 ```
 
 ### main.nf
@@ -265,6 +264,23 @@ There are three levels of tests. Each `main.nf.test` has a snapshot file next to
 | Subworkflow | `subworkflows/local/<name>/tests/`      | Input validation and helpers, offline                                                                          |
 | Pipeline    | `tests/*.nf.test`                       | The whole pipeline with `-profile test`; only `tests/default.nf.test` uses real data, the others are stub runs |
 
+### Test data
+
+Test data are not on the pipeline branches. They are on the branch [`test-datasets`](https://github.com/bhagesh-h/methylarray/tree/test-datasets) of the same repository:
+
+- `pipeline/` has the samplesheets, the model file and the phenotype tables. The `test` and `test_full` profiles read them from `--pipelines_testdata_base_path`, whose default is this branch.
+- `modules/<tool>/<subtool>/` has the inputs of the module tests and the `make_fixture` scripts that wrote them. In a test, `new TestData("<tool>/<subtool>")` gives the folder; the branch is downloaded once and kept until it changes.
+
+To add or change test data, use a second checkout and test against it before you push:
+
+```bash
+git worktree add /absolute/path/to/test-datasets test-datasets
+# add the files under modules/<tool>/<subtool>/ or pipeline/
+NFT_TESTDATA=/absolute/path/to/test-datasets dev/nfdev test modules/local/tool/subtool/tests/main.nf.test --profile +docker
+```
+
+Push the data before the pull request that needs them, because CI reads the branch. Released versions read it too: add new files, or a new version under a new name, and do not change or delete a file that a test reads. Only public or simulated data belong there.
+
 ### Writing a module test
 
 ```groovy
@@ -279,13 +295,15 @@ nextflow_process {
     tag "tool"
     tag "tool/subtool"
 
+    def testData = new TestData("tool/subtool")
+
     test("two EPIC v2 arrays") {
         when {
             process {
                 """
                 input[0] = [
                     [ id: 'test' ],
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
                     [ file('https://ftp.ncbi.nlm.nih.gov/geo/samples/...', checkIfExists: true) ]
                 ]
                 """
@@ -305,7 +323,7 @@ nextflow_process {
         when {
             process {
                 """
-                input[0] = [ [ id: 'test' ], file("$moduleTestDir/samples.tsv", checkIfExists: true), [] ]
+                input[0] = [ [ id: 'test' ], file("$testData/samples.tsv", checkIfExists: true), [] ]
                 """
             }
         }
@@ -323,7 +341,7 @@ Guidelines:
 
 - Assert the biology, not only the snapshot: predicted sex of the two test arrays (one female, one male), sample order, expected flags. A snapshot alone also passes when a wrong result is stable.
 - Snapshot only files with stable content. Binary or time-stamped files (HDF5, RDS, HTML) go into `tests/.nftignore` for pipeline tests, or are checked by name for module tests.
-- Tag every test that needs no download (stub tests, tests on small fixtures in the `tests/` folder, input validation) with `tag "fast"` inside its `test()` block. Pull requests into `dev` run only these tests in CI; pull requests into `main`, releases and manual runs (Actions, "Run nf-test", Run workflow) run every test with the minimum and the latest Nextflow. CI runs Docker only, with at most 30 minutes per job, and the pipeline download test (`download_pipeline.yml`) runs only when started by hand. Run the real-data tests locally on Docker, Apptainer and conda before pushing, since CI does not cover the other engines.
+- Tag every test that needs no download (stub tests, tests on small fixtures, input validation) with `tag "fast"` inside its `test()` block. Pull requests into `dev` run only these tests in CI; pull requests into `main`, releases and manual runs (Actions, "Run nf-test", Run workflow) run every test with the minimum and the latest Nextflow. CI runs Docker only, with at most 30 minutes per job, and the pipeline download test (`download_pipeline.yml`) runs only when started by hand. Run the real-data tests locally on Docker, Apptainer and conda before pushing, since CI does not cover the other engines.
 - Keep real-data tests to two arrays. New pipeline-level tests are stub runs (`options "-stub"`), so CI stays short.
 - Module-specific configuration (for example `ext.args`) goes into `tests/nextflow.config` next to the test, loaded with `config "./nextflow.config"`.
 

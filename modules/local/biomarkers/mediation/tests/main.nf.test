@@ -5,6 +5,8 @@ nextflow_process {
     config "./nextflow.config"
     process "BIOMARKERS_MEDIATION"
 
+    def testData = new TestData("biomarkers/mediation")
+
     tag "modules"
     tag "modules_local"
     tag "biomarkers"
@@ -22,9 +24,9 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'biomarkers' ],
-                    file("$moduleTestDir/values.tsv", checkIfExists: true),
-                    file("$moduleTestDir/phenotypes_typed.tsv", checkIfExists: true),
-                    file("$moduleTestDir/mediation.tsv", checkIfExists: true)
+                    file("$testData/values.tsv", checkIfExists: true),
+                    file("$testData/phenotypes_typed.tsv", checkIfExists: true),
+                    file("$testData/mediation.tsv", checkIfExists: true)
                 ]
                 """
             }
@@ -59,9 +61,9 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'biomarkers' ],
-                    file("$moduleTestDir/values.tsv", checkIfExists: true),
-                    file("$moduleTestDir/phenotypes_typed.tsv", checkIfExists: true),
-                    file("$moduleTestDir/mediation.tsv", checkIfExists: true)
+                    file("$testData/values.tsv", checkIfExists: true),
+                    file("$testData/phenotypes_typed.tsv", checkIfExists: true),
+                    file("$testData/mediation.tsv", checkIfExists: true)
                 ]
                 """
             }

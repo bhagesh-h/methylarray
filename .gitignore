@@ -18,9 +18,10 @@ null/
 .nf-test/
 .nf-test.log
 .nf-test*.log
+.nf-test-*.nf
 
-# Test samplesheets (public data only) are tracked even though data/ is ignored
-!tests/data/
+# Test data are on the branch test-datasets, never on the pipeline branches
+test-datasets/
 
 # Private data must never be committed
 *.idat

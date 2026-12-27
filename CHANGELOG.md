@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Normalisation of chrX and chrY within each sex: the ENmix quantile step (`--enmix_quantile`) now does it, and Funnorm and quantile normalisation use the sex predicted by the pipeline instead of minfi's own call, which has a different cut-off in Funnorm.
 - The trend test of the quartile groups of acceleration holds the covariates of `--clock_covariates`.
 - Without reported ages, the clocks that estimate age, telomere length or cell divisions are left out of the phenotype, cell and batch tests: their raw values follow age. DunedinPACE and the DNA methylation scores are kept.
+- The test data are on the branch `test-datasets` instead of the pipeline branches. The `test` and `test_full` profiles and the module tests read them from there (`--pipelines_testdata_base_path`).
 
 ## v1.1.1 - [2026-11-26]
 

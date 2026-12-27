@@ -17,14 +17,15 @@ nextflow_pipeline {
 
         when {
             params {
-                outdir        = "$outputDir"
-                preprocessing = 'combined'
-                models        = "${projectDir}/tests/data/models_test.yml"
-                meqtl         = "${projectDir}/modules/local/meqtl/prepare/tests/meqtl.csv.gz"
-                export_geo    = true
-                phenotypes      = "${projectDir}/tests/data/phenotypes_test.tsv"
-                phenotype_types = 'cigarettes:count,followup/event:survival'
-                mediation       = "${projectDir}/tests/data/mediation_test.tsv"
+                outdir                       = "$outputDir"
+                pipelines_testdata_base_path = TestData.basePath()
+                preprocessing                = 'combined'
+                models                       = TestData.basePath() + 'pipeline/models_test.yml'
+                meqtl                        = TestData.basePath() + 'modules/meqtl/prepare/meqtl.csv.gz'
+                export_geo                   = true
+                phenotypes                   = TestData.basePath() + 'pipeline/phenotypes_test.tsv'
+                phenotype_types              = 'cigarettes:count,followup/event:survival'
+                mediation                    = TestData.basePath() + 'pipeline/mediation_test.tsv'
             }
         }
 
