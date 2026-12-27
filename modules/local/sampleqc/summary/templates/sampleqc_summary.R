@@ -15,6 +15,11 @@
 #             probes (a FLAG array when none passed). Arrays whose genotypes
 #             differ are not replicates of each other and are both kept
 #   EXCLUDED  'exclude' set in the samplesheet (not preprocessed)
+# With several preprocessing methods (--preprocessing parallel), the preprocessing QC
+# tables of the other methods (other_qc/<method>_qc.tsv) are judged too: an array that
+# fails with one method fails with all, and the array kept of a replicate group has the
+# most detected probes over the methods, so every method analyses the same arrays.
+# status_method is the status from this method alone, before replicates are set aside.
 # No array is dropped here; samples_retained.txt lists the PASS and FLAG arrays.
 #
 
@@ -53,12 +58,20 @@ if (length(absent) > 0) stop("The sample table has no column ", paste(absent, co
 samples <- samples[order(samples[["sample"]]), , drop = FALSE]
 excluded <- tolower(samples[["exclude"]]) %in% "true"
 
-pre <- read_tsv(preprocessing_qc_file)
-detected_column <- intersect(c("frac_detected", "frac_dt"), names(pre))[1]
-if (is.na(detected_column)) stop("The preprocessing QC table has no detected-fraction column")
-pre <- pre[match(samples[["sample"]], pre[["sample"]]), , drop = FALSE]
-frac_detected <- as.numeric(pre[[detected_column]])
-pre_sex <- pre[["predicted_sex"]]
+# One table per method, this method first; per array the detected fraction and the predicted sex
+other_files <- sort(list.files("other_qc", full.names = TRUE))
+qc_files <- setNames(c(preprocessing_qc_file, other_files), c(method, sub("_qc[.]tsv\$", "", basename(other_files))))
+if (anyDuplicated(names(qc_files))) stop("Two preprocessing QC tables of one method: ", paste(names(qc_files), collapse = ", "))
+pre <- lapply(qc_files, function(file) {
+    table <- read_tsv(file)
+    detected_column <- intersect(c("frac_detected", "frac_dt"), names(table))[1]
+    if (is.na(detected_column)) stop("The preprocessing QC table has no detected-fraction column")
+    table <- table[match(samples[["sample"]], table[["sample"]]), , drop = FALSE]
+    list(detected = as.numeric(table[[detected_column]]), sex = table[["predicted_sex"]])
+})
+frac_detected <- pre[[method]][["detected"]]
+frac_detected_all <- rowMeans(do.call(cbind, lapply(pre, function(table) table[["detected"]])))
+pre_sex <- pre[[method]][["sex"]]
 
 has_ewastools <- nzchar(ewastools_qc_file)
 ew <- NULL
@@ -92,17 +105,11 @@ conversion_chip <- vapply(seq_len(nrow(samples)), function(i) {
     sprintf("bisulfite conversion controls below the threshold in %d of %d arrays of BeadChip %s", sum(conversion_missed[same]), sum(same), chip[i])
 }, character(1))
 
-statuses <- character(nrow(samples))
-reasons <- character(nrow(samples))
-sex_check <- character(nrow(samples))
-for (i in seq_len(nrow(samples))) {
-    fail <- character()
-    flag <- character()
-
-    # Sex: every available prediction against the reported sex
-    predictions <- c(pre_sex[i], ew_sex[i])
+# Sex: every available prediction against the reported sex
+check_sex <- function(i, method_sex) {
+    predictions <- c(method_sex[i], ew_sex[i])
     predictions <- predictions[!is.na(predictions)]
-    sex_check[i] <- if (is.na(reported_sex[i])) {
+    if (is.na(reported_sex[i])) {
         "not_reported"
     } else if (length(predictions) == 0) {
         "not_predicted"
@@ -113,23 +120,28 @@ for (i in seq_len(nrow(samples))) {
     } else {
         "inconsistent"
     }
+}
+# One reason per text, with the methods it holds for when there are several
+by_method <- function(texts) {
+    texts <- texts[!is.na(texts)]
+    if (length(pre) == 1) return(unname(texts))
+    vapply(unique(texts), function(text) sprintf("%s (%s)", text, paste(names(texts)[texts == text], collapse = ", ")), character(1), USE.NAMES = FALSE)
+}
 
-    if (excluded[i]) {
-        statuses[i] <- "EXCLUDED"
-        reasons[i] <- "excluded in the samplesheet"
-        sex_check[i] <- NA
-        next
-    }
-
-    undetected <- 1 - frac_detected[i]
-    if (!is.na(undetected) && undetected > max_undetected) {
-        fail <- c(fail, sprintf("%.1f%% of probes undetected (maximum %.1f%%)", 100 * undetected, 100 * max_undetected))
-    }
-    if (sex_check[i] == "mismatch") {
-        fail <- c(fail, sprintf("predicted sex %s, reported %s", predictions[1], reported_sex[i]))
-    }
-    if (sex_check[i] == "inconsistent") {
-        flag <- c(flag, sprintf("sex predictions disagree (%s %s, ewastools %s)", method, pre_sex[i], ew_sex[i]))
+# Status and reasons of array i, with the preprocessing QC of the named methods
+judge <- function(i, methods) {
+    fail <- by_method(vapply(pre[methods], function(table) {
+        undetected <- 1 - table[["detected"]][i]
+        if (is.na(undetected) || undetected <= max_undetected) return(NA_character_)
+        sprintf("%.1f%% of probes undetected (maximum %.1f%%)", 100 * undetected, 100 * max_undetected)
+    }, character(1)))
+    fail <- c(fail, by_method(vapply(pre[methods], function(table) {
+        if (check_sex(i, table[["sex"]]) != "mismatch") return(NA_character_)
+        sprintf("predicted sex %s, reported %s", na.omit(c(table[["sex"]][i], ew_sex[i]))[1], reported_sex[i])
+    }, character(1))))
+    flag <- character()
+    for (name in methods) if (check_sex(i, pre[[name]][["sex"]]) == "inconsistent") {
+        flag <- c(flag, sprintf("sex predictions disagree (%s %s, ewastools %s)", name, pre[[name]][["sex"]][i], ew_sex[i]))
     }
     if (ew_sex_ran && is.na(ew_sex[i])) {
         flag <- c(flag, "X and Y intensities outside the male and female clusters")
@@ -162,8 +174,19 @@ for (i in seq_len(nrow(samples))) {
                                 if (is.na(other)) "" else paste0(", they match ", other)))
     }
 
-    statuses[i] <- if (length(fail) > 0) "FAIL" else if (length(flag) > 0) "FLAG" else "PASS"
-    reasons[i] <- paste(c(fail, flag), collapse = "; ")
+    c(if (length(fail) > 0) "FAIL" else if (length(flag) > 0) "FLAG" else "PASS", paste(c(fail, flag), collapse = "; "))
+}
+
+statuses <- rep("EXCLUDED", nrow(samples))
+status_method <- statuses
+reasons <- rep("excluded in the samplesheet", nrow(samples))
+sex_check <- rep(NA_character_, nrow(samples))
+for (i in which(!excluded)) {
+    sex_check[i] <- check_sex(i, pre_sex)
+    judged <- judge(i, names(pre))
+    statuses[i] <- judged[1]
+    reasons[i] <- judged[2]
+    status_method[i] <- judge(i, method)[1]
 }
 
 # One array per replicate group
@@ -173,7 +196,7 @@ if (opts[["replicate_handling"]] == "one_per_donor") {
     analysed <- statuses %in% c("PASS", "FLAG")
     for (group in unique(na.omit(samples[["replicate_group"]][analysed]))) {
         members <- which(analysed & samples[["replicate_group"]] %in% group)
-        members <- members[order(statuses[members] != "PASS", -frac_detected[members], samples[["sample"]][members])]
+        members <- members[order(statuses[members] != "PASS", -frac_detected_all[members], samples[["sample"]][members])]
         kept <- integer()
         for (i in members) {
             same <- kept[!vapply(kept, function(k) in_conflict(samples[["sample"]][k], samples[["sample"]][i]), logical(1))]
@@ -207,6 +230,7 @@ qc <- data.frame(
 )
 names(qc)[names(qc) == "predicted_sex"] <- paste0("predicted_sex_", method)
 if (!is.null(ew) && "genotype_result" %in% names(ew)) qc[["genotype_result"]] <- ew[["genotype_result"]]
+if (length(pre) > 1) qc[["status_method"]] <- status_method
 # The Illumina control metrics of ewastools, for the PCA associations
 if (!is.null(ew)) for (column in grep("^ctrl_", names(ew), value = TRUE)) qc[[column]] <- ew[[column]]
 write.table(qc, paste0(prefix, ".tsv"), sep = "\\t", quote = FALSE, row.names = FALSE, na = "")

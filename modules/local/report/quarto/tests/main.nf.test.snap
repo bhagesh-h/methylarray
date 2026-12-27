@@ -15,11 +15,21 @@
         "content": [
             {
                 "0": [
-                    "methylarray_report.html:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    [
+                        {
+                            "id": "methylarray_report"
+                        },
+                        "methylarray_report.html:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
                 ],
                 "1": [
                     [
-                        
+                        {
+                            "id": "methylarray_report"
+                        },
+                        [
+                            
+                        ]
                     ]
                 ],
                 "2": [
@@ -27,18 +37,28 @@
                 ],
                 "figures": [
                     [
-                        
+                        {
+                            "id": "methylarray_report"
+                        },
+                        [
+                            
+                        ]
                     ]
                 ],
                 "report": [
-                    "methylarray_report.html:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    [
+                        {
+                            "id": "methylarray_report"
+                        },
+                        "methylarray_report.html:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
                 ],
                 "versions": [
                     "versions.yml:md5,195b2b4c6793e26811b07b2fce5d3719"
                 ]
             }
         ],
-        "timestamp": "2026-11-19T22:41:43.373016182",
+        "timestamp": "2026-12-27T21:38:19.277085395",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.6"

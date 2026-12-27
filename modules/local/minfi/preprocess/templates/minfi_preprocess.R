@@ -126,6 +126,21 @@ detection_nonspecific <- function(rg, n_probes = 1000) {
     out
 }
 
+# preprocessENmix starts a local cluster, also with nCores = 1. R chooses its port once,
+# when the parallel package loads, so the forked workers of the chunks would all use the
+# same port and fail when two of them start at the same moment. The search starts at the
+# process id, which differs between the workers and between tasks on one host.
+free_port <- function() {
+    for (port in 11000L + (Sys.getpid() + 97L * 0:199) %% 20000L) {
+        socket <- tryCatch(serverSocket(port), error = function(e) NULL, warning = function(w) NULL)
+        if (!is.null(socket)) {
+            close(socket)
+            return(port)
+        }
+    }
+    stop("No free port between 11000 and 31000 for the local cluster of ENmix")
+}
+
 # One chunk: read, correct and write its matrices to its own scratch HDF5 file,
 # in its own directory (QCinfo writes its plots to the working directory).
 # Returns the per-array QC values and the names of the datasets written.
@@ -165,6 +180,7 @@ process_chunk <- function(k) {
         if (minfi_norm == "swan") store("beta_unmasked", align(getBeta(preprocessSWAN(rg, mSet = noob)), columns))
     } else {
         store("detp", align(if (detection == "nonspecific") detection_nonspecific(rg) else qci[["detP"]], columns))
+        parallel:::setDefaultClusterOptions(port = free_port())
         mdat <- preprocessENmix(rg, bgParaEst = "oob", dyeCorr = "RELIC", nCores = 1)
         store("meth", align(getMeth(mdat), columns))
         store("unmeth", align(getUnmeth(mdat), columns))

@@ -1,0 +1,69 @@
+name: methods_ewas
+description: Agreement of one association model between the preprocessing methods that ran side by side
+keywords:
+  - dna methylation
+  - ewas
+  - preprocessing
+  - concordance
+tools:
+  - data.table:
+      description: "Fast aggregation and joins of large tables in R"
+      homepage: https://rdatatable.gitlab.io/data.table/
+      documentation: https://rdatatable.gitlab.io/data.table/
+      licence: ["MPL-2.0"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with the model name
+          e.g. [ id:'smoking' ]
+    - methods:
+        type: list
+        description: The preprocessing method of every statistics file
+    - stats:
+        type: file
+        description: Full statistics of the model per method (EWAS_LIMMA with bacon columns)
+        pattern: "*_stats.tsv.gz"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+output:
+  tables:
+    - - meta:
+          type: map
+          description: Groovy Map with the model name
+      - "${prefix}_{methods,pairs,hits}.{tsv,tsv.gz}":
+          type: file
+          description: Lambda and hits per method, agreement per pair of methods, and every hit with its result from all methods
+          pattern: "*.{tsv,tsv.gz}"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  multiqc:
+    - - meta:
+          type: map
+          description: Groovy Map with the model name
+      - "*_mqc.tsv":
+          type: file
+          description: MultiQC table of the pairs of methods; absent when fewer than two methods could fit the model
+          pattern: "*_mqc.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software versions
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750
+topics:
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software versions
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"

@@ -1,0 +1,97 @@
+nextflow_process {
+
+    name "Test Process METHODS_CONCORDANCE"
+    script "../main.nf"
+    process "METHODS_CONCORDANCE"
+
+    def testData = new TestData("methods/concordance")
+
+    tag "modules"
+    tag "modules_local"
+    tag "methods"
+    tag "methods/concordance"
+
+    // Simulated data (make_fixture.R): 1,000 CpGs in 13 arrays, five of them the second
+    // array of a person. With sesame every beta value is 0.03 higher, replicates differ
+    // more, S08 fails sample QC, clock A is 2 years higher and 100 CpGs are missing;
+    // enmix lacks 100 CpGs, 50 of them the same
+
+    test("three methods") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                def kinds = [ route: '_se', filtered: '_filtered_se', attrition: '_filtered_attrition.tsv' ]
+                def tables = [ sample_qc: 'sample_qc.tsv', clocks: 'clocks.tsv', cells: 'cell_fractions.tsv' ]
+                def rows = [ 'minfi', 'sesame', 'enmix' ].collectMany { method ->
+                    kinds.collect { kind, end -> [ method + ':' + kind, file("$testData/" + method + '/' + method + end, checkIfExists: true) ] } +
+                    tables.collect { kind, name -> [ method + ':' + kind, file("$testData/" + method + '/' + name, checkIfExists: true) ] }
+                }
+                input[0] = [ [ id: 'methods' ], rows.collect { row -> row[0] }, rows.collect { row -> row[1] } ]
+                """
+            }
+        }
+
+        then {
+            def files = process.out.tables[0][1].collectEntries { f -> [ file(f).name.replaceAll(/^methods_|\.tsv(\.gz)?$/, ''), f ] }
+            def table = { name ->
+                def lines = path(files[name]).readLines().collect { line -> line.split('\t', -1) as List }
+                lines.drop(1).collect { values -> [lines[0], values].transpose().collectEntries() }
+            }
+            def pair = { rows, a, b -> rows.find { row -> row.method1 == a && row.method2 == b } }
+            def overview = table('overview').collectEntries { row -> [ row.method, row ] }
+            assertAll(
+                { assert process.success },
+                { assert files.keySet() == ['overview', 'pairs', 'arrays', 'probes', 'cpg_sets', 'cpg_variability', 'replicates', 'qc', 'measures', 'values', 'cpgs'] as Set },
+                // 850 CpGs in all methods, 50 only in minfi
+                { assert table('cpg_sets').collectEntries { row -> [ row.methods, row.cpgs as int ] } == ['minfi&sesame&enmix': 850, 'minfi&enmix': 50, 'minfi&sesame': 50, 'minfi': 50] },
+                { assert path(files.cpgs).linesGzip.size() == 851 },
+                // sesame is 0.03 higher than minfi, enmix is not
+                { assert Math.abs((pair(table('pairs'), 'minfi', 'sesame').median_mean_difference as double) - 0.03) < 0.003 },
+                { assert Math.abs(pair(table('pairs'), 'minfi', 'enmix').median_mean_difference as double) < 0.002 },
+                { assert table('arrays').size() == 21 && table('arrays').find { row -> row.sample == 'S01' }.cpgs == '849' },
+                // replicates agree less with sesame, for both measures; the expected RMSE is the noise times the square root of 2
+                { assert table('replicates').size() == 15 && overview.values().every { row -> row.replicate_pairs == '5' } },
+                { assert overview.collectEntries { method, row -> [ method, row.probes_kept ] } == [minfi: '1000', sesame: '900', enmix: '900'] },
+                { assert Math.abs((overview.minfi.replicate_rmse as double) - 0.0141) < 0.001 && Math.abs((overview.sesame.replicate_rmse as double) - 0.0424) < 0.003 },
+                { assert (overview.minfi.icc_median as double) > (overview.sesame.icc_median as double) && overview.minfi.icc_groups == '5' },
+                // the correlation over the arrays grows with the spread of the CpG
+                { assert table('cpg_variability').findAll { row -> row.method1 == 'minfi' && row.method2 == 'enmix' && (row.cpgs as int) > 10 }.collect { row -> row.median_correlation as double }.with { r -> r == r.sort(false) && r.last() > 0.95 } },
+                { assert table('qc').find { row -> row.sample == 'S08' }.with { row -> [ row.status, row.status_minfi, row.status_sesame, row.status_enmix ] } == ['FAIL', 'PASS', 'FAIL', 'PASS'] },
+                { assert overview.collectEntries { method, row -> [ method, row.arrays_failed_alone ] } == [minfi: '0', sesame: '1', enmix: '0'] },
+                { assert pair(table('pairs'), 'minfi', 'sesame').with { row -> [ row.qc_same_status, row.qc_arrays ] } == ['12', '13'] },
+                // clock A is 2 years higher, its acceleration and clock B are not
+                { assert Math.abs((pair(table('measures').findAll { row -> row.measure == 'ClockA' }, 'minfi', 'sesame').mean_difference as double) - 2) < 0.15 },
+                { assert (pair(table('measures').findAll { row -> row.measure == 'ClockA' }, 'minfi', 'sesame').p_bonferroni as double) < 0.001 },
+                { assert (pair(table('measures').findAll { row -> row.measure == 'ClockB' }, 'minfi', 'sesame').mean_difference as double) == 0 },
+                { assert table('measures').find { row -> row.measure == 'eaa_ClockA' }.kind == 'acceleration' && !table('measures').any { row -> row.measure in ['age', 'sum_cent12'] } },
+                { assert process.out.multiqc[0][1].collect { f -> file(f).name }.sort() == ['methods_measures_mqc.tsv', 'methods_overview_mqc.tsv', 'methods_pairs_mqc.tsv'] },
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+
+    test("three methods - stub") {
+
+        tag "fast"
+
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = [ [ id: 'methods' ], [ 'minfi:route', 'sesame:route' ], [ file("$testData/minfi/minfi_se", checkIfExists: true), file("$testData/sesame/sesame_se", checkIfExists: true) ] ]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+}

@@ -10,7 +10,6 @@ components:
   - enrichment/egenes
   - enrichment/kycg
   - enrichment/missmethyl
-  - kycg/cache
 input:
   - ch_stats:
       type: channel
@@ -30,12 +29,9 @@ input:
   - skip_kycg:
       type: boolean
       description: "skip the KnowYourCG enrichment"
-  - kycg_cache:
-      type: string
-      description: "directory from an earlier KYCG_CACHE run, or null"
-  - platform:
-      type: string
-      description: "array platform"
+  - ch_kycg_cache:
+      type: channel
+      description: "KnowYourCG knowledgebase directory (empty with skip_kycg)"
 output:
   - enrichment:
       type: channel

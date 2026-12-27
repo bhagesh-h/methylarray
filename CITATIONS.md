@@ -326,6 +326,18 @@ This file is the single reference list for the pipeline. The README, the documen
 
   > Du P, Zhang X, Huang CC, et al. Comparison of Beta-value and M-value methods for quantifying methylation levels by microarray analysis. BMC Bioinformatics. 2010;11:587.
 
+- [Limits of agreement](https://doi.org/10.1016/S0140-6736%2886%2990837-8)
+
+  > Bland JM, Altman DG. Statistical methods for assessing agreement between two methods of clinical measurement. Lancet. 1986;1(8476):307-310.
+
+  Used for the comparison of the preprocessing methods.
+
+- [Intraclass correlation](https://doi.org/10.1037/0033-2909.86.2.420)
+
+  > Shrout PE, Fleiss JL. Intraclass correlations: uses in assessing rater reliability. Psychol Bull. 1979;86(2):420-428.
+
+  Reliability of the CpGs over replicate arrays, form ICC(1,1), in the comparison of the preprocessing methods.
+
 - [EPIC significance threshold](https://doi.org/10.1186/s12864-019-5761-7)
 
   > Mansell G, Gorrie-Stone TJ, Bao Y, et al. Guidance for DNA methylation studies: statistical insights from the Illumina EPIC array. BMC Genomics. 2019;20:366.

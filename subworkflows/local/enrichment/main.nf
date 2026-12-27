@@ -6,7 +6,6 @@
 //
 
 include { ENRICHMENT_MISSMETHYL } from '../../../modules/local/enrichment/missmethyl'
-include { KYCG_CACHE            } from '../../../modules/local/kycg/cache'
 include { ENRICHMENT_KYCG       } from '../../../modules/local/enrichment/kycg'
 include { ENRICHMENT_EGENES     } from '../../../modules/local/enrichment/egenes'
 
@@ -19,8 +18,7 @@ workflow ENRICHMENT {
     gene_set_gmts // string: comma-separated MSigDB GMT files (URLs or paths, Entrez IDs), or empty
     ch_annotation // channel: probe annotation table
     skip_kycg     // boolean: skip the KnowYourCG enrichment
-    kycg_cache    // string: directory from an earlier KYCG_CACHE run, or null
-    platform      // string: array platform
+    ch_kycg_cache // channel: KnowYourCG knowledgebase directory (empty with skip_kycg)
 
     main:
     def gmts = gene_set_gmts ? gene_set_gmts.tokenize(',').collect { gmt -> file(gmt.trim(), checkIfExists: true) } : []
@@ -31,15 +29,7 @@ workflow ENRICHMENT {
     def ch_kycg = channel.empty()
     def ch_kycg_multiqc = channel.empty()
     if (!skip_kycg) {
-        def ch_cache
-        if (kycg_cache) {
-            ch_cache = channel.value(file(kycg_cache, checkIfExists: true))
-        } else {
-            // Only download the knowledgebases when a model was tested
-            KYCG_CACHE(ch_stats.first().map { _meta, _stats -> platform })
-            ch_cache = KYCG_CACHE.out.cache
-        }
-        ENRICHMENT_KYCG(ch_stats.join(ch_resolved), ch_cache, ch_annotation)
+        ENRICHMENT_KYCG(ch_stats.join(ch_resolved), ch_kycg_cache, ch_annotation)
         ch_kycg = ENRICHMENT_KYCG.out.enrichment
         ch_kycg_multiqc = ENRICHMENT_KYCG.out.multiqc
     }

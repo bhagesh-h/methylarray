@@ -4,8 +4,15 @@ report_comment: >
 # cell composition, the meQTL table, clocks and scores with their associations,
 # exploratory analysis, association models, their regions and their gene set
 # enrichment (one section per model); the methods description and software
-# versions come last.
+# versions come last. The comparison of the preprocessing methods has a report of
+# its own, with the methods, their agreement and one section per model.
 report_section_order:
+  methods_overview:
+    order: 1030
+  methods_pairs:
+    order: 1020
+  methods_measures:
+    order: 1010
   sample_qc_status:
     order: 1000
   sample_qc_sex:

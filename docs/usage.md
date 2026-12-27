@@ -129,7 +129,7 @@ A model stops the run before any task starts when it names a column found in non
 
 ## Preprocessing
 
-Select the method with `--preprocessing`. Every method writes the same SummarizedExperiment (see [docs/output.md](output.md)), so later steps do not depend on the choice.
+Select the method with `--preprocessing`, or run several with `--preprocessing parallel` ([below](#several-methods-side-by-side)). Every method writes the same SummarizedExperiment (see [docs/output.md](output.md)), so later steps do not depend on the choice.
 
 | Method            | Steps                                                                                                                                                      | Masking                                                    |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
@@ -154,6 +154,28 @@ SeSAMe processes each array on its own, so its results do not change when arrays
 | `--minfi_chunk_size` | `40`          | Hidden. Minimum number of arrays read and corrected together by the minfi-based methods; lower values use less memory |
 
 The masked beta values are used for association testing, clocks and DNA methylation scores (association testing and clocks after the probe filter). The unmasked beta values are kept as a separate assay for steps that need complete data, such as cell-type deconvolution. No array or probe is removed during preprocessing; ENmix quality flags are reported in the QC table (`enmix_low_quality`) instead of being applied.
+
+### Several methods side by side
+
+`--preprocessing parallel` runs `minfi`, `sesame`, `enmix` and `combined` on the same arrays, each with the full analysis, and compares the results. `--parallel_methods` selects two or more of them:
+
+```bash
+nextflow run bhagesh-h/methylarray \
+    -profile docker \
+    --input samplesheet.csv \
+    --phenotypes phenotypes.tsv \
+    --models models.yml \
+    --preprocessing parallel \
+    --parallel_methods minfi,sesame \
+    --outdir results
+```
+
+- Every method has its own folder in the output directory (`minfi/`, `sesame/` and so on) with the files that a run with this method alone writes, and `comparison/` has the tables and the report of the comparison ([docs/output.md](output.md#comparison-of-the-preprocessing-methods)).
+- Sample QC is decided once: an array gets the worst status from any method, so it is left out for all methods when it fails with one. The column `status_method` of `sample_qc.tsv` has the status from the method alone. Of the arrays of one `replicate_group`, all methods keep the same one. The probe filter runs per method, since the methods set different values to missing.
+- The preprocessing, the array QC with ewastools and the reference files run once. The analysis runs once per method, so the run time and the disk space of these steps grow with the number of methods.
+- A limit that stops a run with one method also stops the parallel run. SeSAMe sets more values to missing than the other methods, so with few arrays too many CpGs of the cell reference can be missing (`--min_reference_coverage`). Change the limit or leave the method out of `--parallel_methods`, and continue with `-resume`.
+- The methods read the same intensities. Agreement between them shows that a result does not depend on the preprocessing; it does not replicate the result. Replicate arrays (`replicate_group`) show which method measures more precisely.
+- Choose the method of the main analysis before looking at the association results, and report the others as a sensitivity analysis.
 
 ### Offline runs
 

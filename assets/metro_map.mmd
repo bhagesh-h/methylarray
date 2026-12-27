@@ -109,11 +109,14 @@ graph LR
 
     subgraph report [Report]
         %%metro direction: RL
+        compare[Compare methods]
         multiqc[MultiQC]
         quarto[Quarto]
         multiqc_out[ ]
         report_out[ ]
 
+        compare -->|minfi,sesame,enmix,combined| multiqc
+        compare -->|minfi,sesame,enmix,combined| quarto
         multiqc -->|minfi,sesame,enmix,combined| multiqc_out
         quarto -->|minfi,sesame,enmix,combined| report_out
     end
@@ -125,5 +128,4 @@ graph LR
     pfilter -->|minfi,sesame,enmix,combined| epidish
     phenotypes -->|minfi,sesame,enmix,combined| limma
     bacon -->|minfi,sesame,enmix,combined| dmrcate
-    kycg -->|minfi,sesame,enmix,combined| multiqc
-    kycg -->|minfi,sesame,enmix,combined| quarto
+    kycg -->|minfi,sesame,enmix,combined| compare

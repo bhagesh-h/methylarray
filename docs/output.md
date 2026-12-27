@@ -6,6 +6,8 @@ This document describes the output produced by the pipeline. The MultiQC report 
 
 The directories listed below will be created in the results directory after the pipeline has finished. All paths are relative to the top-level results directory.
 
+With `--preprocessing parallel`, every method has its own folder (`minfi/`, `sesame/`, `enmix/`, `combined/`) with the directories below; `preprocessing/`, `meqtl/`, `references/`, `pipeline_info/` and the QC of the preprocessing and of ewastools (`qc/`) stay at the top level, and `comparison/` holds the [comparison of the methods](#comparison-of-the-preprocessing-methods).
+
 ## Pipeline overview
 
 - [Preprocessing](#preprocessing): one HDF5-backed SummarizedExperiment with the preprocessed arrays
@@ -22,6 +24,7 @@ The directories listed below will be created in the results directory after the 
 - [DNA methylation scores](#dna-methylation-scores): smoking, alcohol, BMI and IL-6 scores per array
 - [Clocks, scores and cell fractions](#clocks-scores-and-cell-fractions): their agreement, their relation to the cell fractions, the batches and the phenotypes, and quartile groups of acceleration
 - [GEO submission files](#geo-submission-files): processed matrix, signal intensities and a sample table, when `--export_geo` is set
+- [Comparison of the preprocessing methods](#comparison-of-the-preprocessing-methods): where the results of the methods agree, with `--preprocessing parallel`
 - [Reference resources](#reference-resources): the sesameData cache and the probe annotation, when `--save_reference` is set
 - [Analysis report](#analysis-report): one HTML report of the run
 - [MultiQC](#multiqc): report with the QC and result summaries and software versions
@@ -241,6 +244,28 @@ Only with `--export_geo`. For the arrays that passed sample QC, following the GE
 - `geo/geo_samples.tsv`: array name, red and green IDAT file names, Sentrix fields and the processing description, as a start for the GEO metadata sheet. No phenotype columns.
 
 Columns are named after the samplesheet sample names. Rename them before submission if they identify participants, and submit the IDAT files themselves as raw data.
+
+### Comparison of the preprocessing methods
+
+With `--preprocessing parallel`. All tables use the arrays that every method analyses. Beta values are compared at the CpGs that every method keeps, and in an array at those measured with every method.
+
+- `comparison/report/methods_comparison.html`: the comparison as an HTML report, with its figures in `comparison/report/figures/`.
+- `comparison/multiqc/multiqc_report.html`: the overview, the agreement of the pairs and one table per model.
+- `comparison/methods_overview.tsv`: per method the arrays, the arrays that fail with this method alone, probes and CpGs kept, and the agreement of the replicate arrays: root mean square difference (`replicate_rmse`), Spearman correlation and intraclass correlation (`icc_median`, `icc_share_above_0.75`, from five or more people with replicates).
+- `comparison/methods_pairs.tsv`: per pair of methods the median agreement of an array and of a CpG, also of the CpGs with an SD of at least 0.05, the share of CpGs that differ by more than 0.05 on average, and the arrays with the same QC status.
+- `comparison/methods_arrays.tsv`: per array and pair the Spearman correlation, the root mean square difference and the mean difference.
+- `comparison/methods_cpgs.tsv.gz`: per CpG the mean, the SD, the lowest correlation over the arrays between any two methods and the largest mean absolute difference. Use it to check whether a CpG depends on the preprocessing.
+- `comparison/methods_cpg_variability.tsv`: the agreement of the CpGs by their SD. A CpG that hardly varies has a low correlation even when the methods agree.
+- `comparison/methods_cpg_sets.tsv` and `methods_probes.tsv`: CpGs by the methods that keep them, and the probes removed per filter step.
+- `comparison/methods_replicates.tsv`: per method the agreement of every pair of replicate arrays, at the same probes.
+- `comparison/methods_qc.tsv`: per array the QC status, the detected fraction and the predicted sex from each method.
+- `comparison/methods_measures.tsv` and `methods_values.tsv`: per cell fraction, clock, acceleration and score the paired difference between two methods with the limits of agreement (Bland and Altman 1986), the correlations and a paired t-test with Bonferroni correction, and the values behind them.
+- `comparison/ewas/`, per model of `--models`:
+  - `methods_ewas_<model>_methods.tsv`: CpGs tested, lambda and hits per method.
+  - `methods_ewas_<model>_pairs.tsv`: correlation of the effects and of the t-statistics, hits of either and both methods, hits with the same direction and P < 0.05 in the other method, and the overlap of the 100 CpGs with the smallest P.
+  - `methods_ewas_<model>_hits.tsv.gz`: every CpG that is a hit with any method, with its effect and P-value from all of them.
+
+Agreement is not accuracy: the methods read the same intensities. The replicates show precision only.
 
 ### Reference resources
 

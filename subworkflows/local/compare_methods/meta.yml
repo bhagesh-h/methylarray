@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/subworkflows/yaml-schema.json
+name: "compare_methods"
+description: "Comparison of the preprocessing methods that ran side by side: beta values, probes, replicates, sample QC, cell fractions, clocks, scores and association results"
+keywords:
+  - dna methylation
+  - preprocessing
+  - concordance
+  - ewas
+components:
+  - methods/concordance
+  - methods/ewas
+input:
+  - methods:
+      type: list
+      description: "the preprocessing methods, in the order of the tables"
+  - ch_results:
+      type: channel
+      description: "[ method, kind, file ] of every method"
+  - ch_stats:
+      type: channel
+      description: "[ method, meta, association statistics ] per method and model"
+output:
+  - report_files:
+      type: channel
+      description: "tables of the comparison"
+  - multiqc_files:
+      type: channel
+      description: "MultiQC custom content"
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"

@@ -1,31 +1,32 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/subworkflows/yaml-schema.json
 name: "sample_qc"
-description: "Sample QC: control metrics, sex and SNP genotypes (ewastools), and one status per array"
+description: "Sample QC: one status per array from the preprocessing QC and the array QC"
 keywords:
   - dna methylation
   - quality control
   - sex check
   - genotyping
 components:
-  - ewastools/qc
   - sampleqc/summary
-  - utils_nfcore_methylarray_pipeline
 input:
+  - method:
+      type: string
+      description: "preprocessing method"
   - ch_samplesheet:
       type: channel
       description: "[ meta, idat_red, idat_grn ] for every array, including excluded ones"
   - ch_preprocessing_qc:
       type: channel
-      description: "QC table of the preprocessing route"
-  - ewastools_source:
-      type: string
-      description: "ewastools source tarball (URL or path), or null to skip the ewastools QC"
-  - genotypes:
-      type: string
-      description: "VCF file with the genotypes of the individuals (URL or path), or null"
-  - snp_annotation:
-      type: string
-      description: "annotation of the SNP probes (URL or path), read with genotypes"
+      description: "QC table of the preprocessing method"
+  - ch_other_qc:
+      type: channel
+      description: "list of the QC tables of the other preprocessing methods, or []"
+  - ch_ewastools_qc:
+      type: channel
+      description: "ewastools QC table, or []"
+  - ch_snp_conflicts:
+      type: channel
+      description: "ewastools identity conflicts, or []"
 output:
   - qc:
       type: channel
@@ -36,15 +37,6 @@ output:
   - multiqc:
       type: channel
       description: "[ meta, [ MultiQC custom content ] ]"
-  - controls:
-      type: channel
-      description: "control-probe intensities, or [] without ewastools"
-  - snp:
-      type: channel
-      description: "SNP summary, histograms and relatedness (empty without ewastools)"
-  - snp_mqc:
-      type: channel
-      description: "MultiQC SNP and relatedness tables (empty without ewastools)"
 authors:
   - "@bhagesh-h"
 maintainers:
