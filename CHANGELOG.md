@@ -3,6 +3,12 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.1.3 - [unreleased]
+
+### `Added`
+
+- `--genotypes`: the SNP probes of every array compared with the genotypes of the individuals in a VCF file, to find swapped samples (`qc/ewastools/ewastools_genotype_concordance.tsv`, MultiQC). The samplesheet column `genotype_id` names the individual of an array. An array that does not match its individual gets the QC status `FLAG`, with the individual it matches instead. `--snp_annotation_source` is the annotation of the SNP probes.
+
 ## v1.1.2 - [2026-12-27]
 
 ### `Added`

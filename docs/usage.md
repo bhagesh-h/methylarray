@@ -41,6 +41,7 @@ S002,/data/idat/207059430159/207059430159_R02C01_Red.idat,/data/idat/20705943015
 | `reported_sex`     | no          | `M` or `F`. Compared with the sex predicted from the array                                                       |
 | `reported_age`     | no          | Age in years                                                                                                     |
 | `replicate_group`  | no          | Arrays of one person share a value; one of them is analysed (see [Sample QC](#sample-qc))                        |
+| `genotype_id`      | no          | Name of the person in the VCF file of `--genotypes` (see [External genotypes](#external-genotypes))              |
 | `exclude`          | no          | `true` to exclude an array before analysis                                                                       |
 | `exclude_reason`   | conditional | Required when `exclude` is `true`; recorded in `qc/sample_qc.tsv`                                                |
 
@@ -163,6 +164,7 @@ Besides the containers, a run downloads these resources:
 | sesameData resources from ExperimentHub (about 45 MB)         | `sesame` and `combined` routes | `--save_reference` once, then `--sesame_cache <outdir>/references/sesame_cache`                |
 | Peters et al. 2024 EPIC v2 manifest (about 300 MB), Zhou mask | probe annotation               | `--save_reference` once, then `--probe_annotation <outdir>/references/probe_annotation.tsv.gz` |
 | ewastools source package                                      | sample QC                      | download once, pass the local path to `--ewastools_source`                                     |
+| Zhou lab annotation of the SNP probes                         | sample QC with `--genotypes`   | download once, pass the local path to `--snp_annotation_source`                                |
 | dnaMethyAge and DunedinPACE source packages                   | clocks                         | download once, pass the local paths to `--dnamethyage_source` and `--dunedinpace_source`       |
 | dmrff source package                                          | regions                        | download once, pass the local path to `--dmrff_source`                                         |
 | MSigDB GMT files                                              | enrichment                     | download once, pass the local paths to `--gene_set_gmts`                                       |
@@ -211,10 +213,38 @@ After preprocessing, every array gets a QC status (`PASS`, `FLAG`, `FAIL`, `REPL
 | `--max_undetected_fraction` | `0.1`                  | Largest fraction of undetected probes for a passing array              |
 | `--snp_outlier_threshold`   | `-4`                   | Arrays with a higher SNP outlier score fail as possibly contaminated   |
 | `--replicate_handling`      | `one_per_donor`        | One array per `replicate_group`, or `all`                              |
+| `--genotypes`               |                        | VCF file with the genotypes of the individuals (see below)             |
+| `--snp_annotation_source`   | Zhou lab annotation    | Alleles of the SNP probes (URL or local path), read with `--genotypes` |
 | `--skip_ewastools`          | `false`                | Skip the control-probe, X/Y sex, contamination and identity checks     |
 | `--ewastools_source`        | ewastools 1.8.2 source | ewastools source package (URL or local path), installed by the QC task |
 
 ewastools is not available from conda or CRAN. The QC task installs it from its source package (a fixed GitHub commit) into the task directory, so it works with every profile. For runs without network access, download the file given by `--ewastools_source` once and pass its local path.
+
+### External genotypes
+
+The identity check above compares the arrays with each other, so it cannot see that two samples were swapped when each person has one array. With genotypes from another source, such as a genotyping array or sequencing, `--genotypes` finds these swaps: the SNP probes of every array are compared with every individual of a VCF file (`.vcf` or `.vcf.gz`).
+
+- **Which individual**: the samplesheet column `genotype_id`; without it, the individual named like the `replicate_group` or the `sample`.
+- **Which SNPs**: the autosomal SNP probes of EPIC v2 with known alleles, about 44, by rs number (ID column) or hg38 position. At least 20 must be in the file. REF and ALT may be in either order, but on the forward strand. SNPs heterozygous in more than 90% of ten or more arrays are left out, because some probes do not genotype.
+- **Result**: the log10 likelihood ratio of the same person against an unrelated one. An array matches above 60 times the number of comparisons, so the chance of any false match is at most 5%. In simulations with 300 arrays and 300 individuals, every array matched its individual with 35 or more SNPs, and none matched another one.
+
+| `result`                    | Meaning                                                                    | QC status |
+| --------------------------- | -------------------------------------------------------------------------- | --------- |
+| `match`                     | the expected individual                                                    |           |
+| `mismatch`                  | not the expected individual; `best_match` names the one it matches, if any | `FLAG`    |
+| `unclear`                   | the evidence favours the expected individual, but is too weak              |           |
+| `match_without_expectation` | no individual is expected, but one matches: check the names                |           |
+| `not_in_genotypes`          | no individual is expected and none matches                                 |           |
+| `too_few_snps`              | fewer than 20 SNPs measured in both                                        |           |
+
+A mismatch does not remove the array: decide which side is wrong, then correct the samplesheet or set `exclude`. Close relatives and twins need care, because identical twins match each other.
+
+The whole file is read, so cut a genome-wide file down to the SNPs of the array first:
+
+```bash
+curl -L https://raw.githubusercontent.com/zhou-lab/InfiniumAnnotationV1/175566c157b8cb902ba6d9d7525547fca41adbe5/Anno/EPICv2/EPICv2.hg38.snp.tsv.gz | gzip -dc | cut -f 10 | grep '^rs' | sed 's/_.*//' | sort -u > array_snps.txt
+bcftools view -i 'ID=@array_snps.txt' -O z -o array_snps.vcf.gz genotypes.vcf.gz
+```
 
 ## Probe filtering
 

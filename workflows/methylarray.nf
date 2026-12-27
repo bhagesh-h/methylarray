@@ -85,7 +85,8 @@ workflow METHYLARRAY {
     //
     // SUBWORKFLOW: Sample QC
     //
-    SAMPLE_QC(ch_samplesheet, ch_preprocessing_qc, params.skip_ewastools ? null : params.ewastools_source)
+    SAMPLE_QC(ch_samplesheet, ch_preprocessing_qc, params.skip_ewastools ? null : params.ewastools_source,
+        params.genotypes, params.snp_annotation_source)
     ch_multiqc_files = ch_multiqc_files.mix(SAMPLE_QC.out.multiqc.map { _meta, files -> files }.flatten())
     ch_report_files = ch_report_files.mix(SAMPLE_QC.out.qc.map { _meta, qc -> qc }, SAMPLE_QC.out.snp)
     ch_multiqc_files = ch_multiqc_files.mix(SAMPLE_QC.out.snp_mqc)

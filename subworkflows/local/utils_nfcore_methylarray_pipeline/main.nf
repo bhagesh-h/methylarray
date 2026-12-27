@@ -116,6 +116,9 @@ workflow PIPELINE_INITIALISATION {
     if (params.clock_covariates) {
         validateClockCovariates(params.clock_covariates, samplesheetColumns(validated_rows) + phenotype_columns)
     }
+    if (params.genotypes && params.skip_ewastools) {
+        error("--genotypes needs the SNP probe genotypes of the ewastools QC: remove --skip_ewastools")
+    }
     if (params.phenotype_types || params.mediation) {
         validateOutcomes(params.phenotype_types, params.mediation, phenotype_columns)
     }
@@ -204,7 +207,8 @@ def validateIdatPair(meta_in, idat_red, idat_grn) {
         sentrix_id: cleaned.sentrix_id?.toString(),
         plate: cleaned.plate?.toString(),
         batch: cleaned.batch?.toString(),
-        replicate_group: cleaned.replicate_group?.toString()
+        replicate_group: cleaned.replicate_group?.toString(),
+        genotype_id: cleaned.genotype_id?.toString()
     ]
 
     // Both files must belong to the same array: identical prefix before _Red/_Grn
@@ -272,7 +276,7 @@ def tokenExpansion(covariate) {
 //
 def samplesheetColumns(samplesheet_rows) {
     def columns = samplesheet_rows.collectMany { row -> row[0].findAll { _key, value -> value != null }.keySet() } as Set
-    return columns - ['id', 'exclude', 'exclude_reason']
+    return columns - ['id', 'exclude', 'exclude_reason', 'genotype_id']
 }
 
 //
@@ -454,8 +458,8 @@ def sampleColumns() {
 // One TSV file with a row per array ('sample' plus sampleColumns); with
 // with_idat_prefix, a last column holds the IDAT file prefix used by minfi
 //
-def sampleTable(ch_arrays, with_idat_prefix) {
-    def columns = sampleColumns()
+def sampleTable(ch_arrays, with_idat_prefix, extra_columns = []) {
+    def columns = sampleColumns() + extra_columns
     def header = (['sample'] + columns.drop(1) + (with_idat_prefix ? ['idat_prefix'] : [])).join('\t')
     return ch_arrays
         .map { meta, idat_red, _idat_grn ->
@@ -489,7 +493,7 @@ def toolCitationText() {
     ]
     def sample_qc = params.skip_ewastools
         ? "Arrays with more than ${String.format("%.1f", (params.max_undetected_fraction as double) * 100)}% undetected probes or a predicted sex that contradicted the reported sex failed quality control."
-        : "Control-probe metrics, normalised X and Y intensities and SNP probe genotypes were computed with ewastools (Heiss and Just 2018). Arrays with more than ${String.format("%.1f", (params.max_undetected_fraction as double) * 100)}% undetected probes, a predicted sex that contradicted the reported sex or a SNP outlier score above ${params.snp_outlier_threshold} failed quality control; arrays with control metrics below Illumina's thresholds or genotype conflicts with the expected donors were flagged."
+        : "Control-probe metrics, normalised X and Y intensities and SNP probe genotypes were computed with ewastools (Heiss and Just 2018). Arrays with more than ${String.format("%.1f", (params.max_undetected_fraction as double) * 100)}% undetected probes, a predicted sex that contradicted the reported sex or a SNP outlier score above ${params.snp_outlier_threshold} failed quality control; arrays with control metrics below Illumina's thresholds or genotype conflicts with the expected donors were flagged.${params.genotypes ? " The SNP probe genotypes were also compared with the genotypes of the individuals from another source; arrays that did not match their individual were flagged." : ""}"
     def crosshyb = [ wgbs: "cross-hybridising probes with WGBS evidence of off-target binding (Peters et al. 2024)", blat: "probes with a predicted off-target BLAT hit (Peters et al. 2024)", none: null ][params.crosshyb_filter]
     def snp = params.snp_mask == 'none' ? null : "probes with a SNP (${params.snp_mask.startsWith('common') ? 'global minor allele frequency of at least ' + params.snp_mask.replace('common_', '').replace('pt', '%') : 'allele frequency of at least 1% in the ' + params.snp_mask.toUpperCase() + ' population'}) in the probe body, at the CpG or at the extension base"
     def filter_steps = ['non_cg', 'no_position', 'sex_chromosome', 'detection', 'bead_or_quality_mask', 'snp', 'zhou_general_mask', 'cross_hybridisation']

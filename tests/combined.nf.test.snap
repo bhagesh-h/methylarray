@@ -293,6 +293,7 @@
                 "qc/combined/combined_qc.tsv",
                 "qc/ewastools",
                 "qc/ewastools/ewastools_controls.tsv.gz",
+                "qc/ewastools/ewastools_genotype_concordance.tsv",
                 "qc/ewastools/ewastools_qc.tsv",
                 "qc/ewastools/ewastools_relatedness.tsv.gz",
                 "qc/ewastools/ewastools_relatedness_summary.tsv",
@@ -426,6 +427,7 @@
                 "combined_filtered_exclusions.tsv.gz:md5,c6cc1cc059afd2343a237bf1880d2041",
                 "combined_qc.tsv:md5,b3186e23893264cb8b0715bcdb2da4ef",
                 "ewastools_controls.tsv.gz:md5,d41d8cd98f00b204e9800998ecf8427e",
+                "ewastools_genotype_concordance.tsv:md5,98e82ac38aae637924e096ccd656ce42",
                 "ewastools_qc.tsv:md5,b3186e23893264cb8b0715bcdb2da4ef",
                 "ewastools_relatedness.tsv.gz:md5,c370cfd2eb8f8c2cba2c1418dd2337f6",
                 "ewastools_relatedness_summary.tsv:md5,b9f69004490c31ec97731e45592a03a1",
@@ -437,7 +439,7 @@
                 "sesame_qc.tsv:md5,b3186e23893264cb8b0715bcdb2da4ef"
             ]
         ],
-        "timestamp": "2026-12-27T18:45:23.601976973",
+        "timestamp": "2026-12-27T20:42:50.110438885",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.6"
