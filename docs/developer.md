@@ -256,7 +256,7 @@ Describe every input and output in the order of `main.nf`, with `type`, `descrip
 
 ## Testing with nf-test
 
-There are three levels of tests. Each `main.nf.test` has a snapshot file next to it; nf-test compares outputs against it and fails on any difference.
+There are three levels of tests. Each `main.nf.test` has a snapshot file next to it; nf-test compares outputs against it and fails on any difference. `modules/local/ewas/limma/tests/calibration.nf.test` has no snapshot: it checks the statistics of the association step on simulated data (no hits without an effect, planted effects found with the right size, false hits at the nominal rate).
 
 | Level       | Location                                | What it runs                                                                                                   |
 | ----------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------- |

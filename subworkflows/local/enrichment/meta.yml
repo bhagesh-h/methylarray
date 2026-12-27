@@ -1,0 +1,64 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/subworkflows/yaml-schema.json
+name: "enrichment"
+description: "Gene set and genomic feature enrichment of the hits of every association model"
+keywords:
+  - dna methylation
+  - enrichment
+  - gene sets
+  - knowyourcg
+components:
+  - enrichment/egenes
+  - enrichment/kycg
+  - enrichment/missmethyl
+  - kycg/cache
+input:
+  - ch_stats:
+      type: channel
+      description: "[ meta, EWAS statistics ] per model"
+  - ch_resolved:
+      type: channel
+      description: "[ meta, resolved model ] per model"
+  - ch_eqtm_genes:
+      type: channel
+      description: "[ meta, CpGs and hits per gene of the expression table ] per model (empty without --eqtm)"
+  - gene_set_gmts:
+      type: string
+      description: "comma-separated MSigDB GMT files (URLs or paths, Entrez IDs), or empty"
+  - ch_annotation:
+      type: channel
+      description: "probe annotation table"
+  - skip_kycg:
+      type: boolean
+      description: "skip the KnowYourCG enrichment"
+  - kycg_cache:
+      type: string
+      description: "directory from an earlier KYCG_CACHE run, or null"
+  - platform:
+      type: string
+      description: "array platform"
+output:
+  - enrichment:
+      type: channel
+      description: "[ meta, enrichment table ]"
+  - summary:
+      type: channel
+      description: "[ meta, per-model summary ]"
+  - multiqc:
+      type: channel
+      description: "[ meta, MultiQC table of the top sets ]"
+  - egenes:
+      type: channel
+      description: "[ meta, enrichment table of the expressed genes ]"
+  - egenes_sum:
+      type: channel
+      description: "[ meta, per-model summary of the expressed genes ]"
+  - kycg:
+      type: channel
+      description: "[ meta, KnowYourCG enrichment table ]"
+  - kycg_mqc:
+      type: channel
+      description: "[ meta, MultiQC table of the top KnowYourCG sets ]"
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"

@@ -20,7 +20,7 @@ input:
           e.g. [ id:'sample_qc' ]
     - samples:
         type: file
-        description: Every samplesheet row, with 'sample', 'reported_sex', 'replicate_group' and 'exclude' columns
+        description: Every samplesheet row, with 'sample', 'reported_sex', 'replicate_group', 'exclude' and 'sentrix_id' (BeadChip barcode, may be empty) columns
         pattern: "*.tsv"
         ontologies:
           - edam: http://edamontology.org/format_3475

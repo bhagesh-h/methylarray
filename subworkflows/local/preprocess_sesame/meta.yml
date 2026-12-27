@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/subworkflows/yaml-schema.json
+name: "preprocess_sesame"
+description: "Preprocessing of every array on its own with SeSAMe, collected into one SummarizedExperiment"
+keywords:
+  - dna methylation
+  - preprocessing
+  - normalisation
+  - sesame
+components:
+  - sesame/buildse
+  - sesame/cache
+  - sesame/preprocess
+  - utils_nfcore_methylarray_pipeline
+input:
+  - ch_arrays:
+      type: channel
+      description: "[ meta, idat_red, idat_grn ]"
+  - sesame_cache:
+      type: string
+      description: "directory from an earlier SESAME_CACHE run, or null"
+  - platform:
+      type: string
+      description: "array platform, e.g. EPICv2"
+output:
+  - se:
+      type: channel
+      description: "[ meta, se directory ]"
+  - qc:
+      type: channel
+      description: "[ meta, sample QC table ]"
+  - multiqc:
+      type: channel
+      description: "[ meta, MultiQC general statistics ]"
+  - controls:
+      type: channel
+      description: "[ meta, control-probe intensities ]"
+  - cache:
+      type: channel
+      description: "sesame cache directory"
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"

@@ -1,0 +1,60 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/subworkflows/yaml-schema.json
+name: "exploration"
+description: "Control-probe components, PCA with its associations, and the variance partition"
+keywords:
+  - dna methylation
+  - pca
+  - batch effects
+  - variance partition
+components:
+  - exploration/pca
+  - utils_nfcore_methylarray_pipeline
+  - variance/partition
+input:
+  - ch_arrays:
+      type: channel
+      description: "[ meta, idat_red, idat_grn ] of the processed arrays"
+  - ch_se:
+      type: channel
+      description: "[ meta, filtered SummarizedExperiment, one row per CpG ]"
+  - ch_sample_qc:
+      type: channel
+      description: "[ meta, sample QC table ]"
+  - ch_controls:
+      type: channel
+      description: "control-probe intensities, or [] without ewastools"
+  - ch_cell_fractions:
+      type: channel
+      description: "cell fraction table, or [] without cell composition"
+  - ch_phenotypes:
+      type: channel
+      description: "phenotype table, or []"
+  - skip_variance_partition:
+      type: boolean
+      description: "skip the variance partition"
+output:
+  - ctrl_pcs:
+      type: channel
+      description: "[ meta, control-probe PCs ]"
+  - variance:
+      type: channel
+      description: "[ meta, variance per component ]"
+  - scores:
+      type: channel
+      description: "[ meta, PC scores ]"
+  - associations:
+      type: channel
+      description: "[ meta, PC associations ]"
+  - outliers:
+      type: channel
+      description: "[ meta, PCA outlier flags (report only) ]"
+  - multiqc:
+      type: channel
+      description: "MultiQC custom content"
+  - variance_partition:
+      type: channel
+      description: "variance partition table and summary (empty when skipped)"
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"

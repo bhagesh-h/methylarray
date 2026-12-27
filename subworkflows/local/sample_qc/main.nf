@@ -49,9 +49,9 @@ workflow SAMPLE_QC {
     // Every samplesheet row, so that excluded arrays are listed too
     def ch_samples = ch_samplesheet
         .map { meta, _idat_red, _idat_grn ->
-            [ meta.id, meta.reported_sex ?: '', meta.replicate_group ?: '', meta.exclude ? 'true' : 'false' ].join('\t')
+            [ meta.id, meta.reported_sex ?: '', meta.replicate_group ?: '', meta.exclude ? 'true' : 'false', meta.sentrix_id ?: '' ].join('\t')
         }
-        .collectFile(name: 'samples.tsv', seed: 'sample\treported_sex\treplicate_group\texclude', newLine: true, sort: true)
+        .collectFile(name: 'samples.tsv', seed: 'sample\treported_sex\treplicate_group\texclude\tsentrix_id', newLine: true, sort: true)
 
     SAMPLEQC_SUMMARY(
         ch_samples
