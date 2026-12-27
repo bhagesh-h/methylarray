@@ -76,5 +76,10 @@
     "custom_config_base": "https://raw.githubusercontent.com/nf-core/configs/master",
     "config_profile_contact": null,
     "config_profile_url": null,
-    "validate_params": "true"
+    "validate_params": "true",
+    "external_ewas": "external.tsv",
+    "external_ewas_p": "9.0E-8",
+    "cpg_sets": "cpg_sets.gmt",
+    "eqtm": "eqtm.tsv",
+    "eqtm_p": "1.0E-5"
 }

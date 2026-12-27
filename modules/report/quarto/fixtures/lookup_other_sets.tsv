@@ -1,0 +1,10 @@
+contrast	query	source	set	tested	set_tested	hits	hits_in_set	share_of_hits	odds_ratio	ci_low	ci_high	p_value	fdr
+other	all	score	smoking	2000	10	20	8	0.4	611.5	109.8	7954	8.957e-16	2.687e-15
+other	all	user	lower set	2000	16	20	6	0.3	82.68	21.68	294.2	3.312e-09	4.968e-09
+other	all	clock	ClockA	2000	60	20	0	0	0	0	6.666	1	1
+other	higher	score	smoking	2000	10	12	8	0.6667	1662	253	16380	3.545e-18	1.064e-17
+other	higher	user	lower set	2000	16	12	0	0	0	0	48.8	1	1
+other	higher	clock	ClockA	2000	60	12	0	0	0	0	11.86	1	1
+other	lower	score	smoking	2000	10	8	0	0	0	0	133.8	1	1
+other	lower	user	lower set	2000	16	8	6	0.75	564.7	87.44	7614	2.52e-12	7.56e-12
+other	lower	clock	ClockA	2000	60	8	0	0	0	0	19.3	1	1

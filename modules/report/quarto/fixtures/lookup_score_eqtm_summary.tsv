@@ -1,0 +1,2 @@
+contrast	tested	tested_with_eqtm	hits	hits_with_eqtm	odds_ratio	ci_low	ci_high	p_value	pairs	genes	share_negative_hits	share_negative_tested	negative_p
+score	2000	110	20	10	18.71	6.819	51.33	1.967e-08	11	11	0.7273	0.5225	0.208

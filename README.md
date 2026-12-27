@@ -12,6 +12,6 @@ This branch holds the data that the tests of the pipeline read. It has no pipeli
 
 ## Changing it
 
-Released versions of the pipeline read this branch too. Add new files, or new versions of a file under a new name; do not change or delete a file that a test reads. Push the data before the pull request that needs it.
+Released versions of the pipeline read this branch too. Add new files, or new versions of a file under a new name; do not change the values of a file that a test reads, and do not delete it. Push the data before the pull request that needs it.
 
 Never add data of a study that is not public.

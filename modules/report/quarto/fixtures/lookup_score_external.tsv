@@ -1,0 +1,2 @@
+contrast	label	external_cpgs	shared_cpgs	hits	hits_same_direction	share_same_direction	sign_test_p	r_z	r_z_hits	external_hits	external_hits_same_direction	external_share_same_direction	external_sign_test_p	replicated_lookup	replicated_epigenome_wide	share_replicated_lookup
+score	discovery	501	500	15	14	0.9333	0.0009766	0.4934	0.6705	20	14	0.7	0.1153	14	14	0.7

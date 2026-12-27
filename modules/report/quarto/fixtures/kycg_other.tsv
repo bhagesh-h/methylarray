@@ -1,0 +1,17 @@
+contrast	query	database	set	log2_or	p_value	fdr	overlap	query_probes	set_probes
+other	higher	TFBSconsensus	ETS1	4.5	1e-30	1e-28	60	100	900
+other	higher	TFBSconsensus	ELF1	4.1	1e-27	1e-25	55	100	900
+other	higher	TFBSconsensus	GABPA	3.7	1e-24	1e-22	50	100	900
+other	higher	TFBSconsensus	RUNX1	3.3	1e-21	1e-19	45	100	900
+other	higher	TFBSconsensus	RUNX3	2.9	1e-18	1e-16	40	100	900
+other	higher	TFBSconsensus	SPI1	2.5	1e-15	1e-13	35	100	900
+other	higher	TFBSconsensus	FLI1	2.1	1e-12	1e-10	30	100	900
+other	higher	TFBSconsensus	ERG	1.7	1e-09	1e-07	25	100	900
+other	higher	TFBSconsensus	CTCF	0.2	0.4	0.7	8	100	900
+other	lower	TFBSconsensus	GATA1	4.5	1e-30	1e-28	60	100	900
+other	lower	TFBSconsensus	GATA2	4.1	1e-27	1e-25	55	100	900
+other	lower	TFBSconsensus	HOXA9	3.7	1e-24	1e-22	50	100	900
+other	lower	TFBSconsensus	HOXB13	3.3	1e-21	1e-19	45	100	900
+other	lower	TFBSconsensus	TAL1	2.9	1e-18	1e-16	40	100	900
+other	lower	TFBSconsensus	CEBPA	2.5	1e-15	1e-13	35	100	900
+other	lower	TFBSconsensus	CTCF	0.2	0.4	0.7	8	100	900
