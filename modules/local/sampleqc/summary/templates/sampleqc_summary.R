@@ -47,6 +47,8 @@ read_tsv <- function(file) {
 }
 
 samples <- read_tsv(samples_file)
+absent <- setdiff(c("sample", "reported_sex", "replicate_group", "exclude", "sentrix_id"), names(samples))
+if (length(absent) > 0) stop("The sample table has no column ", paste(absent, collapse = ", "))
 samples <- samples[order(samples[["sample"]]), , drop = FALSE]
 excluded <- tolower(samples[["exclude"]]) %in% "true"
 
@@ -82,7 +84,7 @@ conversion_failed <- vapply(failed_metrics, function(m) {
 }, logical(1))
 # Several arrays of one BeadChip with a failed conversion control point to the chip or its batch
 conversion_missed <- vapply(failed_metrics, function(m) any(startsWith(m, "Bisulfite Conversion")), logical(1))
-chip <- if ("sentrix_id" %in% names(samples)) samples[["sentrix_id"]] else rep(NA_character_, nrow(samples))
+chip <- samples[["sentrix_id"]]
 conversion_chip <- vapply(seq_len(nrow(samples)), function(i) {
     same <- !excluded & chip %in% chip[i]
     if (is.na(chip[i]) || !conversion_missed[i] || sum(conversion_missed[same]) < 2) return("")
