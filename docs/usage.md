@@ -285,6 +285,8 @@ Clocks are computed with dnaMethyAge and DunedinPACE on the detection-masked bet
 
 Clocks with less than `--min_clock_coverage` (default 90%) of their CpGs in the data are marked as low coverage in that table, in MultiQC and with a star in the report. They are still computed and tested: the missing CpGs have the same value in every array, so they shift the ages and usually weaken the associations. Compare accelerations of such a clock, not ages, and do not read a missing association as evidence of none.
 
+Horvath recommends raw beta values for his 2013 clock, because it has its own normalisation step. The pipeline gives it the values of the preprocessing route, like every other clock. On the six public test arrays, the ages from raw and from Noob values differ by at most 2.3 years (correlation 0.98), so this matters for single ages more than for comparisons between arrays.
+
 | Parameter                  | Default                  | Meaning                                                   |
 | -------------------------- | ------------------------ | --------------------------------------------------------- |
 | `--clocks`                 | 15 clocks (see schema)   | Comma-separated dnaMethyAge clock names and `DunedinPACE` |
