@@ -1,0 +1,144 @@
+nextflow_process {
+
+    name "Test Process DNAM_SIGNATURES"
+    script "../main.nf"
+    process "DNAM_SIGNATURES"
+
+    def testData = new TestData("dnam/signatures")
+
+    tag "modules"
+    tag "modules_local"
+    tag "dnam"
+    tag "dnam/signatures"
+
+    // Simulated data (make_fixture.R): 4,000 CpGs in 41 arrays, of which S41 failed
+    // sample QC. The signature 'process' follows a hidden process, 'cells' the B cell
+    // fraction and 'unrelated' nothing
+
+    test("directions and weights, with cell fractions") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'minfi' ],
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/retained.txt", checkIfExists: true),
+                    file("$testData/annotation.tsv.gz", checkIfExists: true),
+                    file("$testData/exclusions.tsv.gz", checkIfExists: true),
+                    file("$testData/cell_fractions.tsv", checkIfExists: true),
+                    file("$testData/signatures.tsv", checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            def lines = path(process.out.summary[0][1]).readLines().collect { line -> line.split('\t', -1) as List }
+            def rows = lines.drop(1).collect { values -> [lines[0], values].transpose().collectEntries() }
+            def of = { name, version -> rows.find { row -> row.signature == name && row.version == version } }
+            def scores = path(process.out.scores[0][1]).readLines()
+            assertAll(
+                { assert process.success },
+                // no column for a signature without a CpG on the array, no row for the array that failed
+                { assert scores[0].split('\t') as List == ['sample', 'sig_process', 'sig_cells', 'sig_unrelated', 'sig_weighted'] && scores.size() == 41 },
+                { assert (of('process', 'all').coherence as double) > 0.4 && (of('process', 'cells held').coherence as double) > 0.4 },
+                { assert (of('process', 'all').p_value as double) < 0.01 && (of('process', 'all').share_above_null as double) > 0.2 },
+                // the coherence of 'cells' goes away with the cell fractions held
+                { assert (of('cells', 'all').coherence as double) > 0.4 && (of('cells', 'cells held').coherence as double) < 0.05 },
+                { assert (of('unrelated', 'all').p_value as double) > 0.05 && (of('unrelated', 'all').coherence as double) < 0.05 },
+                { assert of('process', 'all').after_probe_filter == '27' },
+                { assert of('weighted', 'all').present == '18' && of('weighted', 'all').present_by_legacy_id == '1' && of('weighted', 'all').score == 'weighted sum of beta' },
+                { assert of('absent', 'all').note == 'no CpG in the data' },
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+
+    test("without cell fractions") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'minfi' ],
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/retained.txt", checkIfExists: true),
+                    file("$testData/annotation.tsv.gz", checkIfExists: true),
+                    file("$testData/exclusions.tsv.gz", checkIfExists: true),
+                    [],
+                    file("$testData/signatures.tsv", checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert !path(process.out.summary[0][1]).text.contains('cells held') }
+            )
+        }
+    }
+
+    test("two directions for one CpG") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'minfi' ],
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/retained.txt", checkIfExists: true),
+                    file("$testData/annotation.tsv.gz", checkIfExists: true),
+                    file("$testData/exclusions.tsv.gz", checkIfExists: true),
+                    [],
+                    file("$testData/signatures_conflict.tsv", checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert (process.stdout + process.stderr).join('\n').contains('two different values in one signature') }
+            )
+        }
+    }
+
+    test("signatures - stub") {
+
+        tag "fast"
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'minfi' ],
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/retained.txt", checkIfExists: true),
+                    file("$testData/annotation.tsv.gz", checkIfExists: true),
+                    file("$testData/exclusions.tsv.gz", checkIfExists: true),
+                    [],
+                    file("$testData/signatures.tsv", checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+}

@@ -1,5 +1,5 @@
 name: ewas_lookup
-description: The hits of an association model against the CpGs of clocks, scores and supplied sets, an external association study and CpG and gene expression pairs
+description: The hits of an association model against the CpGs of clocks, scores and supplied sets, an external association study, CpG and gene expression pairs, and purified cell types
 keywords:
   - dna methylation
   - ewas
@@ -57,6 +57,12 @@ input:
         pattern: "*.{csv,tsv,txt}{,.gz}"
         ontologies:
           - edam: http://edamontology.org/format_3475
+    - celltypes:
+        type: file
+        description: Mean beta value per CpG and purified cell type (cpg, one column per type), or []
+        pattern: "*.tsv.gz"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
 output:
   sets:
     - - meta:
@@ -106,6 +112,46 @@ output:
           type: file
           description: Hits with an expression pair against all tested CpGs
           pattern: "*_eqtm_summary.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  eqtm_genes:
+    - - meta:
+          type: map
+          description: Groovy Map with the model name as id
+      - "${prefix}_eqtm_genes.tsv":
+          type: file
+          description: Tested CpGs and hits of every gene of the expression table
+          pattern: "*_eqtm_genes.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  celltypes:
+    - - meta:
+          type: map
+          description: Groovy Map with the model name as id
+      - "${prefix}_celltypes.tsv":
+          type: file
+          description: Hits that differ between purified cell types, against other CpGs with the same mean methylation
+          pattern: "*_celltypes.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  celltypes_levels:
+    - - meta:
+          type: map
+          description: Groovy Map with the model name as id
+      - "${prefix}_celltypes_levels.tsv":
+          type: file
+          description: Quantiles of the methylation of the hits and of all tested CpGs in every cell type
+          pattern: "*_celltypes_levels.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  celltypes_cpgs:
+    - - meta:
+          type: map
+          description: Groovy Map with the model name as id
+      - "${prefix}_celltypes_cpgs.tsv":
+          type: file
+          description: The hits with their methylation in every cell type
+          pattern: "*_celltypes_cpgs.tsv"
           ontologies:
             - edam: http://edamontology.org/format_3475
   versions:

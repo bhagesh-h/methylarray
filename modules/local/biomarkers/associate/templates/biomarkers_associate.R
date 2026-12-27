@@ -1,6 +1,7 @@
 #!/usr/bin/env Rscript
 #
-# Epigenetic clocks, DNA methylation scores and blood cell fractions, related to
+# Epigenetic clocks, DNA methylation scores (with the CpG signatures of
+# --cpg_signatures) and blood cell fractions, related to
 # each other, to the technical batches and to the phenotypes, on the arrays that
 # passed sample QC. Only aggregates are written (correlations, test results,
 # group medians), never values of single arrays.
@@ -69,6 +70,7 @@ scores_file <- "${dnam_scores}"
 phenotypes_file <- "${phenotypes}"
 ancestry_file <- "${ancestry_pcs}"
 robust_file <- "${clocks_robust}"
+signatures_file <- "${signatures}"
 
 defaults <- list(min_n = "20", covariates = "", not_traits = "")
 parse_args <- function(x, defaults) {
@@ -111,10 +113,12 @@ merge_in <- function(table, columns = NULL) {
 clocks <- read_table(clocks_file)
 cells <- read_table(cells_file)
 scores <- read_table(scores_file)
+signatures <- read_table(signatures_file)
 phenotypes <- read_table(phenotypes_file)
 merge_in(clocks)
 merge_in(cells, c(grep("^lineage_", names(cells), value = TRUE), "mdnlr"))
 merge_in(scores)
+merge_in(signatures)
 phenotype_columns <- if (is.null(phenotypes)) character() else setdiff(names(phenotypes), c("sample", names(data)))
 merge_in(phenotypes)
 
@@ -131,7 +135,7 @@ if ("mdnlr" %in% names(data)) {
 
 # Ageing measures: clocks (as acceleration when ages are known) and scores
 clock_columns <- if (is.null(clocks)) character() else setdiff(names(clocks), c("sample", "age", grep("^i?eaa_", names(clocks), value = TRUE)))
-score_columns <- grep("^dnam_", names(data), value = TRUE)
+score_columns <- c(grep("^dnam_", names(data), value = TRUE), intersect(grep("^sig_", names(signatures), value = TRUE), names(data)))
 residual <- function(y, design) {
     d <- data.frame(y = y, design)
     ok <- complete.cases(d)

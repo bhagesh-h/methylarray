@@ -7,7 +7,7 @@ process BIOMARKERS_ASSOCIATE {
         'community.wave.seqera.io/library/procps-ng_r-base_r-jsonlite:78d6964c424dbe27' }"
 
     input:
-    tuple val(meta), path(samples), path(sample_qc), path(clocks), path(cell_fractions), path(dnam_scores), path(phenotypes), path(ancestry_pcs), path(clocks_robust)
+    tuple val(meta), path(samples), path(sample_qc), path(clocks), path(cell_fractions), path(dnam_scores), path(phenotypes), path(ancestry_pcs), path(clocks_robust), path(signatures)
 
     output:
     tuple val(meta), path("${prefix}_agreement.tsv")       , emit: agreement

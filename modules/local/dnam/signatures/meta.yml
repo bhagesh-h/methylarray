@@ -1,0 +1,102 @@
+name: dnam_signatures
+description: Published CpG signatures as one score per array, and a test whether the CpGs of a signature vary together more than random CpGs with the same mean methylation
+keywords:
+  - dna methylation
+  - methylation array
+  - signature
+  - methylation score
+tools:
+  - data.table:
+      description: Fast reading and joining of large tables
+      homepage: https://r-datatable.com
+      documentation: https://r-datatable.com
+      licence: ["MPL-2.0"]
+input:
+  - - meta:
+        type: map
+        description: Groovy Map with the preprocessing method as id
+    - se:
+        type: directory
+        description: SummarizedExperiment of the preprocessing route (assay beta, detection-masked)
+    - retained:
+        type: file
+        description: Arrays that passed sample QC, one name per line
+        pattern: "*.txt"
+        ontologies:
+          - edam: http://edamontology.org/format_2330
+    - annotation:
+        type: file
+        description: Probe annotation table (cpg_id, epicv1_id, hm450_id)
+        pattern: "*.tsv.gz"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+    - exclusions:
+        type: file
+        description: Probes removed by the probe filter (probe_id)
+        pattern: "*.tsv.gz"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+    - cell_fractions:
+        type: file
+        description: Cell fractions per array (lineage columns), or []
+        pattern: "*.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+    - signatures:
+        type: file
+        description: Signatures (signature, cpg, and weight or direction)
+        pattern: "*.{csv,tsv,txt}{,.gz}"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+output:
+  scores:
+    - - meta:
+          type: map
+          description: Groovy Map with the preprocessing method as id
+      - "${prefix}.tsv":
+          type: file
+          description: One row per array, one sig_<signature> column per signature
+          pattern: "*.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  summary:
+    - - meta:
+          type: map
+          description: Groovy Map with the preprocessing method as id
+      - "${prefix}_summary.tsv":
+          type: file
+          description: CpGs found, coherence and matched random sets per signature, in all arrays as measured and with the cell lineages held
+          pattern: "*_summary.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  cpgs:
+    - - meta:
+          type: map
+          description: Groovy Map with the preprocessing method as id
+      - "${prefix}_cpgs.tsv":
+          type: file
+          description: CpGs of every signature with their agreement with the other CpGs
+          pattern: "*_cpgs.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  multiqc:
+    - - meta:
+          type: map
+          description: Groovy Map with the preprocessing method as id
+      - "${prefix}_mqc.tsv":
+          type: file
+          description: MultiQC table of the signatures
+          pattern: "*_mqc.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software versions
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"

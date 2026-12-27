@@ -1,0 +1,100 @@
+{
+    "GO and gene sets - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "egenes_score.tsv:md5,adbf0efb474ed273fc10b48b133a9c58"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "egenes_score_summary.json:md5,c04593bf4c38e22d269c67fcd6139a49"
+                    ]
+                ],
+                "2": [
+                    "versions.yml:md5,ff2be5946521556dafc8d3f5cc8df945"
+                ],
+                "enrichment": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "egenes_score.tsv:md5,adbf0efb474ed273fc10b48b133a9c58"
+                    ]
+                ],
+                "summary": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "egenes_score_summary.json:md5,c04593bf4c38e22d269c67fcd6139a49"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,ff2be5946521556dafc8d3f5cc8df945"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-27T18:38:05.795827311",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    },
+    "GO and gene sets": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "egenes_score.tsv:md5,782c97e48951e48c0c0172ad7b982d91"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "egenes_score_summary.json:md5,0ca80deb8f93faa5b2f1ac67b4fc58f3"
+                    ]
+                ],
+                "2": [
+                    "versions.yml:md5,93ed0c332fcee296d402d407b431eae7"
+                ],
+                "enrichment": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "egenes_score.tsv:md5,782c97e48951e48c0c0172ad7b982d91"
+                    ]
+                ],
+                "summary": [
+                    [
+                        {
+                            "id": "score"
+                        },
+                        "egenes_score_summary.json:md5,0ca80deb8f93faa5b2f1ac67b4fc58f3"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,93ed0c332fcee296d402d407b431eae7"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-27T18:37:55.623874966",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    }
+}

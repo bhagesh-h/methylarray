@@ -14,6 +14,7 @@ include { DNAM_SCORE             } from '../subworkflows/local/dnam_scores'
 include { EXPLORATION            } from '../subworkflows/local/exploration'
 include { EWAS                   } from '../subworkflows/local/ewas'
 include { EWAS_LOOKUP            } from '../modules/local/ewas/lookup'
+include { CELLTYPES_REFERENCE    } from '../modules/local/celltypes/reference'
 include { DMR                    } from '../subworkflows/local/dmr'
 include { ENRICHMENT             } from '../subworkflows/local/enrichment'
 include { EXPORT_GEO             } from '../modules/local/export/geo'
@@ -144,17 +145,24 @@ workflow METHYLARRAY {
     }
 
     //
-    // SUBWORKFLOW: DNA methylation scores (smoking, alcohol, BMI, IL-6)
+    // SUBWORKFLOW: DNA methylation scores (smoking, alcohol, BMI, IL-6) and CpG signatures (--cpg_signatures)
     //
     def ch_dnam_scores = channel.value([])
     def ch_scores_weights = channel.value([])
-    if (!params.skip_dnam_scores) {
-        DNAM_SCORE(ch_route_se, SAMPLE_QC.out.retained, PROBE_FILTER.out.annotation)
-        ch_dnam_scores = DNAM_SCORE.out.scores.map { _meta, scores -> scores }
-        ch_scores_weights = DNAM_SCORE.out.weights.map { _meta, f -> f }
+    def ch_signatures = channel.value([])
+    if (!params.skip_dnam_scores || params.cpg_signatures) {
+        DNAM_SCORE(ch_route_se, SAMPLE_QC.out.retained, PROBE_FILTER.out.annotation, PROBE_FILTER.out.exclusions, ch_cell_fractions,
+            params.skip_dnam_scores, params.cpg_signatures)
+        if (!params.skip_dnam_scores) {
+            ch_dnam_scores = DNAM_SCORE.out.scores.map { _meta, scores -> scores }
+            ch_scores_weights = DNAM_SCORE.out.weights.map { _meta, f -> f }
+        }
+        if (params.cpg_signatures) {
+            ch_signatures = DNAM_SCORE.out.signatures.map { _meta, f -> f }
+        }
         ch_multiqc_files = ch_multiqc_files.mix(DNAM_SCORE.out.multiqc.map { _meta, table -> table })
         ch_report_files = ch_report_files.mix(DNAM_SCORE.out.scores.map { _meta, f -> f }, DNAM_SCORE.out.coverage.map { _meta, f -> f },
-            DNAM_SCORE.out.weights.map { _meta, f -> f })
+            DNAM_SCORE.out.weights.map { _meta, f -> f }, DNAM_SCORE.out.signatures_summary.map { _meta, f -> f })
     }
 
     //
@@ -189,7 +197,7 @@ workflow METHYLARRAY {
     //
     // MODULE: clocks, scores and cell fractions against each other, the batches and the phenotypes
     //
-    if (!params.skip_clocks || !params.skip_dnam_scores) {
+    if (!params.skip_clocks || !params.skip_dnam_scores || params.cpg_signatures) {
         BIOMARKERS_ASSOCIATE(
             sampleTable(ch_arrays, false)
                 .combine(SAMPLE_QC.out.qc.map { _meta, qc -> qc })
@@ -199,8 +207,9 @@ workflow METHYLARRAY {
                 .combine(ch_phenotypes.map { f -> [ f ] })
                 .combine(ch_ancestry_pcs.map { f -> [ f ] })
                 .combine(ch_clocks_robust.map { f -> [ f ] })
-                .map { samples, qc, clocks, cells, scores, phenotypes, ancestry, robust ->
-                    [ [ id: 'biomarkers' ], samples, qc, clocks, cells, scores, phenotypes, ancestry, robust ]
+                .combine(ch_signatures.map { f -> [ f ] })
+                .map { samples, qc, clocks, cells, scores, phenotypes, ancestry, robust, signatures ->
+                    [ [ id: 'biomarkers' ], samples, qc, clocks, cells, scores, phenotypes, ancestry, robust, signatures ]
                 }
         )
         ch_multiqc_files = ch_multiqc_files.mix(BIOMARKERS_ASSOCIATE.out.multiqc.map { _meta, files -> files }.flatten())
@@ -239,24 +248,33 @@ workflow METHYLARRAY {
 
     //
     // MODULE: the hits of every model against the CpGs of the clocks and scores, an
-    // external study (--external_ewas), CpG sets (--cpg_sets) and gene expression (--eqtm)
+    // external study (--external_ewas), CpG sets (--cpg_sets), gene expression (--eqtm)
+    // and purified cell types (--cell_type_reference)
     //
+    def ch_celltypes = channel.value([])
+    if (params.cell_type_reference && params.models) {
+        CELLTYPES_REFERENCE(channel.value([ [ id: 'cell_types' ], file(params.cell_type_reference, checkIfExists: true) ]))
+        ch_celltypes = CELLTYPES_REFERENCE.out.reference.map { _meta, f -> f }
+    }
     EWAS_LOOKUP(
         EWAS.out.stats
             .combine(PROBE_FILTER.out.annotation)
             .combine(ch_clocks_weights.map { f -> [ f ] })
             .combine(ch_scores_weights.map { f -> [ f ] })
-            .map { meta, stats, annotation, clocks, scores ->
+            .combine(ch_celltypes.map { f -> [ f ] })
+            .map { meta, stats, annotation, clocks, scores, celltypes ->
                 [
                     meta, stats, annotation, clocks, scores,
                     params.external_ewas ? file(params.external_ewas, checkIfExists: true) : [],
                     params.cpg_sets ? file(params.cpg_sets, checkIfExists: true) : [],
                     params.eqtm ? file(params.eqtm, checkIfExists: true) : [],
+                    celltypes,
                 ]
             }
     )
     ch_report_files = ch_report_files.mix(EWAS_LOOKUP.out.sets.map { _meta, f -> f }, EWAS_LOOKUP.out.external.map { _meta, f -> f },
-        EWAS_LOOKUP.out.external_cpgs.map { _meta, f -> f }, EWAS_LOOKUP.out.eqtm.map { _meta, f -> f }, EWAS_LOOKUP.out.eqtm_summary.map { _meta, f -> f })
+        EWAS_LOOKUP.out.external_cpgs.map { _meta, f -> f }, EWAS_LOOKUP.out.eqtm.map { _meta, f -> f }, EWAS_LOOKUP.out.eqtm_summary.map { _meta, f -> f },
+        EWAS_LOOKUP.out.celltypes.map { _meta, f -> f }, EWAS_LOOKUP.out.celltypes_levels.map { _meta, f -> f }, EWAS_LOOKUP.out.celltypes_cpgs.map { _meta, f -> f })
 
     //
     // SUBWORKFLOW: Differentially methylated regions of every model
@@ -271,8 +289,10 @@ workflow METHYLARRAY {
     // SUBWORKFLOW: Gene set enrichment of every model
     //
     if (!params.skip_enrichment) {
-        ENRICHMENT(EWAS.out.stats, EWAS.out.resolved, params.gene_set_gmts, PROBE_FILTER.out.annotation, params.skip_kycg, params.kycg_cache, params.platform)
-        ch_report_files = ch_report_files.mix(ENRICHMENT.out.enrichment.map { _meta, f -> f }, ENRICHMENT.out.summary.map { _meta, f -> f }, ENRICHMENT.out.kycg.map { _meta, f -> f })
+        ENRICHMENT(EWAS.out.stats, EWAS.out.resolved, EWAS_LOOKUP.out.eqtm_genes, params.gene_set_gmts, PROBE_FILTER.out.annotation, params.skip_kycg, params.kycg_cache,
+            params.platform)
+        ch_report_files = ch_report_files.mix(ENRICHMENT.out.enrichment.map { _meta, f -> f }, ENRICHMENT.out.summary.map { _meta, f -> f }, ENRICHMENT.out.kycg.map { _meta, f -> f },
+            ENRICHMENT.out.egenes.map { _meta, f -> f }, ENRICHMENT.out.egenes_sum.map { _meta, f -> f })
         ch_multiqc_files = ch_multiqc_files.mix(ENRICHMENT.out.multiqc.map { _meta, f -> f }, ENRICHMENT.out.kycg_mqc.map { _meta, f -> f })
     }
 

@@ -1,0 +1,164 @@
+{
+    "signatures - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "minfi"
+                        },
+                        "cpg_signatures.tsv:md5,d4d0b46d453782bbc8d22ef67abbc6ff"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "minfi"
+                        },
+                        "cpg_signatures_summary.tsv:md5,c962b481ca57e5539877370b2b26f93e"
+                    ]
+                ],
+                "2": [
+                    [
+                        {
+                            "id": "minfi"
+                        },
+                        "cpg_signatures_cpgs.tsv:md5,64b7177891c10fc53dae375b67828848"
+                    ]
+                ],
+                "3": [
+                    [
+                        {
+                            "id": "minfi"
+                        },
+                        "cpg_signatures_mqc.tsv:md5,81c882c03d0622d183d15342aaebbee6"
+                    ]
+                ],
+                "4": [
+                    "versions.yml:md5,7560f62f45e90d9848b08af432e0e567"
+                ],
+                "cpgs": [
+                    [
+                        {
+                            "id": "minfi"
+                        },
+                        "cpg_signatures_cpgs.tsv:md5,64b7177891c10fc53dae375b67828848"
+                    ]
+                ],
+                "multiqc": [
+                    [
+                        {
+                            "id": "minfi"
+                        },
+                        "cpg_signatures_mqc.tsv:md5,81c882c03d0622d183d15342aaebbee6"
+                    ]
+                ],
+                "scores": [
+                    [
+                        {
+                            "id": "minfi"
+                        },
+                        "cpg_signatures.tsv:md5,d4d0b46d453782bbc8d22ef67abbc6ff"
+                    ]
+                ],
+                "summary": [
+                    [
+                        {
+                            "id": "minfi"
+                        },
+                        "cpg_signatures_summary.tsv:md5,c962b481ca57e5539877370b2b26f93e"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,7560f62f45e90d9848b08af432e0e567"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-27T18:37:48.770702366",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    },
+    "directions and weights, with cell fractions": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "minfi"
+                        },
+                        "cpg_signatures.tsv:md5,b8d0d63f7311fe099e9077fe0d6b4382"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "minfi"
+                        },
+                        "cpg_signatures_summary.tsv:md5,47a4e0c19612c15b2f8f5b0897d597bc"
+                    ]
+                ],
+                "2": [
+                    [
+                        {
+                            "id": "minfi"
+                        },
+                        "cpg_signatures_cpgs.tsv:md5,84a8b8a9d50a05b789dec00ec044e85d"
+                    ]
+                ],
+                "3": [
+                    [
+                        {
+                            "id": "minfi"
+                        },
+                        "cpg_signatures_mqc.tsv:md5,e81edc3b9cbc8019860239156418f62d"
+                    ]
+                ],
+                "4": [
+                    "versions.yml:md5,506c35331c245c6d60c82b2aab7a3314"
+                ],
+                "cpgs": [
+                    [
+                        {
+                            "id": "minfi"
+                        },
+                        "cpg_signatures_cpgs.tsv:md5,84a8b8a9d50a05b789dec00ec044e85d"
+                    ]
+                ],
+                "multiqc": [
+                    [
+                        {
+                            "id": "minfi"
+                        },
+                        "cpg_signatures_mqc.tsv:md5,e81edc3b9cbc8019860239156418f62d"
+                    ]
+                ],
+                "scores": [
+                    [
+                        {
+                            "id": "minfi"
+                        },
+                        "cpg_signatures.tsv:md5,b8d0d63f7311fe099e9077fe0d6b4382"
+                    ]
+                ],
+                "summary": [
+                    [
+                        {
+                            "id": "minfi"
+                        },
+                        "cpg_signatures_summary.tsv:md5,47a4e0c19612c15b2f8f5b0897d597bc"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,506c35331c245c6d60c82b2aab7a3314"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-27T18:37:28.066820674",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    }
+}

@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The report says when a model holds the DNA methylation smoking score (`@smoking`), and how many CpGs of the score are hits.
 - The hits of every association model are compared with the CpGs of the clocks and scores (`EWAS_LOOKUP`), and optionally with CpG sets (`--cpg_sets`), an external association study (`--external_ewas`, `--external_ewas_p`) and gene expression pairs (`--eqtm`, `--eqtm_p`).
 - Model keys `sensitivity` (fits without cell fractions or with twelve cell types), `stratify_by` (one fit per stratum and a meta-analysis) and `dose` (the hits against a measure outside the reference group).
+- `--cpg_signatures`: published CpG lists with weights or directions as one score per array (`dnam_scores/cpg_signatures.tsv`), tested against the phenotypes like the other scores. The mean correlation of the CpGs of a signature is compared with that of random CpG sets with the same mean methylation, also with the cell fractions held.
+- `--cell_type_reference`: the methylation of the association hits in purified cell types, from a GEO series matrix or a table, and whether more hits differ between cell types than expected from their mean methylation.
+- With `--eqtm`: gene set enrichment of the genes whose expression goes with a hit, corrected for the number of CpGs per gene (`enrichment/<model>/egenes_<model>.tsv`).
 - The report shows the methylation of the top CpGs by trait group and the transcription factor binding sites of the hits by direction. The tables of top CpGs have the effect and standard error on M-values, and with `--meqtl` whether a CpG has a cis-meQTL.
 
 ### `Changed`

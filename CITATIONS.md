@@ -210,6 +210,8 @@ This file is the single reference list for the pipeline. The README, the documen
 
   > Salas LA, Koestler DC, Butler RA, et al. An optimized library for reference-based deconvolution of whole-blood biospecimens assayed using the Illumina HumanMethylationEPIC BeadArray. Genome Biol. 2018;19:64.
 
+  Its sorted blood cells ([GSE110554](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE110554)) are a reference described in the usage documentation (`--cell_type_reference`); the pipeline does not ship them.
+
 - [CellDMC (cell-type-specific association design)](https://doi.org/10.1038/s41592-018-0213-x)
 
   > Zheng SC, Breeze CE, Beck S, Teschendorff AE. Identification of differentially methylated cell types in epigenome-wide association studies. Nat Methods. 2018;15(12):1059-1066.
@@ -381,6 +383,12 @@ This file is the single reference list for the pipeline. The README, the documen
 - [missMethyl](https://doi.org/10.1093/bioinformatics/btv560)
 
   > Phipson B, Maksimovic J, Oshlack A. missMethyl: an R package for analyzing data from Illumina's HumanMethylation450 platform. Bioinformatics. 2016;32(2):286-288.
+
+- [Gene set enrichment with a chance per gene (GOseq)](https://doi.org/10.1186/gb-2010-11-2-r14)
+
+  > Young MD, Wakefield MJ, Smyth GK, Oshlack A. Gene ontology analysis for RNA-seq: accounting for selection bias. Genome Biol. 2010;11(2):R14.
+
+  The approach behind the gene sets of the expressed genes (`--eqtm`), where a gene linked to many CpGs has more chances of a hit.
 
 - [Gene set testing for methylation data](https://doi.org/10.1186/s13059-021-02388-x)
 

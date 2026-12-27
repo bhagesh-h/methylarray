@@ -173,6 +173,9 @@ Only with `--models`.
   - `lookup_<model>_sets.tsv`: the hits among the CpGs of every clock, score and set of `--cpg_sets`, for all hits and for those with higher and lower methylation: counts, share of the hits, odds ratio with its confidence interval, P and FDR.
   - `lookup_<model>_external.tsv` and `lookup_<model>_external_cpgs.tsv.gz` (with `--external_ewas`): direction, correlation and replication per external study, and the CpGs in both studies.
   - `lookup_<model>_eqtm.tsv` and `lookup_<model>_eqtm_summary.tsv` (with `--eqtm`): the hits with an expression pair and the expression expected with the trait, and their number against all tested CpGs.
+  - `lookup_<model>_eqtm_genes.tsv` (with `--eqtm`): for every gene of the table, its tested CpGs and how many are hits.
+  - `lookup_<model>_celltypes.tsv` (with `--cell_type_reference`): the hits that differ by more than 0.2 between two purified cell types, for all hits and by direction. `share_expected` is the share among all tested CpGs with the same mean methylation (steps of 0.1); the odds ratio and P compare the hits with those CpGs. `main_cell_type` is the type that most often lies apart from the others.
+  - `lookup_<model>_celltypes_levels.tsv` and `lookup_<model>_celltypes_cpgs.tsv` (with `--cell_type_reference`): quantiles of the methylation in every cell type, for all tested CpGs and for the hits, and the values of every hit.
   - `ewas_<model>_resolved.json`: the model with its covariate tokens expanded, the number of complete cases, every array left out with its reason, and the bias and inflation that bacon estimated per contrast.
   - `ewas_<model>_summary.json`: the per-model values of `ewas_summary.tsv`.
 
@@ -194,14 +197,18 @@ Only with `--models`, and not with `--skip_enrichment`. Every model gets a folde
 - `enrichment/<model>/kycg_<model>.tsv` (not with `--skip_kycg`): KnowYourCG genomic context enrichment, one row per contrast, query (`all`, `higher`, `lower` methylation), knowledgebase (`database`) and feature (`set`): `log2_or` (log2 odds ratio; `Inf` or `-Inf` when every or no query probe is in the set), `p_value`, `fdr` (within the knowledgebase), `overlap` (query probes in the set), `query_probes`, `set_probes`.
 - `enrichment/<model>/kycg_<model>_summary.json`: significant and tested CpGs per contrast and whether each query ran.
 - `enrichment/<model>/enrichment_<model>_summary.json`: significant and tested CpGs per contrast, whether enrichment ran, why a collection did not run (for example KEGG without network access), and `kegg`: the KEGG release or last update, the date it was retrieved and the number of pathways.
+- `enrichment/<model>/egenes_<model>.tsv` and `egenes_<model>_summary.json` (with `--eqtm`): enrichment of the genes whose expression goes with a hit, with the same columns as `enrichment_<model>.tsv`, against the genes of the table with a tested CpG. P-values below 1e-10 are given as 1e-10, the limit of the numerical method. The summary has the number of genes and of names without an Entrez ID.
 
 ### DNA methylation scores
 
-Not with `--skip_dnam_scores`.
+The first three files not with `--skip_dnam_scores`, the others only with `--cpg_signatures`.
 
 - `dnam_scores/dnam_scores.tsv`: one row per array that passed QC, one column `dnam_<score>` per score of `--dnam_scores`: the weighted sum of the beta values of the score's CpGs present on the array. Higher values mean more smoking, alcohol, BMI or IL-6 as predicted from methylation; the scale is that of the published weights, so compare scores within a study.
 - `dnam_scores/dnam_scores_weights.tsv`: for each score, every CpG present with its weight, the SD of its beta value and the standardised weight.
 - `dnam_scores/dnam_scores_coverage.tsv`: per score, its CpGs, how many are in the data (and how many only under their EPIC v1 or 450K ID), the share present, the values that failed detection and were set to the CpG mean, and the reference.
+- `dnam_scores/cpg_signatures.tsv`: one row per array that passed QC, one column `sig_<signature>` per signature with a CpG in the data.
+- `dnam_scores/cpg_signatures_summary.tsv`: per signature, its CpGs, how many are in the data and pass the probe filter, and the test whether they vary together, for `version` `all` (as measured) and `cells held`: `coherence` (mean correlation of the pairs), mean and 95% range of the matched random sets, `p_value`, and `share_above_null`, the share of arrays above the 99th percentile of the random sets (0.01 by chance).
+- `dnam_scores/cpg_signatures_cpgs.tsv`: every CpG of a signature in the data with its weight or direction, mean beta value and `r_with_others`, its correlation with the mean of the other CpGs of the signature.
 
 ### Clocks, scores and cell fractions
 
@@ -240,6 +247,7 @@ Columns are named after the samplesheet sample names. Rename them before submiss
   - `probe_annotation_summary.tsv`, `probe_annotation_resources.tsv`: probes per flag, and the source files with their MD5 checksums.
   - `sesame_cache/` (`sesame` and `combined` routes): ExperimentHub cache with the sesameData resources for the platform. Pass it to `--sesame_cache` to run without network access.
   - `kycg_cache/` and `kycg_resources.tsv` (with models, not with `--skip_kycg`): the KnowYourCG knowledgebases in an ExperimentHub cache, and their ExperimentHub IDs and MD5 checksums. Pass the folder to `--kycg_cache` for runs without network access.
+  - `cell_type_reference.tsv.gz` and `cell_type_reference_samples.tsv` (with models and `--cell_type_reference`): mean beta value per CpG and purified cell type, and the samples per type. Pass the first file to `--cell_type_reference` in later runs.
   - `sesame_resources.tsv` (`sesame` and `combined` routes): title, ExperimentHub ID, cached file and MD5 checksum of each resource.
 
 ### Analysis report
