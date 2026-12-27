@@ -1,0 +1,62 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/subworkflows/yaml-schema.json
+name: "utils_nfcore_methylarray_pipeline"
+description: "Checks of the parameters and input tables at the start of the pipeline, and the completion messages"
+keywords:
+  - utility
+  - pipeline
+  - validation
+components:
+  - utils_nextflow_pipeline
+  - utils_nfcore_pipeline
+  - utils_nfschema_plugin
+input:
+  - version:
+      type: boolean
+      description: "Display version and exit"
+  - validate_params:
+      type: boolean
+      description: "Boolean whether to validate parameters against the schema at runtime"
+  - monochrome_logs:
+      type: boolean
+      description: "Do not use coloured log outputs"
+  - nextflow_cli_args:
+      type: list
+      description: "List of positional nextflow CLI args"
+  - outdir:
+      type: string
+      description: "The output directory where the results will be saved"
+  - input:
+      type: string
+      description: "Path to input samplesheet"
+  - phenotypes:
+      type: string
+      description: "Path to the phenotype table (optional)"
+  - models:
+      type: string
+      description: "Path to the YAML model definitions (optional)"
+  - help:
+      type: boolean
+      description: "Display help message and exit"
+  - help_full:
+      type: boolean
+      description: "Show the full help message"
+  - show_hidden:
+      type: boolean
+      description: "Show hidden parameters in the help message"
+output:
+  - samplesheet:
+      type: channel
+      description: "[ meta, idat_red, idat_grn ]"
+  - phenotypes:
+      type: channel
+      description: "phenotype table, or [] when not given"
+  - models:
+      type: channel
+      description: "one map per model, defaults filled in"
+  - versions:
+      type: channel
+      description: "Software versions"
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"

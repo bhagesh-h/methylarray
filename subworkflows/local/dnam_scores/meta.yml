@@ -1,0 +1,56 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/subworkflows/yaml-schema.json
+name: "dnam_scores"
+description: "DNA methylation scores and user-supplied CpG signatures per array"
+keywords:
+  - dna methylation
+  - methylation score
+  - signature
+  - biomarker
+components:
+  - dnam/scores
+  - dnam/signatures
+input:
+  - ch_se:
+      type: channel
+      description: "[ meta, SummarizedExperiment directory ] of the preprocessing route"
+  - ch_retained:
+      type: channel
+      description: "[ meta, list of the arrays that passed sample QC ]"
+  - ch_annotation:
+      type: channel
+      description: "probe annotation table"
+  - ch_exclusions:
+      type: channel
+      description: "[ meta, probes removed by the probe filter ]"
+  - ch_cells:
+      type: channel
+      description: "cell fractions per array, or []"
+  - skip_scores:
+      type: boolean
+      description: "skip the published scores"
+  - signature_table:
+      type: string
+      description: "table of CpG signatures (URL or path), or null"
+output:
+  - scores:
+      type: channel
+      description: "[ meta, scores per array ]"
+  - coverage:
+      type: channel
+      description: "[ meta, CpG coverage per score ]"
+  - weights:
+      type: channel
+      description: "[ meta, standardised CpG weights per score ]"
+  - signatures:
+      type: channel
+      description: "[ meta, signature scores per array ]"
+  - signatures_summary:
+      type: channel
+      description: "[ meta, coverage and coherence per signature ]"
+  - multiqc:
+      type: channel
+      description: "[ meta, MultiQC table ]"
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"
