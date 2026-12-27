@@ -22,6 +22,7 @@ process BIOMARKERS_ASSOCIATE {
     tuple val(meta), path("${prefix}_ancestry.tsv")        , emit: ancestry
     tuple val(meta), path("${prefix}_robust.tsv")          , emit: robust
     tuple val(meta), path("${prefix}_missing.tsv")         , emit: missing
+    tuple val(meta), path("${prefix}.values.tsv")          , emit: values
     tuple val(meta), path("${prefix}_*_mqc.{json,tsv}")    , emit: multiqc, optional: true
     path "versions.yml", emit: versions, topic: versions
 
@@ -44,6 +45,7 @@ process BIOMARKERS_ASSOCIATE {
     printf 'measure\\tpc\\trho\\tp\\tn\\tq\\n' > ${prefix}_ancestry.tsv
     printf 'measure\\trho\\tn\\n' > ${prefix}_robust.tsv
     printf 'missing\\tarrays\\n' > ${prefix}_missing.tsv
+    printf 'sample\\tage\\tmen\\n' > ${prefix}.values.tsv
     printf '"%s":\\n    R: stub\\n    jsonlite: stub\\n' "${task.process}" > versions.yml
     """
 }

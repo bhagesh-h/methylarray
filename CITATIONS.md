@@ -324,6 +324,18 @@ This file is the single reference list for the pipeline. The README, the documen
 
   > Galwey NW. A new measure of the effective number of tests, a practical tool for comparing families of non-independent significance tests. Genet Epidemiol. 2009;33(7):559-568.
 
+- [MASS (negative binomial and proportional odds regression)](https://doi.org/10.1007/978-0-387-21706-2)
+
+  > Venables WN, Ripley BD. Modern Applied Statistics with S. 4th ed. Springer; 2002.
+
+- [survival (Cox regression, test of proportional hazards)](https://doi.org/10.1007/978-1-4757-3294-8)
+
+  > Therneau TM, Grambsch PM. Modeling Survival Data: Extending the Cox Model. Springer; 2000.
+
+- [mediation](https://doi.org/10.18637/jss.v059.i05)
+
+  > Tingley D, Yamamoto T, Hirose K, Keele L, Imai K. mediation: R package for causal mediation analysis. J Stat Softw. 2014;59(5):1-38.
+
 - [Variance of Spearman correlations](https://doi.org/10.1007/BF02294183)
 
   > Bonett DG, Wright TA. Sample size requirements for estimating Pearson, Kendall and Spearman correlations. Psychometrika. 2000;65(1):23-28.

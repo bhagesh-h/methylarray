@@ -57,7 +57,7 @@
 # Phenotypes: numeric columns with more than two values are continuous, columns
 # with two values are binary (the reference is "no", "0", "false" or the first
 # value in sort order); columns with more levels, or fewer than --min_n values,
-# are left out.
+# are left out. So are the columns of --not_traits (follow-up times).
 #
 
 prefix <- "${prefix}"
@@ -70,7 +70,7 @@ phenotypes_file <- "${phenotypes}"
 ancestry_file <- "${ancestry_pcs}"
 robust_file <- "${clocks_robust}"
 
-defaults <- list(min_n = "20", covariates = "")
+defaults <- list(min_n = "20", covariates = "", not_traits = "")
 parse_args <- function(x, defaults) {
     tokens <- strsplit(trimws(x), "[[:space:]]+")[[1]]
     tokens <- tokens[nzchar(tokens)]
@@ -172,7 +172,7 @@ reference_level <- function(levels) {
 traits <- list()
 if (sum(is.finite(age)) >= min_n) traits[["Age"]] <- list(values = age, type = "continuous", column = "reported_age")
 if (sum(!is.na(men)) >= min_n && length(unique(na.omit(men))) == 2) traits[["Men"]] <- list(values = men, type = "binary", column = "reported_sex")
-for (column in phenotype_columns) {
+for (column in setdiff(phenotype_columns, strsplit(opts[["not_traits"]], ",", fixed = TRUE)[[1]])) {
     x <- data[[column]]
     values <- unique(na.omit(x))
     if (sum(!is.na(x)) < min_n || length(values) < 2) next
@@ -424,6 +424,13 @@ association_model <- function(y, trait, covariates, subset = rep(TRUE, length(y)
     c(estimate = estimate, p = table["x", "Pr(>|t|)"], n = nrow(d), se = se, df = df)
 }
 association_held <- function(a, trait, measure) association_model(a / sd(a, na.rm = TRUE), trait, covariates_for(trait, measure))
+# The values of every array for the outcome and mediation models (used by those
+# steps and not published): measures, cell values, covariates, age and sex
+values_table <- data.frame(sample = data[["sample"]], age = age, men = men, check.names = FALSE)
+values_table[paste0("measure:", names(measures), recycle0 = TRUE)] <- measures
+values_table[paste0("cell:", names(cell_values), recycle0 = TRUE)] <- cell_values
+values_table[paste0("covariate:", names(held), recycle0 = TRUE)] <- lapply(held, function(v) if (is.factor(v)) as.character(v) else v)
+write_tsv(values_table, paste0(prefix, ".values.tsv"))
 versions <- list(plain = measures, `cells held` = measures_cells)
 if (length(held) > 0) versions[["covariates held"]] <- measures
 if (length(measures_ancestry) > 0) versions[["ancestry held"]] <- measures_ancestry

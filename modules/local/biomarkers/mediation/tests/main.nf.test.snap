@@ -1,0 +1,55 @@
+{
+    "three models, one of them in each sex - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "biomarkers"
+                        },
+                        "biomarkers_mediation.tsv:md5,90b4e2bcdb653e1c6390848fb701258e"
+                    ]
+                ],
+                "1": [
+                    "versions.yml:md5,d670687033f68f739f7cdf9336a3f573"
+                ],
+                "mediation": [
+                    [
+                        {
+                            "id": "biomarkers"
+                        },
+                        "biomarkers_mediation.tsv:md5,90b4e2bcdb653e1c6390848fb701258e"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,d670687033f68f739f7cdf9336a3f573"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-27T14:31:53.000389087",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    },
+    "three models, one of them in each sex": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "biomarkers"
+                    },
+                    "biomarkers_mediation.tsv:md5,e12b3d6c72893964863630cbe6cd50e7"
+                ]
+            ],
+            [
+                "versions.yml:md5,b57da35ef07064d1eeb31b1401fbc0cb"
+            ]
+        ],
+        "timestamp": "2026-12-27T14:31:49.27995743",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    }
+}

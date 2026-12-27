@@ -8,7 +8,7 @@ nextflow_pipeline {
     // Stub run: covers the routing and the hand-over of the SeSAMe
     // SummarizedExperiment to MINFI_PREPROCESS. The module tests and the default
     // pipeline test process real arrays; keeping this one a stub keeps CI short.
-    // Also covers the opt-in GEO export.
+    // Also covers the opt-in GEO export, typed phenotypes and mediation.
     test("-profile test --preprocessing combined - stub") {
 
         tag "fast"
@@ -22,6 +22,9 @@ nextflow_pipeline {
                 models        = "${projectDir}/tests/data/models_test.yml"
                 meqtl         = "${projectDir}/modules/local/meqtl/prepare/tests/meqtl.csv.gz"
                 export_geo    = true
+                phenotypes      = "${projectDir}/tests/data/phenotypes_test.tsv"
+                phenotype_types = 'cigarettes:count,followup/event:survival'
+                mediation       = "${projectDir}/tests/data/mediation_test.tsv"
             }
         }
 

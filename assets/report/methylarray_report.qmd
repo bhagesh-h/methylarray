@@ -1062,6 +1062,56 @@ if (nrow(sx) > 0) {
 }
 ```
 
+```{r biomarker-outcomes, results = "asis", eval = has("^biomarkers_outcomes\\.tsv$")}
+oc <- read(find("^biomarkers_outcomes\\.tsv$"))
+if (nrow(oc) > 0) {
+    heading("Phenotypes with a declared type")
+    cat("Each phenotype is the outcome of a model that fits its type (`--phenotype_types`). Ratios are per SD of the measure; above 1: a higher measure goes with more, a higher level or an earlier event. ",
+        "Held: age, and the covariates of the clock tests.\n\n", sep = "")
+    oc[, `:=`(label = ifelse(set == "cell", measure, measure_name(measure)), panel = paste0(trait, ": ", effect, ifelse(type == "conditional", paste0(" (", model, ")"), "")))]
+    tabs(setNames(lapply(unique(oc[["panel"]]), function(chosen) function() {
+        d <- oc[panel == chosen]
+        weak <- if (any(d[["p_assumption"]] < 0.05, na.rm = TRUE)) " Triangles: hazards not proportional (P < 0.05), so the ratio is an average over time." else ""
+        d[, form := ifelse(!is.na(p_assumption) & p_assumption < 0.05, "no", "yes")]
+        show_plot(ggplot(d, aes(estimate, factor(label, levels = rev(unique(label))), colour = q < 0.05, shape = form)) + geom_vline(xintercept = 1, colour = "grey60") +
+            geom_errorbar(aes(xmin = ci_low, xmax = ci_high), width = 0.25, orientation = "y") + geom_point(size = 2.4) + scale_x_log10() +
+            scale_colour_manual(values = c(`TRUE` = "#c44e52", `FALSE` = "grey45"), labels = c(`TRUE` = "q < 0.05", `FALSE` = "q >= 0.05")) +
+            scale_shape_manual(values = c(yes = 16, no = 17), guide = "none") +
+            labs(x = paste(d[["effect"]][1], "per SD (95% CI)"), y = NULL, colour = NULL, title = chosen, subtitle = paste0(paste(unique(d[["model"]]), collapse = " or "), " regression, ", max(d[["n"]]), " arrays",
+                 if (any(!is.na(d[["events"]]))) paste0(", ", max(d[["events"]], na.rm = TRUE), " with the event") else "", ".", weak, low_coverage_note())),
+            9, max(4, 1.8 + 0.27 * nrow(d)))
+    }), unique(oc[["panel"]])))
+    sv <- if (has("^biomarkers_survival\\.tsv$")) read(find("^biomarkers_survival\\.tsv$")) else data.table()
+    if (nrow(sv) > 0) tabs(setNames(lapply(unique(sv[["trait"]]), function(t) function() {
+        d <- sv[trait == t]
+        d[, `:=`(group = factor(group, levels = c("low", "middle", "high")), measure = measure_name(measure))]
+        show_plot(ggplot(d, aes(time, survival, colour = group)) + geom_step(linewidth = 0.8) + facet_wrap(~ measure, ncol = 2) + coord_cartesian(ylim = c(0, 1)) +
+            scale_colour_manual(values = c(low = "#4c72b0", middle = "grey50", high = "#c44e52")) +
+            labs(x = "Follow-up time", y = "Without the event", colour = "Third of the measure", title = paste0(t, ": survival curves by third of the measure"),
+                 subtitle = "Kaplan-Meier, not adjusted, for the measures with the smallest P; shown while at least five arrays are at risk."),
+            10, 1.5 + 3 * ceiling(uniqueN(d[["measure"]]) / 2))
+    }), unique(sv[["trait"]])))
+}
+```
+
+```{r biomarker-mediation, results = "asis", eval = has("^biomarkers_mediation\\.tsv$")}
+md <- read(find("^biomarkers_mediation\\.tsv$"))
+if (nrow(md) > 0) {
+    heading("Mediation")
+    cat("The models of `--mediation`. The effects are causal only if the exposure comes before the mediator and the mediator before the outcome, and nothing unmeasured links them. ",
+        "Data from one time point cannot show either.\n\n", sep = "")
+    md[, path := paste0(exposure, " > ", mediator, " > ", outcome)]
+    d <- md[!is.na(estimate) & effect != "share mediated"]
+    if (nrow(d) > 0) show_plot(ggplot(d, aes(estimate, factor(effect, levels = c("total", "direct (ADE)", "mediated (ACME)")), colour = q < 0.05)) + geom_vline(xintercept = 0, colour = "grey60") +
+        geom_errorbar(aes(xmin = ci_low, xmax = ci_high), width = 0.25, orientation = "y") + geom_point(size = 2.4) + facet_grid(path ~ stratum, labeller = labeller(path = label_wrap_gen(24))) +
+        scale_colour_manual(values = c(`TRUE` = "#c44e52", `FALSE` = "grey45"), labels = c(`TRUE` = "q < 0.05", `FALSE` = "q >= 0.05")) + theme(strip.text.y = element_text(angle = 0), panel.spacing.x = unit(1.5, "lines")) +
+        labs(x = "Effect (95% CI): SD of the outcome, or probability of an outcome with two values", y = NULL, colour = NULL, title = "Mediated, direct and total effects"),
+        11, 1.8 + 1.2 * uniqueN(d[["path"]]))
+    print(kable(md[, .(Model = path, Arrays = stratum, Effect = effect, Estimate = estimate, `95% CI` = ifelse(is.na(estimate), "", paste(format_number(ci_low), "to", format_number(ci_high))), P = p, q, n, Note = note)],
+                caption = "Mediation models"))
+}
+```
+
 ```{r quartiles, results = "asis", fig.width = 14, fig.height = 12, eval = has("^biomarkers_quartiles\\.tsv$")}
 qt <- read(find("^biomarkers_quartiles\\.tsv$"))
 if (nrow(qt) > 0) {

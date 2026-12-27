@@ -187,6 +187,16 @@ output:
           pattern: "*_missing.tsv"
           ontologies:
             - edam: http://edamontology.org/format_3475
+  values:
+    - - meta:
+          type: map
+          description: Groovy Map with the id 'biomarkers'
+      - "${prefix}.values.tsv":
+          type: file
+          description: Measures, cell values, covariates, age and sex of every array, for the outcome and mediation models (not published)
+          pattern: "*.values.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
   multiqc:
     - - meta:
           type: map

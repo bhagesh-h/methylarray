@@ -1,0 +1,77 @@
+nextflow_process {
+
+    name "Test Process BIOMARKERS_OUTCOMES"
+    script "../main.nf"
+    config "./nextflow.config"
+    process "BIOMARKERS_OUTCOMES"
+
+    tag "modules"
+    tag "modules_local"
+    tag "biomarkers"
+    tag "biomarkers/outcomes"
+
+    // Simulated data (outcomes/tests/make_fixture.py): clock A goes with every
+    // phenotype, clock B with none; crp lies between smoker and clock A
+
+    test("count, ordinal, conditional, survival and binary phenotypes") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'biomarkers' ],
+                    file("$moduleTestDir/values.tsv", checkIfExists: true),
+                    file("$moduleTestDir/phenotypes_typed.tsv", checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            def lines = path(process.out.outcomes[0][1]).readLines().collect { line -> line.split('\t', -1) as List }
+            def rows = lines.drop(1).collect { values -> [lines[0], values].transpose().collectEntries() }
+            // the simulated ratios per SD of clock A, inside the confidence interval
+            def planted = ['negative binomial': 1.65, 'proportional odds': 2.23, 'above zero': 2.01, 'amount above zero': 1.35, 'Cox': 1.82, 'logistic': 2.23]
+            def clock_a = rows.findAll { row -> row.measure == 'A acceleration' }.collectEntries { row -> [row.model, row] }
+            def curves = path(process.out.survival[0][1]).readLines().drop(1).collect { line -> line.split('\t', -1) as List }
+            assertAll(
+                { assert process.success },
+                { assert clock_a.keySet() == planted.keySet() },
+                { assert planted.every { model, ratio -> (clock_a[model].ci_low as double) < ratio && ratio < (clock_a[model].ci_high as double) } },
+                { assert clock_a.values().every { row -> (row.q as double) < 0.01 } },
+                { assert rows.findAll { row -> row.measure != 'A acceleration' }.every { row -> (row.q as double) > 0.05 } },
+                { assert (clock_a.Cox.p_assumption as double) > 0.05 && clock_a['amount above zero'].n == '143' },
+                // survival curves: three thirds of both clocks, at least five arrays at risk
+                { assert curves.collect { row -> row[0] + row[2] }.unique().size() == 6 && curves.every { row -> (row[7] as int) >= 5 } },
+                { assert snapshot(process.out.outcomes, process.out.survival, process.out.versions).match() }
+            )
+        }
+    }
+
+    test("count, ordinal, conditional, survival and binary phenotypes - stub") {
+
+        tag "fast"
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'biomarkers' ],
+                    file("$moduleTestDir/values.tsv", checkIfExists: true),
+                    file("$moduleTestDir/phenotypes_typed.tsv", checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+}
