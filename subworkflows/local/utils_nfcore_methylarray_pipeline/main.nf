@@ -514,6 +514,7 @@ def toolCitationText(methods) {
         failed ? "probes that failed ${failed.join(' or ')} of arrays" : null,
         'snp' in applied ? snp : null, 'zhou_general_mask' in applied ? "probes in the general mask of Zhou et al. (2017)" : null, 'cross_hybridisation' in applied ? crosshyb : null,
         params.illumina_filter && (params.illumina_flagged_probes || params.illumina_mapping_inaccuracy) ? "probes that Illumina flagged or lists with mapping inaccuracies" : null,
+        params.remove_snp_like ? "autosomal probes whose beta values fall into three groups like the genotypes of a SNP (the rule of MethylToSNP, LaBarre et al. 2019; from 50 arrays on)" : null,
         params.replicate_probe_strategy == 'best' ? "all but one replicate probe of each CpG (the best of Peters et al. 2024, then the one detected in most arrays)" : null,
         params.replicate_probe_strategy == 'legacy' ? "replicate probes that are not the probe of EPIC v1, where the CpG has one that is" : null,
         params.replicate_probe_strategy in ['mean', 'legacy'] ? "replicate probes that Peters et al. (2024) call inferior or that titrate poorly (Zhou et al. 2017), where the CpG has a better replicate" : null,

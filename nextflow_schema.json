@@ -305,6 +305,12 @@
                     "help_text": "By default these probes are annotated and counted, not removed. With this option they are removed, each list as its own step of the attrition table. Without the lists nothing is removed for them.",
                     "fa_icon": "fas fa-filter"
                 },
+                "remove_snp_like": {
+                    "type": "boolean",
+                    "description": "Remove CpGs whose betas fall into three groups like the genotypes of a SNP.",
+                    "help_text": "The rule of MethylToSNP (LaBarre et al. 2019), tested on autosomal probes with at least 50 arrays. By default these CpGs are listed, counted and marked in the association results, not removed.",
+                    "fa_icon": "fas fa-dna"
+                },
                 "exclude_probes": {
                     "type": "string",
                     "format": "file-path",

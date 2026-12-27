@@ -311,7 +311,7 @@ upset_height <- function(plot) if (is.null(plot)) 4 else 2.9 + 0.3 * length(uniq
 step_names <- c(probe_type = "Not a CpG probe (rs, nv, control)", non_cg = "Non-CG (ch) probe", no_position = "No hg38 position", sex_chromosome = "Sex chromosome",
                 detection = "Detection", bead_or_quality_mask = "Beads or quality mask", snp = "SNP", zhou_general_mask = "Zhou general mask",
                 cross_hybridisation = "Cross-hybridisation", illumina_flagged = "Flagged by Illumina", illumina_mapping_inaccuracy = "Illumina mapping inaccuracy",
-                exclusion_list = "Exclusion list", replicate_probe = "Replicate probe", poor_replicate = "Poorer replicate of a CpG", not_epicv1_probe = "Not the EPIC v1 replicate", mismatch_pos = "Manifest position mismatch", zhou_uncorr_titration = "Poor titration (Zhou)")
+                exclusion_list = "Exclusion list", replicate_probe = "Replicate probe", poor_replicate = "Poorer replicate of a CpG", not_epicv1_probe = "Not the EPIC v1 replicate", snp_like = "Looks like a SNP", mismatch_pos = "Manifest position mismatch", zhou_uncorr_titration = "Poor titration (Zhou)")
 step_label <- function(step) ifelse(step %in% names(step_names), unname(step_names[step]), step)
 # Combinations of missing values (missing: names separated by semicolons) as items of sets
 missing_members <- function(table) {
@@ -764,6 +764,28 @@ if (has("_filtered_exclusions\\.tsv\\.gz$")) {
                             "Reasons for removing probes", "Probes", "All reasons of every removed probe.")
         show_plot(upset, 10, upset_height(upset))
     }
+}
+```
+
+```{r snp-like, results = "asis", eval = has("_filtered_snp_like\\.tsv$") && any(grepl("snp_like$", attrition[["step"]]))}
+snp_like <- read(find("_filtered_snp_like\\.tsv$")[1])
+heading("CpGs that look like a SNP")
+cat(sprintf("%s autosomal CpGs have betas in three groups with clear gaps, like the genotypes of a variant that the SNP mask does not hold (rule of MethylToSNP, LaBarre et al. 2019). %s\n\n", big(uniqueN(snp_like[["cpg_id"]])),
+            if ("snp_like" %in% attrition[["step"]]) "They were removed (`--remove_snp_like`)." else "They are in the data: a methylation QTL gives the same picture without a variant under the probe. Look at them before you interpret a hit."))
+if (nrow(snp_like) > 0) {
+    flagged <- unique(snp_like[["cpg_id"]])
+    among <- list()
+    if (has("^clocks_weights\\.tsv$")) among[["CpGs of the clocks"]] <- unique(read(find("^clocks_weights\\.tsv$"))[["cpg"]])
+    if (has("^dnam_scores_weights\\.tsv$")) among[["CpGs of the scores"]] <- unique(read(find("^dnam_scores_weights\\.tsv$"))[["cpg"]])
+    if (length(among) > 0) {
+        print(kable(rbindlist(lapply(names(among), function(set) data.table(Set = set, CpGs = big(length(among[[set]])), `Look like a SNP` = sum(sub("_[TB][CO][0-9]+$", "", among[[set]]) %in% flagged)))),
+                    caption = "SNP-like CpGs in the clocks and scores (hits: column snp_like of the association results)"))
+    }
+    bins <- read(find("_filtered_snp_like_histogram\\.tsv$")[1])
+    names_shown <- merge(unique(bins[, .(probe_id)]), snp_like[, .(probe_id, label = sprintf("%s%s (allele %.2f)", cpg_id, ifelse(is.na(gene) | gene == "", "", paste0(", ", sub(";.*", "", gene))), allele_frequency))], by = "probe_id")
+    bins[, label := names_shown[["label"]][match(probe_id, names_shown[["probe_id"]])]]
+    show_plot(ggplot(bins, aes(bin_start + 0.025, arrays)) + geom_col(fill = "#4c72b0", width = 0.045) + facet_wrap(~ label, ncol = 3) +
+        labs(x = "Beta", y = "Arrays", title = "The SNP-like CpGs with the most common variant", subtitle = "Three separate groups: two copies, one copy and no copy of the methylated allele."), 10, 5)
 }
 ```
 
@@ -1430,6 +1452,9 @@ meqtl_cpg_ids <- if (has("^meqtl_cpgs\\.tsv$")) read(find("^meqtl_cpgs\\.tsv$"))
 model_association <- function(s, label) {
     n <- nrow(s)
     print(kable(direction_summary(s, "delta_beta"), caption = paste0(label, ": CpGs at FDR < 0.05 with higher and lower methylation (binomial test of the balance)")))
+    if ("snp_like" %in% names(s) && s[!is.na(fdr) & fdr < 0.05, .N] > 0) {
+        cat(sprintf("\n\n%d of the %s hits look like a SNP (column snp_like).\n\n", s[!is.na(fdr) & fdr < 0.05 & snp_like %in% TRUE, .N], big(s[!is.na(fdr) & fdr < 0.05, .N])))
+    }
     points <- manhattan_points(s, "t")
     panels <- list()
     if (nrow(points) > 0) {

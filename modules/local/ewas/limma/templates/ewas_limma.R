@@ -395,6 +395,8 @@ row_info <- as.data.frame(rowData(se))
 annotation <- data.table(cpg_id = rownames(se),
                          chr = row_info[["chr"]], pos = row_info[["pos"]], gene = row_info[["gene"]],
                          gene_group = row_info[["gene_group"]], cgi_relation = row_info[["cgi_relation"]])
+# Tested for SNP-like betas in the probe filter (from 50 arrays on)
+if ("snp_like" %in% names(row_info) && !all(is.na(row_info[["snp_like"]]))) annotation[, snp_like := row_info[["snp_like"]]]
 n_per_cpg <- rowSums(!is.na(mvalue))
 mean_beta <- rowMeans(beta, na.rm = TRUE)
 stats <- list()

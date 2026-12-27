@@ -16,6 +16,31 @@
             "nextflow": "26.10.6"
         }
     },
+    "SNP-like CpGs marked": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "test"
+                    },
+                    "test_filtered_snp_like.tsv:md5,3572f8ae7225de87e5946537f8d2141a"
+                ]
+            ],
+            [
+                [
+                    {
+                        "id": "test"
+                    },
+                    "test_filtered_snp_like_histogram.tsv:md5,ce3f5f044fc89d892f698507e13bcabd"
+                ]
+            ]
+        ],
+        "timestamp": "2026-12-27T23:18:19.013698786",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    },
     "every filter rule - stub": {
         "content": [
             {
@@ -62,10 +87,26 @@
                         {
                             "id": "test"
                         },
-                        "test_filtered_attrition_mqc.tsv:md5,986c5fb9964a9894fc041cef6529a49a"
+                        "test_filtered_snp_like.tsv:md5,519601fa0e9b7957b21d51513125de5c"
                     ]
                 ],
                 "5": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test_filtered_snp_like_histogram.tsv:md5,5ebcfea2aa4598072d6dc7bc1fc79b1e"
+                    ]
+                ],
+                "6": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test_filtered_attrition_mqc.tsv:md5,986c5fb9964a9894fc041cef6529a49a"
+                    ]
+                ],
+                "7": [
                     "versions.yml:md5,cf6cdaf1bb24579c6deebabe796fa288"
                 ],
                 "attrition": [
@@ -114,12 +155,28 @@
                         ]
                     ]
                 ],
+                "snp_like": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test_filtered_snp_like.tsv:md5,519601fa0e9b7957b21d51513125de5c"
+                    ]
+                ],
+                "snp_like_histogram": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test_filtered_snp_like_histogram.tsv:md5,5ebcfea2aa4598072d6dc7bc1fc79b1e"
+                    ]
+                ],
                 "versions": [
                     "versions.yml:md5,cf6cdaf1bb24579c6deebabe796fa288"
                 ]
             }
         ],
-        "timestamp": "2026-11-15T11:06:25.660825724",
+        "timestamp": "2026-12-27T23:19:17.854475134",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.6"

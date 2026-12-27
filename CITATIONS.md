@@ -180,6 +180,16 @@ This file is the single reference list for the pipeline. The README, the documen
 
   The pipeline implements the published algorithm; it does not use the ReFACTor scripts.
 
+- [MethylToSNP (CpGs that look like a SNP)](https://doi.org/10.1186/s13072-019-0321-6)
+
+  > LaBarre BA, Goncearenco A, Petrykowska HM, et al. MethylToSNP: identifying SNPs in Illumina DNA methylation array data. Epigenetics Chromatin. 2019;12(1):79.
+
+  The pipeline implements the published rule; it does not use the package.
+
+- [Gap hunting (why CpGs with separate groups are marked, not removed)](https://doi.org/10.1186/s13072-016-0107-z)
+
+  > Andrews SV, Ladd-Acosta C, Feinberg AP, Hansen KD, Fallin MD. "Gap hunting" to characterize clustered probe signals in Illumina methylation array data. Epigenetics Chromatin. 2016;9:56.
+
 - [GoDMC methylation QTLs](https://doi.org/10.1038/s41588-021-00923-x)
 
   > Min JL, Hemani G, Hannon E, et al. Genomic and phenotypic insights from an atlas of genetic effects on DNA methylation. Nat Genet. 2021;53(9):1311-1321.

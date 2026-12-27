@@ -56,7 +56,8 @@ workflow ANALYSIS {
     //
     PROBE_FILTER(ch_route_se, SAMPLE_QC.out.retained, ch_annotation, params.exclude_probes)
     ch_multiqc_files = ch_multiqc_files.mix(PROBE_FILTER.out.multiqc.map { _meta, table -> table })
-    ch_report_files = ch_report_files.mix(PROBE_FILTER.out.attrition.map { _meta, table -> table }, PROBE_FILTER.out.exclusions.map { _meta, table -> table })
+    ch_report_files = ch_report_files.mix(PROBE_FILTER.out.attrition.map { _meta, table -> table }, PROBE_FILTER.out.exclusions.map { _meta, table -> table },
+        PROBE_FILTER.out.snp_like.map { _meta, table -> table }, PROBE_FILTER.out.snp_like_histogram.map { _meta, table -> table })
 
     //
     // SUBWORKFLOW: Blood cell-type composition
