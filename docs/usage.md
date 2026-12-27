@@ -1,6 +1,6 @@
 # bhagesh-h/methylarray: Usage
 
-This page explains the inputs and the main options of each step. Every parameter, with its default and help text, is listed in [nextflow_schema.json](../nextflow_schema.json) and by `nextflow run bhagesh-h/methylarray --help` (add `--show_hidden` for the hidden ones).
+This page explains the inputs and the main options of each step. Every parameter, with its default and help text, is listed in [parameters.md](parameters.md) and by `nextflow run bhagesh-h/methylarray --help` (add `--show_hidden` for the hidden ones).
 
 ## Introduction
 
@@ -48,6 +48,38 @@ S002,/data/idat/207059430159/207059430159_R02C01_Red.idat,/data/idat/20705943015
 Each IDAT file may appear in only one row. The pipeline derives `sentrix_row` (such as `R01`) and `sentrix_col` (such as `C01`) from the array position.
 
 An [example samplesheet](../assets/samplesheet.csv) is provided with the pipeline.
+
+### From a folder of IDAT files
+
+This writes a row for every red file that has a green file, with the barcode and position as the sample name. Replace the names with your own, for example from the sample list of the laboratory.
+
+```bash
+echo "sample,idat_red,idat_grn" > samplesheet.csv
+find /data/idat -name '*_Red.idat*' | sort | while read -r red; do
+    green="${red/_Red.idat/_Grn.idat}"
+    [ -e "$green" ] || { echo "no green file for $red" >&2; continue; }
+    name="$(basename "$red")"
+    echo "${name%%_Red.idat*},$red,$green" >> samplesheet.csv
+done
+```
+
+### From an Illumina SampleSheet.csv
+
+The sample sheet of the array scanner has the columns `Sample_Name`, `Sentrix_ID` and `Sentrix_Position` below a line `[Data]`, and often `Sample_Plate` and `Sample_Well`. With the IDAT files in one folder per BeadChip:
+
+```bash
+awk -F, -v dir=/data/idat -v OFS=, '
+    { gsub(/\r/, "") }
+    /^\[Data\]/ { data = NR; next }
+    data && NR == data + 1 { for (i = 1; i <= NF; i++) column[$i] = i; print "sample,idat_red,idat_grn,plate"; next }
+    data && NF > 1 {
+        array = $column["Sentrix_ID"] "_" $column["Sentrix_Position"]
+        prefix = dir "/" $column["Sentrix_ID"] "/" array
+        print $column["Sample_Name"], prefix "_Red.idat", prefix "_Grn.idat", ("Sample_Plate" in column ? $column["Sample_Plate"] : "")
+    }' SampleSheet.csv > samplesheet.csv
+```
+
+Look at the file before the run: a spreadsheet program may have turned `Sentrix_ID` into a number such as `2.07E+11`. Sample names may only have letters, digits, `.`, `_` and `-`, and every array needs its own name.
 
 ## Phenotype table
 
@@ -443,6 +475,10 @@ smoking,DunedinPACE,lung_function,each
 ```
 
 Names are phenotype columns, clocks, scores (`dnam_smoking`) or cell values (`Gran`, `mdNLR`). `sex` is optional: `all` (default), `men`, `women` or `each`. Only the models in the table are run, with `--mediation_sims` bootstrap samples (default 5000). A mediated effect is causal only if the exposure comes first, then the mediator, then the outcome, and no unmeasured cause links them. Data from one time point cannot show this, so read the result as consistent with mediation, not as proof.
+
+### Genotypes of the SNP probes
+
+The array has about 60 probes that read common SNPs, which the sample QC uses to recognise people. `--snp_associations` also tests them against the clocks (as age acceleration) and scores: the effect per allele in a linear model with sex, reported age and the genetic ancestry components held, for autosomal SNPs with at least 10 carriers of the rarer allele. This is exploratory. The SNPs were chosen to tell people apart and not for their biology, and the studies that found loci for the clocks needed more than 40,000 people (McCartney et al. 2021). A few hundred arrays find only large effects: the column `detectable` gives the smallest effect that a test finds with a power of 80%. No hit is therefore no evidence against genetic effects on a clock.
 
 ### Without reported ages
 

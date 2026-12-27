@@ -1,0 +1,11 @@
+# Making a release
+
+1. Merge every open pull request into `dev`. The version is in `nextflow.config`, `CITATION.cff` and `.nf-core.yml`; change it with `dev/nfdev exec nf-core pipelines bump-version <version>`.
+2. Close the section of the version in `CHANGELOG.md` with the date of the release, and set the same date in `CITATION.cff`.
+3. Copy the description of the README into the RO-Crate: `dev/nfdev lint` writes an updated `ro-crate-metadata.json` in its export folder `NFDEV_OUT_ROOT/tests/lint/<time>/`.
+4. Run the release lint on that folder: `dev/nfdev exec nf-core pipelines lint --release --dir <folder>`.
+5. Open a pull request from `dev` to `main`. CI runs every test with Docker, conda and Singularity.
+6. After the merge, create the GitHub release from `main`. The tag is the version without a prefix, for example `1.1.2`.
+7. Start the next version on `dev` with a new section in `CHANGELOG.md`.
+
+Released versions read their test data from the branch `test-datasets`, so files that a test reads are never changed or deleted there.

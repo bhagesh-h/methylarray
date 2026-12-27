@@ -49,12 +49,16 @@ markdown_extensions:
 nav:
   - Home: index.md
   - Usage: usage.md
+  - Parameters: parameters.md
   - Output: output.md
   - Citations: citations.md
   - Changelog: changelog.md
   - Development:
       - Contributing: contributing.md
       - Developer guide: developer.md
+      - Software versions: development/versions.md
+      - Licences: development/licences.md
+      - Making a release: development/release.md
       - Lint exceptions: development/lint_exceptions.md
 
 validation:
