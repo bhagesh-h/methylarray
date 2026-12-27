@@ -1,0 +1,14 @@
+{
+    "name": "options",
+    "trait": "smoker",
+    "trait_type": "binary",
+    "reference": "no",
+    "transform": "none",
+    "covariates": ["age", "@cells"],
+    "sensitivity": ["no_cells", "cells12"],
+    "stratify_by": "predicted_sex",
+    "dose": "pack_years",
+    "min_n": 20,
+    "skip_dmr": false,
+    "skip_enrichment": false
+}
