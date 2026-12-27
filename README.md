@@ -57,7 +57,7 @@ The pipeline is built for the **Infinium MethylationEPIC v2.0 BeadChip** and han
 
    Probes with manifest position mismatches (Peters et al. 2024 `MismatchPos`) and poorly titrating probes (Zhou) are annotated and counted, never removed. Illumina's flagged and mapping-inaccuracy probes, from user-supplied lists, are counted unless `--illumina_filter` removes them, and `--exclude_probes` removes a list of your own. `--probe_filters` applies only the steps you name. EPIC v2 replicate probes are then averaged per CpG, averaged over the EPIC v1 probes, reduced to the best one or kept apart (`--replicate_probe_strategy`). An attrition table documents each step, and `-profile qi` sets the rules of Qi et al. (2025).
 
-5. Estimate leukocyte fractions with [EpiDISH](https://bioconductor.org/packages/EpiDISH/) (12-type `cent12CT` reference, with the 7-type `centDHSbloodDMC` reference for comparison).
+5. Estimate leukocyte fractions with [EpiDISH](https://bioconductor.org/packages/EpiDISH/) (12-type `cent12CT` reference, with the 7-type `centDHSbloodDMC` reference for comparison); for other tissues, compute reference-free components of the cell composition (ReFACTor).
 6. Compute epigenetic clocks with [dnaMethyAge](https://github.com/yiluyucheng/dnaMethyAge) (Horvath, Hannum, PhenoAge, skin and blood, PC clocks, DNAmTL, epiTOC2 and others) and [DunedinPACE](https://github.com/danbelsky/DunedinPACE), with age acceleration and the probe coverage of every clock.
 7. Compute DNA methylation scores for smoking, alcohol and BMI (McCartney et al. 2018) and IL-6 (Stevenson et al. 2021), with their probe coverage, and optionally published CpG signatures (`--cpg_signatures`) with a test whether their CpGs vary together.
 8. Exploratory analysis:

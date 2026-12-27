@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--ewas_correction` (`bacon` or `none`): the statistics that define the hits of the association models.
 - `--replicate_handling` (`one_per_donor` or `all`): how the arrays of one `replicate_group` enter the analysis.
 - `--replicate_probe_strategy legacy`: a CpG with replicate probes is the mean of those that are the same probe as on EPIC v1, when it has one, for clocks and references made with EPIC v1. The probe annotation has the new column `epicv1_probe`.
+- Reference-free components of the cell composition with the ReFACTor algorithm (Rahmani et al. 2016), for `--tissue other` and with `--refactor` for blood: `cell_composition/refactor_components.tsv`, the model token `@refactor`, `--refactor_components` (default 6) and a table of what the components follow. Before, models of tissues without a reference had no covariate for the cell composition.
 - The enrichment summary and the report record the KEGG release or last update, the date it was retrieved and the number of pathways.
 - Arrays with IDAT files that are damaged, incomplete or from two different arrays get the QC status `FAIL` with the reason, and the run goes on with the others. Before, one such file stopped the run.
 - The report says when a model holds the DNA methylation smoking score (`@smoking`), and how many CpGs of the score are hits.

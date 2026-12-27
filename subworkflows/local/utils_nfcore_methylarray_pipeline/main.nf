@@ -265,7 +265,7 @@ def validateUniqueIdats(samplesheet) {
 // reuse these names, and models may refer to them without a phenotype table.
 //
 def isDerivedCovariate(name) {
-    return name in ['predicted_sex', 'dnam_smoking'] || name ==~ /cc_[A-Za-z0-9_]+/ || name ==~ /ctrlpc[0-9]+/ || name ==~ /ancestry_pc[0-9]+/
+    return name in ['predicted_sex', 'dnam_smoking'] || name ==~ /cc_[A-Za-z0-9_]+/ || name ==~ /ctrlpc[0-9]+/ || name ==~ /ancestry_pc[0-9]+/ || name ==~ /refactor_[0-9]+/
 }
 
 //
@@ -350,7 +350,7 @@ def validateModels(models, samplesheet_rows, phenotype_columns) {
         if (missing) {
             problems << "model '${model.name}' uses columns that are not in the samplesheet, the phenotype table or the derived covariates: ${missing.join(', ')}"
         }
-        // Tokens with a fixed expansion; @cells, @ctrlpcs and @ancestry depend on the data
+        // Tokens with a fixed expansion; @cells, @refactor, @ctrlpcs and @ancestry depend on the data
         def fixed = model.covariates.collectMany { covariate -> tokenExpansion(covariate) }
         if (model.trait in fixed) {
             problems << "model '${model.name}' lists its trait '${model.trait}' as a covariate"
@@ -369,6 +369,9 @@ def validateModels(models, samplesheet_rows, phenotype_columns) {
         }
         if (model.dose && model.dose == model.trait) {
             problems << "model '${model.name}' uses its trait '${model.trait}' as the dose"
+        }
+        if ('@refactor' in model.covariates && params.tissue == 'blood' && !params.refactor) {
+            problems << "model '${model.name}' uses @refactor, which needs --refactor when --tissue is blood"
         }
         if (model.sensitivity && params.tissue != 'blood') {
             problems << "model '${model.name}' has sensitivity fits, which need the blood cell fractions (--tissue blood)"
@@ -517,6 +520,7 @@ def toolCitationText(methods) {
         params.exclude_probes ? "probes of the list ${params.exclude_probes.tokenize('/').last()}" : null ].findAll { item -> item }
     def probe_filter = "Probes were annotated with the extended EPIC v2 manifest (Peters et al. 2024) and the InfiniumAnnotation masks (Zhou et al. 2017). The following were removed: ${removed.join('; ')}.${params.replicate_probe_strategy in ['mean', 'legacy'] ? ' The other replicate probes were averaged per CpG.' : ''} Association tests use M-values."
     def cells = params.tissue == 'blood' ? "Leukocyte fractions were estimated with EpiDISH robust partial correlations (Teschendorff et al. 2017) using the 12-cell-type reference of Luo et al. (2023)." : ''
+    def reference_free = params.tissue != 'blood' || params.refactor ? "Up to ${params.refactor_components} reference-free components of the cell composition were estimated with the ReFACTor algorithm (Rahmani et al. 2016) from the 500 autosomal CpGs that a low-rank approximation of the data reproduces best, after removing predicted sex and the control-probe principal components." : ''
     def clocks = params.skip_clocks ? '' : "Epigenetic clocks were computed with dnaMethyAge (Wang et al. 2024)${params.clocks.tokenize(',').contains('DunedinPACE') ? ' and DunedinPACE (Belsky et al. 2022)' : ''} on the detection-masked beta values after the probe filter, averaged per CpG; values that failed detection were set to the CpG mean over the other arrays, and clock CpGs that were removed or not measured took the reference means of dnaMethyAge."
     def exploration = "Technical variation was summarised with principal components of the control-probe intensities (Lehne et al. 2015), and the principal components of the most variable CpGs were tested for association with technical and biological variables${params.n_pcs == 'auto' ? ', their number estimated by random matrix theory (isva, Teschendorff et al. 2011)' : ''}."
     def ewas = params.models ? "Each association model was fitted at every CpG with limma (Ritchie et al. 2015) on M-values with eBayes moderation (trend and robust), effect sizes were taken from the same model on beta values, and test statistics were corrected for bias and inflation with bacon (van Iterson et al. 2017). ${params.ewas_correction == 'bacon' ? 'Hits, regions and enrichment are based on the corrected statistics.' : 'Hits, regions and enrichment are based on the uncorrected statistics.'} CpGs were reported at FDR < 0.05 and at P < ${params.p_epigenome_wide} (Mansell et al. 2019); across several models, this threshold was divided by the effective number of independent tests, estimated from the correlation of the model statistics (Galwey 2009).${(params.ewas_outlier_iqr as double) > 0 ? ' M-values further than ' + params.ewas_outlier_iqr + ' interquartile ranges from the quartiles of their CpG were set to missing.' : ''}${params.ewas_cells == 'idol' ? ' The cell fractions of the models were the six IDOL cell types.' : ''}" : ''
@@ -532,7 +536,7 @@ def toolCitationText(methods) {
     // One point per step, so that the methods read as a list rather than one long paragraph
     def steps = [
         'Preprocessing': methods.collect { method -> (methods.size() > 1 ? "${method}: " : '') + preprocessing[method] }.join(' '), 'Comparison of the preprocessing methods': comparison, 'Sample quality control': sample_qc, 'Probe filtering': probe_filter,
-        'Cell composition': cells, 'Epigenetic clocks': clocks, 'DNA methylation scores': scores, 'CpG signatures': signatures, 'Clocks, scores and phenotypes': clock_tests, 'Exploration': exploration,
+        'Cell composition': [ cells, reference_free ].findAll { text -> text }.join(' '), 'Epigenetic clocks': clocks, 'DNA methylation scores': scores, 'CpG signatures': signatures, 'Clocks, scores and phenotypes': clock_tests, 'Exploration': exploration,
         'Association models': ewas, 'Cell-type-specific associations': cell_ewas, 'Regions': dmr, 'Enrichment': enrichment, 'Purified cell types': cell_types,
         'Reporting': "Results were summarised with MultiQC (Ewels et al. 2016) and a Quarto report."
     ].findAll { _name, text -> text }
@@ -569,6 +573,7 @@ def toolBibliographyText(methods) {
         zhou2017: referenceHtml('Zhou, W., Laird, P. W., & Shen, H.', 2017, 'Comprehensive characterization, annotation and innovative use of Infinium DNA methylation BeadChip probes', 'Nucleic Acids Research, 45(4), e22', '10.1093/nar/gkw967'),
         epidish: referenceHtml('Teschendorff, A. E., Breeze, C. E., Zheng, S. C., & Beck, S.', 2017, 'A comparison of reference-based algorithms for correcting cell-type heterogeneity in Epigenome-Wide Association Studies', 'BMC Bioinformatics, 18, 105', '10.1186/s12859-017-1511-5'),
         luo2023: referenceHtml('Luo, Q., Dwaraka, V. B., Chen, Q., et al.', 2023, 'A meta-analysis of immune-cell fractions at high resolution reveals novel associations with common phenotypes and health outcomes', 'Genome Medicine, 15, 59', '10.1186/s13073-023-01211-5'),
+        refactor: referenceHtml('Rahmani, E., Zaitlen, N., Baran, Y., et al.', 2016, 'Sparse PCA corrects for cell type heterogeneity in epigenome-wide association studies', 'Nature Methods, 13(5), 443-445', '10.1038/nmeth.3809'),
         dnamethyage: referenceHtml('Wang, Y., Grant, O. A., Zhai, X., McDonald-Maier, K. D., & Schalkwyk, L. C.', 2024, 'Insights into ageing rates comparison across tissues from recalibrating cerebellum DNA methylation clock', 'GeroScience, 46, 39-56', '10.1007/s11357-023-00871-w'),
         dunedinpace: referenceHtml('Belsky, D. W., Caspi, A., Corcoran, D. L., et al.', 2022, 'DunedinPACE, a DNA methylation biomarker of the pace of aging', 'eLife, 11, e73420', '10.7554/eLife.73420'),
         lehne2015: referenceHtml('Lehne, B., Drong, A. W., Loh, M., et al.', 2015, 'A coherent approach for analysis of the Illumina HumanMethylation450 BeadChip improves data quality and performance in epigenome-wide association studies', 'Genome Biology, 16, 37', '10.1186/s13059-015-0600-x'),
@@ -597,7 +602,7 @@ def toolBibliographyText(methods) {
     ]
     def comparison_keys = params.preprocessing == 'parallel' ? ['bland1986', 'shrout1979'] : []
     def qc_keys = params.skip_ewastools ? [] : ['ewastools']
-    def cell_keys = params.tissue == 'blood' ? ['epidish', 'luo2023'] : []
+    def cell_keys = (params.tissue == 'blood' ? ['epidish', 'luo2023'] : []) + (params.tissue != 'blood' || params.refactor ? ['refactor'] : [])
     def clock_keys = params.skip_clocks ? [] : ['dnamethyage'] + (params.clocks.tokenize(',').contains('DunedinPACE') ? ['dunedinpace'] : [])
     def exploration_keys = (params.skip_dnam_scores ? [] : ['mccartney2018', 'stevenson2021']) + ['lehne2015'] + (params.n_pcs == 'auto' ? ['rmt'] : [])
     def ewas_keys = params.models ? ['limma', 'bacon', 'mansell2019', 'galwey2009'] + (params.tissue == 'blood' && !params.skip_cell_ewas ? ['celldmc'] : []) + (params.skip_dmr ? [] : ['dmrcate', 'dmrff']) + (params.skip_enrichment ? [] : ['missmethyl']) : []

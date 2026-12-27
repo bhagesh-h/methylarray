@@ -1,0 +1,111 @@
+name: refactor_components
+description: Reference-free components of the cell composition with the ReFACTor algorithm (Rahmani et al. 2016), covariates of the association models of tissues without a cell-type reference
+keywords:
+  - dna methylation
+  - methylation array
+  - cell composition
+  - reference-free
+  - principal component analysis
+tools:
+  - refactor:
+      description: "ReFACTor: sparse principal component analysis for cell-type heterogeneity in epigenome-wide association studies (the published algorithm, implemented in this module; the scripts of the authors are not used)"
+      homepage: https://doi.org/10.1038/nmeth.3809
+      documentation: https://doi.org/10.1038/nmeth.3809
+      doi: 10.1038/nmeth.3809
+      licence: ["MIT"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with the preprocessing method as id
+          e.g. [ id:'minfi' ]
+    - se:
+        type: directory
+        description: Filtered SummarizedExperiment with the assay beta and the rowData column chr, one row per CpG
+    - samples:
+        type: file
+        description: Sample table with 'sample', 'reported_age', 'batch' and 'plate' columns
+        pattern: "*.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+    - sample_qc:
+        type: file
+        description: Sample QC table with a 'predicted_sex_<method>' column
+        pattern: "*.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+    - ctrl_pcs:
+        type: file
+        description: Control-probe principal components (columns ctrl_PC1..k; may have only the column 'sample')
+        pattern: "*.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+    - cell_fractions:
+        type: file
+        description: Estimated cell fractions, to compare with the components; [] without them
+        pattern: "*.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+output:
+  components:
+    - - meta:
+          type: map
+          description: Groovy Map with the preprocessing method as id
+      - "${prefix}_components.tsv":
+          type: file
+          description: Components per array (refactor_1..k)
+          pattern: "*_components.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  covariates:
+    - - meta:
+          type: map
+          description: Groovy Map with the preprocessing method as id
+      - "${prefix}_covariates.tsv":
+          type: file
+          description: The cell fractions of the input, when given, with the components
+          pattern: "*_covariates.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  sites:
+    - - meta:
+          type: map
+          description: Groovy Map with the preprocessing method as id
+      - "${prefix}_sites.tsv":
+          type: file
+          description: The selected CpGs with the share of their variance explained by the first components
+          pattern: "*_sites.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  associations:
+    - - meta:
+          type: map
+          description: Groovy Map with the preprocessing method as id
+      - "${prefix}_associations.tsv":
+          type: file
+          description: Components against age, batch, plate, predicted sex and the cell lineages
+          pattern: "*_associations.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  summary:
+    - - meta:
+          type: map
+          description: Groovy Map with the preprocessing method as id
+      - "${prefix}_summary.tsv":
+          type: file
+          description: Numbers of arrays, CpGs and components, the effects removed and the variance explained
+          pattern: "*_summary.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software versions
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"

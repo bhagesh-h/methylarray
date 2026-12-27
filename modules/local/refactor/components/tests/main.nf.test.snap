@@ -1,0 +1,135 @@
+{
+    "components follow the cell fractions": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "minfi"
+                    },
+                    "refactor_components.tsv:md5,02e5afd9dced241fb73d78ff4abaf6d7"
+                ]
+            ],
+            [
+                [
+                    {
+                        "id": "minfi"
+                    },
+                    "refactor_sites.tsv:md5,f346b144b67517a2893c12ee3821976e"
+                ]
+            ],
+            [
+                [
+                    {
+                        "id": "minfi"
+                    },
+                    "refactor_summary.tsv:md5,75e924484ec4afddde80ddd0598813d4"
+                ]
+            ],
+            [
+                "versions.yml:md5,40557c10e8ece777809f00f72974b5c4"
+            ]
+        ],
+        "timestamp": "2026-12-27T23:06:25.740214905",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    },
+    "components - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "minfi"
+                        },
+                        "refactor_components.tsv:md5,9ea8d4ba0ac7d7fccb60fa0f7c9a7870"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "minfi"
+                        },
+                        "refactor_covariates.tsv:md5,9ea8d4ba0ac7d7fccb60fa0f7c9a7870"
+                    ]
+                ],
+                "2": [
+                    [
+                        {
+                            "id": "minfi"
+                        },
+                        "refactor_sites.tsv:md5,9494257c96de48389550af0b614f6eab"
+                    ]
+                ],
+                "3": [
+                    [
+                        {
+                            "id": "minfi"
+                        },
+                        "refactor_associations.tsv:md5,d74235afb6e1fa128a2cf8e20bc22466"
+                    ]
+                ],
+                "4": [
+                    [
+                        {
+                            "id": "minfi"
+                        },
+                        "refactor_summary.tsv:md5,b9f69004490c31ec97731e45592a03a1"
+                    ]
+                ],
+                "5": [
+                    "versions.yml:md5,3e0272d8e5f59f0ac3df22723a985b26"
+                ],
+                "associations": [
+                    [
+                        {
+                            "id": "minfi"
+                        },
+                        "refactor_associations.tsv:md5,d74235afb6e1fa128a2cf8e20bc22466"
+                    ]
+                ],
+                "components": [
+                    [
+                        {
+                            "id": "minfi"
+                        },
+                        "refactor_components.tsv:md5,9ea8d4ba0ac7d7fccb60fa0f7c9a7870"
+                    ]
+                ],
+                "covariates": [
+                    [
+                        {
+                            "id": "minfi"
+                        },
+                        "refactor_covariates.tsv:md5,9ea8d4ba0ac7d7fccb60fa0f7c9a7870"
+                    ]
+                ],
+                "sites": [
+                    [
+                        {
+                            "id": "minfi"
+                        },
+                        "refactor_sites.tsv:md5,9494257c96de48389550af0b614f6eab"
+                    ]
+                ],
+                "summary": [
+                    [
+                        {
+                            "id": "minfi"
+                        },
+                        "refactor_summary.tsv:md5,b9f69004490c31ec97731e45592a03a1"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,3e0272d8e5f59f0ac3df22723a985b26"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-27T23:06:37.215262934",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    }
+}

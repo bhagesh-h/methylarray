@@ -117,8 +117,10 @@ Columns can come from the samplesheet, the phenotype table or the covariates the
 | `dnam_smoking`   | DNA methylation smoking score (McCartney et al. 2018)                                                 |
 | `cc_<lineage>`   | Estimated fraction of one cell lineage: `cc_B`, `cc_CD4T`, `cc_CD8T`, `cc_NK`, `cc_Mono` or `cc_Gran` |
 | `ctrlpc<k>`      | Principal component `k` of the control-probe intensities                                              |
+| `refactor_<k>` | Reference-free component `k` of the cell composition |
 | `ancestry_pc<k>` | Genetic ancestry component `k` from the SNP probes                                                    |
 | `@cells`         | `cc_CD4T`, `cc_CD8T`, `cc_B`, `cc_NK` and `cc_Mono` (granulocytes are the reference)                  |
+| `@refactor` | The reference-free components of the cell composition (`--refactor_components`) |
 | `@ctrlpcs`       | The kept control-probe principal components (`--n_ctrl_pcs`)                                          |
 | `@ancestry`      | The genetic ancestry components (`--n_ancestry_pcs`)                                                  |
 | `@technical`     | `plate` and `sentrix_row`                                                                             |
@@ -342,6 +344,24 @@ Differences that remain:
 ## Cell composition
 
 With `--tissue blood` (default), leukocyte fractions are estimated with EpiDISH (robust partial correlations) from the filtered, CpG-level beta values without masking. The main reference is `cent12CT` (12 cell types, Luo et al. 2023); `centDHSbloodDMC` (7 types) is reported for comparison. As a cross-check with a different reference and method, the six cell types of the IDOL reference of FlowSorted.Blood.EPIC (Salas et al. 2018; 450 IDOL-optimised CpGs, staged from `--idol_reference` at a fixed commit) are estimated with Houseman's constrained projection and compared with the cent12CT lineages (`--skip_idol` turns this off). Reference CpGs are matched through their EPIC v1 and 450K IDs as well as the CpG ID, because some CpGs have new names on EPIC v2. The run stops if less than `--min_reference_coverage` (default 90%) of a reference's CpGs are present. Use `--tissue other` for tissues without a blood reference.
+
+### Without a reference of the cell types
+
+Most tissues have no methylation reference of their cell types. With `--tissue other` the pipeline therefore computes reference-free components of the cell composition with the ReFACTor algorithm (Rahmani et al. 2016): a principal component analysis of the 500 CpGs that follow the main axes of variation best. Predicted sex and the control-probe components are removed first, so that the components do not follow the batches. Models take them as covariates with `@refactor`:
+
+```yaml
+- name: exposure
+  trait: exposure
+  trait_type: binary
+  reference: "no"
+  covariates: [age, "@sex", "@refactor"]
+```
+
+- The components are not cell fractions and have no cell-type name. `refactor_associations.tsv` shows what they follow (age, batch, plate and, in blood, the estimated fractions).
+- The trait is not used to compute them. If the trait itself changes the main axes of variation, holding them can hide its associations; the design check of the model flags a component that follows the trait. Compare with a model without them.
+- `--refactor_components` (default 6, the value of the authors for blood) sets their number, at most one per ten arrays. Fewer than ten arrays give none.
+- In a comparison of five methods, ReFACTor, ISVA and SmartSVA had the best balance of power and accuracy (Brägelmann and Lorenzo Bermejo 2019); two other comparisons recommend surrogate variable analysis (McGregor et al. 2016, Kaushal et al. 2017), which depends on the trait and would have to be computed for every model. No method removes all false positives.
+- With `--refactor` they are computed for blood as well, for example to look for variation that the blood reference misses. `@cells` stays the first choice there.
 
 ## Epigenetic clocks
 

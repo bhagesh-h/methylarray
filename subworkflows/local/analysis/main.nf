@@ -15,6 +15,7 @@ include { DMR                  } from '../dmr'
 include { ENRICHMENT           } from '../enrichment'
 include { EXPORT_GEO           } from '../../../modules/local/export/geo'
 include { ANCESTRY_PCS         } from '../../../modules/local/ancestry/pcs'
+include { REFACTOR_COMPONENTS  } from '../../../modules/local/refactor/components'
 include { BIOMARKERS_ASSOCIATE } from '../../../modules/local/biomarkers/associate'
 include { BIOMARKERS_OUTCOMES  } from '../../../modules/local/biomarkers/outcomes'
 include { BIOMARKERS_MEDIATION } from '../../../modules/local/biomarkers/mediation'
@@ -120,6 +121,25 @@ workflow ANALYSIS {
         EXPLORATION.out.scores.map { _meta, f -> f }, EXPLORATION.out.outliers.map { _meta, f -> f }, EXPLORATION.out.variance_partition)
 
     //
+    // MODULE: Reference-free components of the cell composition (ReFACTor), for tissues without a
+    // cell-type reference, or on request. The models read them with the cell fractions
+    //
+    def ch_cell_covariates = ch_cell_fractions
+    if (params.tissue != 'blood' || params.refactor) {
+        REFACTOR_COMPONENTS(
+            PROBE_FILTER.out.se
+                .combine(sampleTable(ch_arrays, false))
+                .combine(SAMPLE_QC.out.qc.map { _meta, qc -> qc })
+                .combine(EXPLORATION.out.ctrl_pcs.map { _meta, pcs -> pcs })
+                .combine(ch_cell_fractions.map { f -> [ f ] })
+                .map { meta, se, samples, qc, ctrl_pcs, cells -> [ meta, se, samples, qc, ctrl_pcs, cells ] }
+        )
+        ch_cell_covariates = REFACTOR_COMPONENTS.out.covariates.map { _meta, f -> f }
+        ch_report_files = ch_report_files.mix(REFACTOR_COMPONENTS.out.components.map { _meta, f -> f }, REFACTOR_COMPONENTS.out.associations.map { _meta, f -> f },
+            REFACTOR_COMPONENTS.out.summary.map { _meta, f -> f })
+    }
+
+    //
     // MODULE: Genetic ancestry PCs from the SNP CpGs and rs probes (EpiAnceR+ approach)
     //
     def ch_ancestry_pcs = channel.value([])
@@ -184,7 +204,7 @@ workflow ANALYSIS {
     //
     // SUBWORKFLOW: Epigenome-wide association, one model per entry of --models
     //
-    EWAS(ch_models, ch_arrays, PROBE_FILTER.out.se, SAMPLE_QC.out.qc, ch_phenotypes, ch_cell_fractions,
+    EWAS(ch_models, ch_arrays, PROBE_FILTER.out.se, SAMPLE_QC.out.qc, ch_phenotypes, ch_cell_covariates,
         EXPLORATION.out.ctrl_pcs.map { _meta, ctrl_pcs -> ctrl_pcs }, ch_ancestry_pcs, ch_dnam_scores, ch_meqtl_cpgs)
     ch_multiqc_files = ch_multiqc_files.mix(EWAS.out.multiqc)
     ch_report_files = ch_report_files.mix(EWAS.out.summary, EWAS.out.stats.map { _meta, f -> f }, EWAS.out.top.map { _meta, f -> f },

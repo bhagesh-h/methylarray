@@ -15,7 +15,7 @@ workflow EWAS {
     ch_se             // channel: [ meta, filtered SummarizedExperiment, one row per CpG ]
     ch_sample_qc      // channel: [ meta, sample QC table ]
     ch_phenotypes     // channel: phenotype table, or []
-    ch_cell_fractions // channel: cell fraction table, or []
+    ch_cell_fractions // channel: cell fractions, with the reference-free components when computed, or []
     ch_ctrl_pcs       // channel: control-probe PCs table
     ch_ancestry_pcs   // channel: ancestry PCs table, or []
     ch_dnam_scores    // channel: DNA methylation scores table, or []

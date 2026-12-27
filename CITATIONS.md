@@ -174,6 +174,12 @@ This file is the single reference list for the pipeline. The README, the documen
 
   The pipeline implements the published method; it does not use the EpiAnceR scripts.
 
+- [ReFACTor (reference-free components of the cell composition)](https://doi.org/10.1038/nmeth.3809)
+
+  > Rahmani E, Zaitlen N, Baran Y, et al. Sparse PCA corrects for cell type heterogeneity in epigenome-wide association studies. Nat Methods. 2016;13(5):443-445.
+
+  The pipeline implements the published algorithm; it does not use the ReFACTor scripts.
+
 - [GoDMC methylation QTLs](https://doi.org/10.1038/s41588-021-00923-x)
 
   > Min JL, Hemani G, Hannon E, et al. Genomic and phenotypic insights from an atlas of genetic effects on DNA methylation. Nat Genet. 2021;53(9):1311-1321.

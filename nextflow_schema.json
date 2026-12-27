@@ -346,8 +346,23 @@
                     "default": "blood",
                     "enum": ["blood", "other"],
                     "description": "Tissue of the samples.",
-                    "help_text": "`blood`: estimate leukocyte fractions with EpiDISH (12-type reference cent12CT, and the 7-type centDHSbloodDMC for comparison). `other`: skip reference-based deconvolution.",
+                    "help_text": "`blood`: estimate leukocyte fractions with EpiDISH (12-type reference cent12CT, and the 7-type centDHSbloodDMC for comparison). `other`: skip reference-based deconvolution and compute reference-free components (ReFACTor) instead.",
                     "fa_icon": "fas fa-vial"
+                },
+                "refactor": {
+                    "type": "boolean",
+                    "description": "Compute the reference-free components of the cell composition for blood too.",
+                    "help_text": "With `--tissue other` they are always computed. Models use them with the covariate token `@refactor`. For blood, the cell fractions (`@cells`) are the better choice: they have a cell-type name and a reference.",
+                    "fa_icon": "fas fa-shapes"
+                },
+                "refactor_components": {
+                    "type": "integer",
+                    "default": 6,
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "Reference-free components of the cell composition (ReFACTor).",
+                    "help_text": "The number of cell types to assume; 6 is the value of Rahmani et al. 2016 for blood. At most one component per ten arrays is computed.",
+                    "fa_icon": "fas fa-layer-group"
                 },
                 "min_reference_coverage": {
                     "type": "number",

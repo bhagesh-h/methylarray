@@ -1,0 +1,117 @@
+nextflow_process {
+
+    name "Test Process REFACTOR_COMPONENTS"
+    script "../main.nf"
+    process "REFACTOR_COMPONENTS"
+
+    def testData = new TestData("refactor/components")
+    config "./nextflow.config"
+
+    tag "modules"
+    tag "modules_local"
+    tag "refactor"
+    tag "refactor/components"
+
+    // Simulated data (make_fixture.R): 60 mixtures of four cell types. 300 CpGs (cg00000001 to
+    // cg00000300) differ between the cell types, 500 follow the plate and 20 follow sex. Four
+    // fractions that sum to one have three axes of variation, the number of components here
+
+    test("components follow the cell fractions") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'minfi' ],
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/ctrl_pcs.tsv", checkIfExists: true),
+                    file("$testData/cell_fractions.tsv", checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            def read = { channel -> def t = path(channel[0][1]).readLines().collect { line -> line.split('\t', -1) as List }
+                t.drop(1).collect { values -> [t[0], values].transpose().collectEntries() } }
+            def assoc = read(process.out.associations)
+            def together = assoc.findAll { row -> row.component == 'all' }.collectEntries { row -> [row.variable, row.r_squared as double] }
+            def summary = read(process.out.summary).collectEntries { row -> [row.metric, row.value] }
+            def sites = read(process.out.sites).collect { row -> row.cpg_id.substring(2) as int }
+            assertAll(
+                { assert process.success },
+                { assert read(process.out.components).size() == 60 && read(process.out.components)[0].keySet() as List == ['sample', 'refactor_1', 'refactor_2', 'refactor_3'] },
+                // together they give the fraction of every cell type
+                { assert ['A', 'B', 'C', 'D'].every { type -> together["lineage_${type}".toString()] > 0.9 } },
+                // the CpGs of the cell types were selected, not those of the plate
+                { assert sites.size() == 200 && sites.count { i -> i <= 300 } > 180 },
+                { assert assoc.findAll { row -> row.variable == 'plate' }.every { row -> (row.r_squared as double) < 0.2 } },
+                { assert summary.removed_effects == 'predicted sex and 2 control-probe PCs' && summary.components == '3' },
+                // the table of the models has the fractions and the components
+                { assert read(process.out.covariates)[0].keySet().containsAll(['lineage_A', 'refactor_3']) },
+                { assert snapshot(process.out.components, process.out.sites, process.out.summary, process.out.versions).match() }
+            )
+        }
+    }
+
+    test("few arrays, no cell fractions") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'minfi' ],
+                    file("$testData/test_se_small", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/ctrl_pcs.tsv", checkIfExists: true),
+                    []
+                ]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert path(process.out.covariates[0][1]).readLines() == ['sample', 'S01', 'S02', 'S03', 'S04', 'S05'] },
+                { assert path(process.out.summary[0][1]).text.contains('at least 10 arrays') }
+            )
+        }
+    }
+
+    test("components - stub") {
+
+        tag "fast"
+
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'minfi' ],
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/ctrl_pcs.tsv", checkIfExists: true),
+                    []
+                ]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+}

@@ -123,6 +123,13 @@ Only with `--tissue blood` (default).
 - `cell_composition/cell_fractions_reference_coverage.tsv`: for each reference, the number of reference CpGs, the ones left out by reason (`sex_chromosome`: left out on purpose, also when the data keep chrX and chrY, because X inactivation can mimic a cell-type signal; `not_on_array`: not measured by EPIC v2; `removed_by_filter`: removed by the probe filter), the CpGs found and how many of them only through their EPIC v1 or 450K ID, the coverage of the autosomal reference CpGs, the missing values set to the CpG median, and the status (`ok`, or `warn` below 98%; the run stops below `--min_reference_coverage`, except for IDOL, which is then skipped with the status `fail: skipped`).
 - `cell_composition/cell_fractions_idol_agreement.tsv`: each cent12CT lineage against the matching IDOL cell type: Spearman rho and mean difference (lineage minus IDOL). Granulocytes include eosinophils and basophils, IDOL neutrophils do not.
 
+Reference-free components (with `--tissue other`, or `--refactor`):
+
+- `cell_composition/refactor_components.tsv`: the ReFACTor components per array, used by models with `@refactor`. Only the `sample` column with fewer than ten arrays.
+- `cell_composition/refactor_associations.tsv`: each component against age, batch, plate, predicted sex and the cell lineages (linear regression: R-squared, adjusted R-squared and P). The rows with component `all` give the share of a numeric variable that all components explain together.
+- `cell_composition/refactor_sites.tsv`: the CpGs the components come from, with the share of their variance that the first components of the whole data explain.
+- `cell_composition/refactor_summary.tsv`: the arrays, CpGs and components, the effects removed before, and the share of variance on the components.
+
 ### Methylation QTLs
 
 - `meqtl/meqtl_cpgs.tsv` (with `--meqtl`): the EPIC v2 CpGs with a cis-meQTL in the supplied table: the name in the table, the number of SNPs, and the strongest SNP with its P and effect.

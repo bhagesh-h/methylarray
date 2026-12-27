@@ -31,7 +31,8 @@
 # Token expansion: @cells = cc_CD4T, cc_CD8T, cc_B, cc_NK, cc_Mono (granulocytes
 # as reference); @ctrlpcs = the kept control-probe PCs (ctrlpc1..k); @technical =
 # plate, sentrix_row; @sex = predicted_sex; @smoking = dnam_smoking (McCartney et al. 2018);
-# @ancestry = the genetic ancestry PCs (ancestry_pc1..k, --n_ancestry_pcs).
+# @ancestry = the genetic ancestry PCs (ancestry_pc1..k, --n_ancestry_pcs);
+# @refactor = the reference-free cell composition components (refactor_1..k).
 #
 
 prefix <- "${prefix}"
@@ -110,6 +111,8 @@ if (nzchar(cells_file)) {
     join(setnames(cells[, c("sample", lineages), with = FALSE], lineages, sub("^lineage_", "cc_", lineages)))
     cent12 <- grep("^cent12_", names(cells), value = TRUE)
     if (length(cent12) > 0) join(cells[, c("sample", cent12), with = FALSE])
+    components <- grep("^refactor_[0-9]+\$", names(cells), value = TRUE)
+    if (length(components) > 0) join(cells[, c("sample", components), with = FALSE])
 }
 if (nzchar(ctrl_file)) {
     ctrl <- read_table(ctrl_file)
@@ -128,7 +131,12 @@ expand <- function(covariate) {
     switch(covariate,
         "@cells" = {
             cols <- c("cc_CD4T", "cc_CD8T", "cc_B", "cc_NK", "cc_Mono")
-            if (!all(cols %in% names(covariates))) stop("Model '", model[["name"]], "' uses @cells, but no cell fractions are available (--tissue other)")
+            if (!all(cols %in% names(covariates))) stop("Model '", model[["name"]], "' uses @cells, but no cell fractions are available (--tissue other; @refactor gives reference-free components)")
+            cols
+        },
+        "@refactor" = {
+            cols <- grep("^refactor_[0-9]+\$", names(covariates), value = TRUE)
+            if (length(cols) == 0) stop("Model '", model[["name"]], "' uses @refactor, but there are no reference-free components (they need at least 10 arrays, and --refactor for blood)")
             cols
         },
         "@ctrlpcs" = {
@@ -273,7 +281,7 @@ if (length(term_columns) > 1) {
 # covariate is tested against the trait; methylation-derived axes (cell
 # fractions, control-probe and ancestry PCs, DNA methylation scores and other
 # PC-like columns) are flagged at P < 0.001.
-derived <- function(column) grepl("^(cc_|ctrlpc[0-9]|ancestry_pc[0-9]|dnam_|PC[0-9]|pc[0-9])", column)
+derived <- function(column) grepl("^(cc_|refactor_[0-9]|ctrlpc[0-9]|ancestry_pc[0-9]|dnam_|PC[0-9]|pc[0-9])", column)
 trait_checks <- rbindlist(lapply(used_covariates, function(column) {
     values <- data[[column]]
     if (!is.numeric(values)) return(NULL)
@@ -292,7 +300,7 @@ flagged <- design_check[!is.na(flag) & nzchar(flag)]
 # and Kirmani et al. 2025): by trait group for a binary or categorical trait,
 # overall for a continuous one. Aggregates only; any count from 1 to 4 is shown
 # as "<5", as are means of fewer than 5 arrays.
-describe_columns <- c(if (model[["trait_type"]] == "continuous") trait, used_covariates[!grepl("^(ctrlpc|ancestry_pc|PC|pc)[0-9]", used_covariates)])
+describe_columns <- c(if (model[["trait_type"]] == "continuous") trait, used_covariates[!grepl("^(ctrlpc|ancestry_pc|refactor_|PC|pc)[0-9]", used_covariates)])
 group <- if (model[["trait_type"]] == "continuous") rep("All arrays", n) else as.character(data[[trait]])
 group_levels <- if (model[["trait_type"]] == "continuous") "All arrays" else levels(data[[trait]])
 count_text <- function(k, total) if (k == 0) "0" else if (k < 5) "<5" else sprintf("%d (%.1f%%)", k, 100 * k / total)

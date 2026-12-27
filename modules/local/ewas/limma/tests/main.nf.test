@@ -211,6 +211,38 @@ nextflow_process {
         }
     }
 
+    test("@refactor in a tissue without cell fractions") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'score_refactor' ],
+                    file("$testData/model_refactor.json", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/phenotypes.tsv", checkIfExists: true),
+                    file("$testData/refactor_covariates.tsv", checkIfExists: true),
+                    [],
+                    [],
+                    []
+                ]
+                """
+            }
+        }
+
+        then {
+            def summary = new groovy.json.JsonSlurper().parse(path(process.out.summary[0][1]).toFile())
+            assertAll(
+                { assert process.success },
+                { assert summary.covariates == ['age', 'refactor_1', 'refactor_2'] && summary.status == 'tested' && summary.cells.status == 'not run: no cell fractions' }
+            )
+        }
+    }
+
     test("bacon P value of a very strong positive association") {
 
         tag "fast"

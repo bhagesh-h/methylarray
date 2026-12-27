@@ -794,6 +794,27 @@ if (has("^cell_fractions_idol_agreement\\.tsv$") && any(startsWith(names(cells),
 }
 ```
 
+```{r refactor, results = "asis", fig.width = 8, fig.height = 4.5, eval = has("^refactor_summary\\.tsv$")}
+if (!has("^cell_fractions\\.tsv$")) part("Cell composition")
+heading("Reference-free components")
+rf_summary <- read(find("^refactor_summary\\.tsv$"))
+rf <- setNames(as.character(rf_summary[["value"]]), rf_summary[["metric"]])
+if ("note" %in% names(rf)) {
+    cat(rf[["note"]], "\n\n")
+} else {
+    cat(sprintf("%s components of the cell composition that need no reference (ReFACTor), from the %s CpGs that follow the main axes of variation best. Effects removed first: %s. They are not cell fractions; models hold them with `@refactor`.\n\n",
+                rf[["components"]], rf[["cpgs_selected"]], rf[["removed_effects"]]))
+    rf_assoc <- read(find("^refactor_associations\\.tsv$"))
+    if (nrow(rf_assoc) > 0) {
+        rf_assoc[, variable := sub("^lineage_", "", variable)]
+        rf_assoc[, component := factor(sub("refactor_", "", component), levels = c(seq_len(20), "all"))]
+        show_plot(ggplot(rf_assoc, aes(component, variable, fill = pmax(adj_r_squared, 0))) + geom_tile(colour = "white") +
+            geom_text(aes(label = sprintf("%.2f", pmax(adj_r_squared, 0))), size = 2.8) + scale_fill_gradient(low = "white", high = "#c44e52", limits = c(0, 1)) +
+            labs(x = "Component (all: together)", y = NULL, fill = "Adjusted\nR-squared", title = "What the reference-free components follow", subtitle = "Batch and plate should explain little."))
+    }
+}
+```
+
 ```{r clocks, results = "asis", eval = !is.null(clocks) || has("^dnam_scores_coverage\\.tsv$") || has("^cpg_signatures_summary\\.tsv$")}
 part("Clocks and scores")
 if (!is.null(clocks) && nrow(age_agreement) > 0) {
