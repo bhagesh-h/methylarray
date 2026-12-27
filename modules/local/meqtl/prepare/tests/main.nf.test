@@ -4,6 +4,8 @@ nextflow_process {
     script "../main.nf"
     process "MEQTL_PREPARE"
 
+    def testData = new TestData("meqtl/prepare")
+
     tag "modules"
     tag "modules_local"
     tag "meqtl"
@@ -19,7 +21,7 @@ nextflow_process {
         when {
             process {
                 """
-                input[0] = [ [ id: 'meqtl' ], file("$moduleTestDir/meqtl.csv.gz", checkIfExists: true), file("$moduleTestDir/annotation.tsv.gz", checkIfExists: true) ]
+                input[0] = [ [ id: 'meqtl' ], file("$testData/meqtl.csv.gz", checkIfExists: true), file("$testData/annotation.tsv.gz", checkIfExists: true) ]
                 """
             }
         }
@@ -49,7 +51,7 @@ nextflow_process {
         when {
             process {
                 """
-                input[0] = [ [ id: 'meqtl' ], file("$moduleTestDir/meqtl.csv.gz", checkIfExists: true), file("$moduleTestDir/annotation.tsv.gz", checkIfExists: true) ]
+                input[0] = [ [ id: 'meqtl' ], file("$testData/meqtl.csv.gz", checkIfExists: true), file("$testData/annotation.tsv.gz", checkIfExists: true) ]
                 """
             }
         }

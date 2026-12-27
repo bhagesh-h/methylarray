@@ -74,6 +74,8 @@
                 "biomarkers/biomarkers_phenotypes.tsv",
                 "biomarkers/biomarkers_quartiles.tsv",
                 "biomarkers/biomarkers_robust.tsv",
+                "biomarkers/biomarkers_sex.tsv",
+                "biomarkers/biomarkers_sex_groups.tsv",
                 "cell_composition",
                 "cell_composition/cell_fractions.tsv",
                 "cell_composition/cell_fractions_idol_agreement.tsv",
@@ -214,7 +216,9 @@
                 "biomarkers_phenotypes.tsv:md5,f8639e17b0b8d6cfba0d2689a8717e28",
                 "biomarkers_quartiles.tsv:md5,fe324338b369730600fb20b791bf02e5",
                 "biomarkers_robust.tsv:md5,3b34aabf5098dc5fa37f978c8b6c1b65",
-                "cell_fractions.tsv:md5,c228898d14b00c13adf41159f3efed20",
+                "biomarkers_sex.tsv:md5,aa53f1aa0dd7e7e1a9d70f888700b7ec",
+                "biomarkers_sex_groups.tsv:md5,79c0bfeb323b948dfe103f70104096f4",
+                "cell_fractions.tsv:md5,20624e715e038a6fd8af8f23b1f89812",
                 "cell_fractions_idol_agreement.tsv:md5,bb724382371470e01523c5cc43fe913f",
                 "cell_fractions_reference_coverage.tsv:md5,57155b053fd9beb02fc5922056816d81",
                 "clocks.tsv:md5,5d1d30977c214138fe1a58a3a1ab958d",
@@ -265,7 +269,7 @@
                 "sample_qc_retained.txt:md5,70e2358db9b447df762dca5a04ba77d3"
             ]
         ],
-        "timestamp": "2026-12-27T10:36:41.248914235",
+        "timestamp": "2026-12-27T14:42:20.902961666",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.6"

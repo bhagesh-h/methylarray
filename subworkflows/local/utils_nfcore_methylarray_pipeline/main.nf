@@ -116,6 +116,9 @@ workflow PIPELINE_INITIALISATION {
     if (params.clock_covariates) {
         validateClockCovariates(params.clock_covariates, samplesheetColumns(validated_rows) + phenotype_columns)
     }
+    if (params.phenotype_types || params.mediation) {
+        validateOutcomes(params.phenotype_types, params.mediation, phenotype_columns)
+    }
     ch_phenotypes = channel.value(phenotypes ? file(phenotypes, checkIfExists: true) : [])
     ch_models = channel.fromList(model_list)
 
@@ -387,6 +390,41 @@ def validateClockCovariates(clock_covariates, available) {
     }
     if (problems) {
         error("--clock_covariates:\n  - " + problems.join('\n  - '))
+    }
+}
+
+//
+// --phenotype_types names phenotype columns; both options need the phenotype
+// table and at least one of the clocks and scores
+//
+def validateOutcomes(phenotype_types, mediation, phenotype_columns) {
+    def options = [phenotype_types ? '--phenotype_types' : null, mediation ? '--mediation' : null].findAll { option -> option }.join(' and ')
+    if (!phenotype_columns) {
+        error("${options}: give the phenotype table with --phenotypes")
+    }
+    if (params.skip_clocks && params.skip_dnam_scores) {
+        error("${options}: not with both --skip_clocks and --skip_dnam_scores")
+    }
+    if (!phenotype_types) {
+        return
+    }
+    def problems = []
+    phenotype_types.tokenize(',').each { entry ->
+        def (name, type) = entry.tokenize(':')
+        def columns = name.tokenize('/')
+        if (type == 'survival' && columns.size() != 2) {
+            problems << "'${entry}' needs a time and an event column: time/event:survival".toString()
+        }
+        if (type != 'survival' && columns.size() != 1) {
+            problems << "'${entry}': only survival takes two columns".toString()
+        }
+        def missing = columns.findAll { column -> !(column in phenotype_columns) }
+        if (missing) {
+            problems << "not in the phenotype table: ${missing.join(', ')}".toString()
+        }
+    }
+    if (problems) {
+        error("--phenotype_types:\n  - " + problems.join('\n  - '))
     }
 }
 

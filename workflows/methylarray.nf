@@ -19,6 +19,8 @@ include { EXPORT_GEO             } from '../modules/local/export/geo'
 include { ANCESTRY_PCS           } from '../modules/local/ancestry/pcs'
 include { MEQTL_PREPARE          } from '../modules/local/meqtl/prepare'
 include { BIOMARKERS_ASSOCIATE   } from '../modules/local/biomarkers/associate'
+include { BIOMARKERS_OUTCOMES    } from '../modules/local/biomarkers/outcomes'
+include { BIOMARKERS_MEDIATION   } from '../modules/local/biomarkers/mediation'
 include { REPORT_QUARTO          } from '../modules/local/report/quarto'
 include { paramsSummaryMap       } from 'plugin/nf-schema'
 include { paramsSummaryMultiqc   } from '../subworkflows/nf-core/utils_nfcore_pipeline'
@@ -200,9 +202,23 @@ workflow METHYLARRAY {
         def ch_biomarker_tables = BIOMARKERS_ASSOCIATE.out.agreement
             .mix(BIOMARKERS_ASSOCIATE.out.cells_measures, BIOMARKERS_ASSOCIATE.out.cells_phenotypes, BIOMARKERS_ASSOCIATE.out.batch,
                 BIOMARKERS_ASSOCIATE.out.phenotypes, BIOMARKERS_ASSOCIATE.out.quartiles, BIOMARKERS_ASSOCIATE.out.contamination,
-                BIOMARKERS_ASSOCIATE.out.ancestry, BIOMARKERS_ASSOCIATE.out.robust, BIOMARKERS_ASSOCIATE.out.missing)
+                BIOMARKERS_ASSOCIATE.out.ancestry, BIOMARKERS_ASSOCIATE.out.robust, BIOMARKERS_ASSOCIATE.out.missing, BIOMARKERS_ASSOCIATE.out.sex,
+                BIOMARKERS_ASSOCIATE.out.sex_groups)
             .map { _meta, f -> f }
         ch_report_files = ch_report_files.mix(ch_biomarker_tables)
+
+        //
+        // MODULE: phenotypes of a declared type as outcomes, and the named mediation models
+        //
+        if (params.phenotype_types) {
+            BIOMARKERS_OUTCOMES(BIOMARKERS_ASSOCIATE.out.values.combine(ch_phenotypes))
+            ch_multiqc_files = ch_multiqc_files.mix(BIOMARKERS_OUTCOMES.out.multiqc.map { _meta, f -> f })
+            ch_report_files = ch_report_files.mix(BIOMARKERS_OUTCOMES.out.outcomes.map { _meta, f -> f }, BIOMARKERS_OUTCOMES.out.survival.map { _meta, f -> f })
+        }
+        if (params.mediation) {
+            BIOMARKERS_MEDIATION(BIOMARKERS_ASSOCIATE.out.values.combine(ch_phenotypes).combine(channel.value(file(params.mediation, checkIfExists: true))))
+            ch_report_files = ch_report_files.mix(BIOMARKERS_MEDIATION.out.mediation.map { _meta, f -> f })
+        }
     }
 
     //

@@ -3,6 +3,8 @@ nextflow_process {
     name "Test Process PROBES_FILTER"
     script "../main.nf"
     process "PROBES_FILTER"
+
+    def testData = new TestData("probes/filter")
     config "./nextflow.config"
 
     tag "modules"
@@ -25,9 +27,9 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'test' ],
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/retained.txt", checkIfExists: true),
-                    file("$moduleTestDir/annotation.tsv.gz", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/retained.txt", checkIfExists: true),
+                    file("$testData/annotation.tsv.gz", checkIfExists: true),
                     []
                 ]
                 """
@@ -79,10 +81,10 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'test' ],
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/retained.txt", checkIfExists: true),
-                    file("$moduleTestDir/annotation.tsv.gz", checkIfExists: true),
-                    file("$moduleTestDir/exclude.csv", checkIfExists: true)
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/retained.txt", checkIfExists: true),
+                    file("$testData/annotation.tsv.gz", checkIfExists: true),
+                    file("$testData/exclude.csv", checkIfExists: true)
                 ]
                 """
             }
@@ -116,9 +118,9 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'test' ],
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/retained.txt", checkIfExists: true),
-                    file("$moduleTestDir/annotation.tsv.gz", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/retained.txt", checkIfExists: true),
+                    file("$testData/annotation.tsv.gz", checkIfExists: true),
                     []
                 ]
                 """
@@ -153,9 +155,9 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'test' ],
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/retained.txt", checkIfExists: true),
-                    file("$moduleTestDir/annotation.tsv.gz", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/retained.txt", checkIfExists: true),
+                    file("$testData/annotation.tsv.gz", checkIfExists: true),
                     []
                 ]
                 """
@@ -190,9 +192,9 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'test' ],
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/retained.txt", checkIfExists: true),
-                    file("$moduleTestDir/annotation_inferior.tsv.gz", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/retained.txt", checkIfExists: true),
+                    file("$testData/annotation_inferior.tsv.gz", checkIfExists: true),
                     []
                 ]
                 """
@@ -224,9 +226,9 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'test' ],
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/retained.txt", checkIfExists: true),
-                    file("$moduleTestDir/annotation.tsv.gz", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/retained.txt", checkIfExists: true),
+                    file("$testData/annotation.tsv.gz", checkIfExists: true),
                     []
                 ]
                 """
@@ -255,9 +257,9 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'test' ],
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/retained.txt", checkIfExists: true),
-                    file("$moduleTestDir/annotation.tsv.gz", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/retained.txt", checkIfExists: true),
+                    file("$testData/annotation.tsv.gz", checkIfExists: true),
                     []
                 ]
                 """

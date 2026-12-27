@@ -218,6 +218,11 @@ run_in_devkit() {
         fi
         version_opts=( -v "${dist}:/usr/local/bin/nextflow:ro" )
     fi
+    # A local checkout of the branch test-datasets, to test data before they are pushed
+    if [[ -n "${NFT_TESTDATA:-}" ]]; then
+        [[ -d "${NFT_TESTDATA}/modules" && "${NFT_TESTDATA}" = /* ]] || die "NFT_TESTDATA must be the absolute path of a checkout of the branch test-datasets"
+        version_opts+=( --env NFT_TESTDATA="${NFT_TESTDATA}" -v "${NFT_TESTDATA}:${NFT_TESTDATA}:ro" )
+    fi
     local cmd=( docker run --rm --init "${tty_flags[@]}"
         --user "$(id -u):$(id -g)"
         "${engine_opts[@]}"

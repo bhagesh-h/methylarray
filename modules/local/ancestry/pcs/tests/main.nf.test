@@ -3,6 +3,8 @@ nextflow_process {
     name "Test Process ANCESTRY_PCS"
     script "../main.nf"
     process "ANCESTRY_PCS"
+
+    def testData = new TestData("ancestry/pcs")
     config "./nextflow.config"
 
     tag "modules"
@@ -24,13 +26,13 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'minfi' ],
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/annotation.tsv.gz", checkIfExists: true),
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
-                    file("$moduleTestDir/ctrl_pcs.tsv", checkIfExists: true),
-                    file("$moduleTestDir/cell_fractions.tsv", checkIfExists: true),
-                    file("$moduleTestDir/phenotypes.tsv", checkIfExists: true)
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/annotation.tsv.gz", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/ctrl_pcs.tsv", checkIfExists: true),
+                    file("$testData/cell_fractions.tsv", checkIfExists: true),
+                    file("$testData/phenotypes.tsv", checkIfExists: true)
                 ]
                 """
             }
@@ -67,13 +69,13 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'minfi' ],
-                    file("$moduleTestDir/test_se_no_rs", checkIfExists: true),
-                    file("$moduleTestDir/annotation.tsv.gz", checkIfExists: true),
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
-                    file("$moduleTestDir/ctrl_pcs.tsv", checkIfExists: true),
-                    file("$moduleTestDir/cell_fractions.tsv", checkIfExists: true),
-                    file("$moduleTestDir/phenotypes.tsv", checkIfExists: true)
+                    file("$testData/test_se_no_rs", checkIfExists: true),
+                    file("$testData/annotation.tsv.gz", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/ctrl_pcs.tsv", checkIfExists: true),
+                    file("$testData/cell_fractions.tsv", checkIfExists: true),
+                    file("$testData/phenotypes.tsv", checkIfExists: true)
                 ]
                 """
             }
@@ -102,10 +104,10 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'minfi' ],
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/annotation.tsv.gz", checkIfExists: true),
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/annotation.tsv.gz", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
                     [], [], []
                 ]
                 """
@@ -131,10 +133,10 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'minfi' ],
-                    file("$moduleTestDir/test_se", checkIfExists: true),
-                    file("$moduleTestDir/annotation.tsv.gz", checkIfExists: true),
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/annotation.tsv.gz", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
                     [], [], []
                 ]
                 """

@@ -4,6 +4,8 @@ nextflow_process {
     script "../main.nf"
     process "REPORT_QUARTO"
 
+    def testData = new TestData("report/quarto")
+
     tag "modules"
     tag "modules_local"
     tag "report"
@@ -21,7 +23,7 @@ nextflow_process {
             process {
                 """
                 input[0] = file("$projectDir/assets/report/methylarray_report.qmd", checkIfExists: true)
-                input[1] = files("$moduleTestDir/fixtures/*")
+                input[1] = files("$testData/fixtures/*")
                 """
             }
         }
@@ -56,6 +58,8 @@ nextflow_process {
                 { assert ['Reasons for removing probes.', 'CpGs shared between the clocks and scores.', 'Clock CpGs with a SNP, removed by the probe filter or associated.',
                           'Arrays with missing phenotypes.', 'score: arrays left out, by missing variable.', 'Hits shared between the model contrasts.',
                           '17 of the 44 removed probes fail more than one step', '3 of 41 arrays are left out'].every { section -> html.contains(section) } },
+                { assert ['Men and women', 'Clocks and scores against the phenotypes, by sex', 'Blood cell fractions against the phenotypes, by sex', 'Largest differences between men and women',
+                          'Phenotypes with a declared type', 'negative binomial regression, 240 arrays', 'Cox regression, 240 arrays, 126 with the event', 'event: survival curves by third of the measure', 'Mediated, direct and total effects', 'Mediation models'].every { section -> html.contains(section) } },
                 { assert html.contains('overflow-x: auto') && html.contains('id="TOC"') },
                 { assert !html.contains('Error in') && !html.contains('report_figures/') },
                 // every numbered figure of the report is saved as PNG and PDF
@@ -92,7 +96,7 @@ nextflow_process {
                     table
                 }
                 input[0] = file("$projectDir/assets/report/methylarray_report.qmd", checkIfExists: true)
-                input[1] = files("$moduleTestDir/fixtures/*").findAll { f -> !(f.name in tables) } + made
+                input[1] = files("$testData/fixtures/*").findAll { f -> !(f.name in tables) } + made
                 """
             }
         }

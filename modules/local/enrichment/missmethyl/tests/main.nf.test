@@ -3,6 +3,8 @@ nextflow_process {
     name "Test Process ENRICHMENT_MISSMETHYL"
     script "../main.nf"
     process "ENRICHMENT_MISSMETHYL"
+
+    def testData = new TestData("enrichment/missmethyl")
     config "./nextflow.config"
 
     tag "modules"
@@ -22,10 +24,10 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'score' ],
-                    file("$moduleTestDir/stats.tsv.gz", checkIfExists: true),
-                    file("$moduleTestDir/resolved.json", checkIfExists: true)
+                    file("$testData/stats.tsv.gz", checkIfExists: true),
+                    file("$testData/resolved.json", checkIfExists: true)
                 ]
-                input[1] = [ file("$moduleTestDir/sets.entrez.gmt", checkIfExists: true) ]
+                input[1] = [ file("$testData/sets.entrez.gmt", checkIfExists: true) ]
                 """
             }
         }
@@ -55,10 +57,10 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'score' ],
-                    file("$moduleTestDir/stats_inflated.tsv.gz", checkIfExists: true),
-                    file("$moduleTestDir/resolved.json", checkIfExists: true)
+                    file("$testData/stats_inflated.tsv.gz", checkIfExists: true),
+                    file("$testData/resolved.json", checkIfExists: true)
                 ]
-                input[1] = [ file("$moduleTestDir/sets.entrez.gmt", checkIfExists: true) ]
+                input[1] = [ file("$testData/sets.entrez.gmt", checkIfExists: true) ]
                 """
             }
         }
@@ -80,8 +82,8 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'skipped' ],
-                    file("$moduleTestDir/stats.tsv.gz", checkIfExists: true),
-                    file("$moduleTestDir/resolved_skip.json", checkIfExists: true)
+                    file("$testData/stats.tsv.gz", checkIfExists: true),
+                    file("$testData/resolved_skip.json", checkIfExists: true)
                 ]
                 input[1] = []
                 """
@@ -107,8 +109,8 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'score' ],
-                    file("$moduleTestDir/stats.tsv.gz", checkIfExists: true),
-                    file("$moduleTestDir/resolved.json", checkIfExists: true)
+                    file("$testData/stats.tsv.gz", checkIfExists: true),
+                    file("$testData/resolved.json", checkIfExists: true)
                 ]
                 input[1] = []
                 """

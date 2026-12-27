@@ -4,6 +4,8 @@ nextflow_process {
     script "../main.nf"
     process "BIOMARKERS_ASSOCIATE"
 
+    def testData = new TestData("biomarkers/associate")
+
     tag "modules"
     tag "modules_local"
     tag "biomarkers"
@@ -24,14 +26,14 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'biomarkers' ],
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
-                    file("$moduleTestDir/clocks.tsv", checkIfExists: true),
-                    file("$moduleTestDir/cell_fractions.tsv", checkIfExists: true),
-                    file("$moduleTestDir/dnam_scores.tsv", checkIfExists: true),
-                    file("$moduleTestDir/phenotypes.tsv", checkIfExists: true),
-                    file("$moduleTestDir/ancestry_pcs.tsv", checkIfExists: true),
-                    file("$moduleTestDir/clocks_robust.tsv", checkIfExists: true)
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/clocks.tsv", checkIfExists: true),
+                    file("$testData/cell_fractions_mdnlr.tsv", checkIfExists: true),
+                    file("$testData/dnam_scores.tsv", checkIfExists: true),
+                    file("$testData/phenotypes.tsv", checkIfExists: true),
+                    file("$testData/ancestry_pcs.tsv", checkIfExists: true),
+                    file("$testData/clocks_robust.tsv", checkIfExists: true)
                 ]
                 """
             }
@@ -83,12 +85,12 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'biomarkers' ],
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
-                    file("$moduleTestDir/clocks.tsv", checkIfExists: true),
-                    file("$moduleTestDir/cell_fractions.tsv", checkIfExists: true),
-                    file("$moduleTestDir/dnam_scores.tsv", checkIfExists: true),
-                    file("$moduleTestDir/phenotypes.tsv", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/clocks.tsv", checkIfExists: true),
+                    file("$testData/cell_fractions_mdnlr.tsv", checkIfExists: true),
+                    file("$testData/dnam_scores.tsv", checkIfExists: true),
+                    file("$testData/phenotypes.tsv", checkIfExists: true),
                     [], []
                 ]
                 """
@@ -116,6 +118,52 @@ nextflow_process {
         }
     }
 
+    // strength and mobile go with the Horvath acceleration in opposite directions
+    // in men and women, 'shared' in the same direction
+    test("men and women") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'biomarkers' ],
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/clocks.tsv", checkIfExists: true),
+                    file("$testData/cell_fractions_mdnlr.tsv", checkIfExists: true),
+                    [],
+                    file("$testData/phenotypes_sex.tsv", checkIfExists: true),
+                    [], []
+                ]
+                """
+            }
+        }
+
+        then {
+            def read = { channel -> def t = path(channel[0][1]).readLines().collect { line -> line.split('\t', -1) as List }
+                t.drop(1).collect { values -> [t[0], values].transpose().collectEntries() } }
+            def rows = read(process.out.sex)
+            def groups = read(process.out.sex_groups)
+            def pick = { trait, stratum -> rows.find { row -> row.measure == 'HorvathS2013 acceleration' && row.trait == trait && row.stratum == stratum } }
+            assertAll(
+                { assert process.success },
+                { assert (pick('strength', 'men').estimate as double) > 0.3 && (pick('strength', 'women').estimate as double) < -0.3 },
+                { assert (pick('strength', 'difference').q as double) < 0.05 && (pick('mobile (yes)', 'difference').q as double) < 0.05 },
+                { assert (pick('shared', 'all').q as double) < 0.05 && (pick('shared', 'difference').p as double) > 0.05 },
+                { assert Math.abs((pick('strength', 'men').estimate as double) - (pick('strength', 'women').estimate as double) - (pick('strength', 'difference').estimate as double)) < 0.001 },
+                { assert (pick('strength', 'men').n as int) + (pick('strength', 'women').n as int) == (pick('strength', 'all').n as int) },
+                // the cell lineages and their ratio are tested too, sex itself is not a trait
+                { assert rows.findAll { row -> row.set == 'cell' }.collect { row -> row.measure }.unique().sort() == ['B', 'CD4T', 'CD8T', 'Gran', 'Mono', 'NK', 'mdNLR'] },
+                { assert rows.every { row -> row.trait != 'Men' } },
+                // groups of at least 10 arrays only
+                { assert groups.size() > 0 && groups.every { row -> (row.n as int) >= 10 } },
+                { assert snapshot(process.out.sex, process.out.sex_groups).match() }
+            )
+        }
+    }
+
     test("no covariates - Kendall trend and the plain version") {
 
         tag "fast"
@@ -128,11 +176,11 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'biomarkers' ],
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
-                    file("$moduleTestDir/clocks.tsv", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/clocks.tsv", checkIfExists: true),
                     [], [],
-                    file("$moduleTestDir/phenotypes.tsv", checkIfExists: true),
+                    file("$testData/phenotypes.tsv", checkIfExists: true),
                     [], []
                 ]
                 """
@@ -157,11 +205,11 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'biomarkers' ],
-                    file("$moduleTestDir/samples_no_age.tsv", checkIfExists: true),
-                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
-                    file("$moduleTestDir/clocks.tsv", checkIfExists: true),
-                    file("$moduleTestDir/cell_fractions.tsv", checkIfExists: true),
-                    file("$moduleTestDir/dnam_scores.tsv", checkIfExists: true),
+                    file("$testData/samples_no_age.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/clocks.tsv", checkIfExists: true),
+                    file("$testData/cell_fractions_mdnlr.tsv", checkIfExists: true),
+                    file("$testData/dnam_scores.tsv", checkIfExists: true),
                     [], [], []
                 ]
                 """
@@ -192,9 +240,9 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id: 'biomarkers' ],
-                    file("$moduleTestDir/samples.tsv", checkIfExists: true),
-                    file("$moduleTestDir/sample_qc.tsv", checkIfExists: true),
-                    file("$moduleTestDir/clocks.tsv", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/clocks.tsv", checkIfExists: true),
                     [], [], [], [], []
                 ]
                 """

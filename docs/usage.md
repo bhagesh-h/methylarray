@@ -326,6 +326,39 @@ Clocks can follow a trait only because both follow a third variable. Men are ahe
 
 It takes samplesheet and phenotype columns, and the tokens `@sex` (reported sex), `@cells` (blood cell lineages other than granulocytes), `@smoking` (DNA methylation smoking score) and `@ancestry` (genetic ancestry components). A list replaces the default, so name `@sex` in it to keep sex held. Each test is one model with the phenotype and the covariates together, on the arrays with complete values; age is always held for accelerations, and a covariate is left out of the test of itself. The figures show these tests; the unadjusted ones stay in the table as the version `plain`. Prefer recorded smoking over `@smoking` for GrimAge: both are estimated from smoking-related DNA methylation, so holding the score can remove real signal. The names are checked before the first task starts.
 
+With at least 20 men and 20 women by reported sex, every association is also tested in each sex, and the difference between the sexes is tested. A result that is significant in men and not in women does not show a difference: the smaller group may only have less power. Read the test of the difference for that. The covariates can act differently in each sex, because the models of men and women are separate.
+
+### Counts, scales, many zeros and follow-up times
+
+By default a phenotype is continuous or binary. `--phenotype_types` names columns that need another model:
+
+```bash
+--phenotype_types 'cigarettes:count,stage:ordinal,plaque:conditional,followup/event:survival,frail:binary'
+```
+
+| Type          | For                                                           | Model                                                                                            |
+| ------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `count`       | whole numbers from 0                                          | negative binomial regression, rate ratio                                                         |
+| `ordinal`     | levels written as numbers in order, at least three            | proportional odds model, odds ratio of a higher level                                            |
+| `conditional` | many zeros, else positive (plaque thickness, drinks per week) | above zero or not (odds ratio), and the amount among those above zero (ratio of geometric means) |
+| `survival`    | time to an event, as `time/event`                             | Cox regression, hazard ratio, with a test of proportional hazards                                |
+| `binary`      | two values, when an odds ratio is wanted                      | logistic regression, odds ratio                                                                  |
+
+Here the phenotype is the outcome and the clock, score or cell fraction the exposure, with age and the covariates of `--clock_covariates` held. The columns also stay in the default tests, except follow-up times.
+
+### Mediation
+
+`--mediation` takes a table with the models to test, for example whether a clock lies between smoking and lung function:
+
+```csv
+exposure,mediator,outcome,sex
+smoking,DunedinPACE,lung_function,each
+```
+
+Names are phenotype columns, clocks, scores (`dnam_smoking`) or cell values (`Gran`, `mdNLR`). `sex` is optional: `all` (default), `men`, `women` or `each`. Only the models in the table are run, with `--mediation_sims` bootstrap samples (default 5000). A mediated effect is causal only if the exposure comes first, then the mediator, then the outcome, and no unmeasured cause links them. Data from one time point cannot show this, so read the result as consistent with mediation, not as proof.
+
+### Without reported ages
+
 Without reported ages for at least 20 arrays there is no acceleration. The clocks that estimate age, telomere length or cell divisions are then left out of these analyses, because their raw values follow age and so does any phenotype that goes with age. DunedinPACE (a pace) and the DNA methylation scores are kept. The clock values themselves are always in `clocks/`.
 
 ## Exploratory analysis
