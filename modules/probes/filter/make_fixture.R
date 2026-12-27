@@ -44,3 +44,9 @@ anno <- data.frame(
 con <- gzfile(file.path(out, "annotation.tsv.gz"), "w")
 write.table(anno, con, sep = "\t", quote = FALSE, row.names = FALSE, na = "")
 close(con)
+# As annotation.tsv.gz, with the EPIC v1 probes for --replicate_probe_strategy legacy: one of the
+# two replicates of cg00000002, and a CpG with one probe
+anno[["epicv1_probe"]] <- anno[["probe_id"]] %in% c("cg00000002_TC12", "cg00000014_TC11")
+con <- gzfile(file.path(out, "annotation_epicv1.tsv.gz"), "w")
+write.table(anno, con, sep = "\t", quote = FALSE, row.names = FALSE, na = "")
+close(con)
