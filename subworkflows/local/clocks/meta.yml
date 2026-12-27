@@ -1,0 +1,56 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/subworkflows/yaml-schema.json
+name: "clocks"
+description: "Epigenetic clocks per array, with their CpG coverage and weights"
+keywords:
+  - dna methylation
+  - epigenetic clock
+  - ageing
+  - biomarker
+components:
+  - clocks/compute
+  - utils_nfcore_methylarray_pipeline
+input:
+  - ch_arrays:
+      type: channel
+      description: "[ meta, idat_red, idat_grn ] of the processed arrays"
+  - ch_se:
+      type: channel
+      description: "[ meta, SummarizedExperiment directory ] after the probe filter, collapsed to CpGs"
+  - ch_retained:
+      type: channel
+      description: "[ meta, list of the arrays that passed sample QC ]"
+  - ch_annotation:
+      type: channel
+      description: "probe annotation table"
+  - ch_cell_fractions:
+      type: channel
+      description: "cell fraction table, or [] without cell composition"
+  - ch_meqtl_cpgs:
+      type: channel
+      description: "CpGs with a cis-meQTL, or [] without --meqtl"
+  - dnamethyage_source:
+      type: string
+      description: "dnaMethyAge source tarball (URL or path)"
+  - dunedinpace_source:
+      type: string
+      description: "DunedinPACE source tarball (URL or path)"
+output:
+  - clocks:
+      type: channel
+      description: "[ meta, clock values per array ]"
+  - coverage:
+      type: channel
+      description: "[ meta, CpG coverage per clock ]"
+  - weights:
+      type: channel
+      description: "[ meta, standardised CpG weights per clock ]"
+  - robust:
+      type: channel
+      description: "[ meta, genotype-robust clocks ] (only with a meQTL list)"
+  - multiqc:
+      type: channel
+      description: "[ meta, MultiQC custom content ]"
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"

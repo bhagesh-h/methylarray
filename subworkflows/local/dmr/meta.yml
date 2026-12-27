@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/subworkflows/yaml-schema.json
+name: "dmr"
+description: "Differentially methylated regions of every association model (DMRcate, dmrff and their consensus)"
+keywords:
+  - dna methylation
+  - differentially methylated regions
+  - dmrcate
+  - dmrff
+components:
+  - dmr/call
+input:
+  - ch_stats:
+      type: channel
+      description: "[ meta, EWAS statistics ] per model"
+  - ch_resolved:
+      type: channel
+      description: "[ meta, resolved model ] per model"
+  - ch_se:
+      type: channel
+      description: "[ meta, filtered SummarizedExperiment, one row per CpG ]"
+  - dmrff_source:
+      type: string
+      description: "dmrff source tarball (URL or path)"
+output:
+  - dmrcate:
+      type: channel
+      description: "[ meta, DMRcate regions ]"
+  - dmrff:
+      type: channel
+      description: "[ meta, dmrff regions ]"
+  - consensus:
+      type: channel
+      description: "[ meta, consensus regions ]"
+  - summary:
+      type: channel
+      description: "[ meta, per-model summary ]"
+  - multiqc:
+      type: channel
+      description: "[ meta, MultiQC table ]"
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"

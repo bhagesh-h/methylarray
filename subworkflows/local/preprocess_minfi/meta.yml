@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/subworkflows/yaml-schema.json
+name: "preprocess_minfi"
+description: "Preprocessing of all arrays together with minfi or ENmix, or of the SeSAMe result in the combined route"
+keywords:
+  - dna methylation
+  - preprocessing
+  - normalisation
+  - minfi
+  - enmix
+components:
+  - minfi/preprocess
+  - utils_nfcore_methylarray_pipeline
+input:
+  - ch_arrays:
+      type: channel
+      description: "[ meta, idat_red, idat_grn ]"
+  - method:
+      type: string
+      description: "minfi, enmix or combined"
+  - ch_sesame_se:
+      type: channel
+      description: "SeSAMe SummarizedExperiment directory (combined route), or [] otherwise"
+output:
+  - se:
+      type: channel
+      description: "[ meta, se directory ]"
+  - qc:
+      type: channel
+      description: "[ meta, sample QC table ]"
+  - multiqc:
+      type: channel
+      description: "[ meta, MultiQC general statistics ]"
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"

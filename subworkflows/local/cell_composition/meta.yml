@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/subworkflows/yaml-schema.json
+name: "cell_composition"
+description: "Blood cell-type fractions per array (EpiDISH, optional cross-check with the IDOL reference)"
+keywords:
+  - dna methylation
+  - deconvolution
+  - cell composition
+  - blood
+components:
+  - epidish/rpc
+input:
+  - ch_se:
+      type: channel
+      description: "[ meta, filtered SummarizedExperiment, one row per CpG ]"
+  - ch_annotation:
+      type: channel
+      description: "probe annotation table"
+  - idol_reference:
+      type: string
+      description: "IDOL reference table (URL or path), or null to skip the IDOL cross-check"
+output:
+  - fractions:
+      type: channel
+      description: "[ meta, cell fractions per array ]"
+  - coverage:
+      type: channel
+      description: "[ meta, reference CpG coverage ]"
+  - idol:
+      type: channel
+      description: "[ meta, agreement of the IDOL fractions with the lineages ]"
+  - multiqc:
+      type: channel
+      description: "[ meta, MultiQC custom content ]"
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"

@@ -1,0 +1,87 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/subworkflows/yaml-schema.json
+name: "ewas"
+description: "Epigenome-wide association with limma, one run per model, and the summary across models"
+keywords:
+  - dna methylation
+  - ewas
+  - association
+  - limma
+components:
+  - ewas/limma
+  - ewas/summary
+  - utils_nfcore_methylarray_pipeline
+input:
+  - ch_models:
+      type: channel
+      description: "one map per validated model"
+  - ch_arrays:
+      type: channel
+      description: "[ meta, idat_red, idat_grn ] of the processed arrays"
+  - ch_se:
+      type: channel
+      description: "[ meta, filtered SummarizedExperiment, one row per CpG ]"
+  - ch_sample_qc:
+      type: channel
+      description: "[ meta, sample QC table ]"
+  - ch_phenotypes:
+      type: channel
+      description: "phenotype table, or []"
+  - ch_cell_fractions:
+      type: channel
+      description: "cell fraction table, or []"
+  - ch_ctrl_pcs:
+      type: channel
+      description: "control-probe PCs table"
+  - ch_ancestry_pcs:
+      type: channel
+      description: "ancestry PCs table, or []"
+  - ch_dnam_scores:
+      type: channel
+      description: "DNA methylation scores table, or []"
+  - ch_meqtl_cpgs:
+      type: channel
+      description: "CpGs with a cis-meQTL, or []"
+output:
+  - stats:
+      type: channel
+      description: "[ meta, full statistics per model ]"
+  - resolved:
+      type: channel
+      description: "[ meta, resolved model ]"
+  - top:
+      type: channel
+      description: "[ meta, top CpGs per model ]"
+  - design_check:
+      type: channel
+      description: "[ meta, design checks per model ]"
+  - characteristics:
+      type: channel
+      description: "[ meta, baseline characteristics per model ]"
+  - missing:
+      type: channel
+      description: "[ meta, arrays per combination of missing model variables ]"
+  - cells:
+      type: channel
+      description: "[ meta, cell-type-specific statistics per model ]"
+  - options:
+      type: channel
+      description: "[ meta, tables of the top CpGs and of the options of a model ]"
+  - summary:
+      type: channel
+      description: "summary table across models"
+  - multiqc:
+      type: channel
+      description: "MultiQC table"
+  - meqtl:
+      type: channel
+      description: "hits with a cis-meQTL per model (header only without --meqtl)"
+  - comparison:
+      type: channel
+      description: "overlap and agreement of every pair of model contrasts"
+  - cells_summary:
+      type: channel
+      description: "cell-type-specific hits per model and lineage"
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"
