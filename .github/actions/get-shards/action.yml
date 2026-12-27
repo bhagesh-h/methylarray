@@ -40,13 +40,15 @@ runs:
             --ci \
             --changed-since HEAD^
         }
+        # A network error repeats the command
+        source .github/actions/retry_network.sh
         count_tests() { sed -n 's|.*Executed \([0-9]*\) tests.*|\1|p' <<< "$1"; }
-        all_output=$(dry_run) || {
+        all_output=$(retry_network dry-run.log dry_run) || {
             echo "nf-test command failed with exit code $?"
             echo "Full output: $all_output"
             exit 1
         }
-        nftest_output=$(NFT_IGNORE="${{ inputs.own_shard }}" dry_run) || {
+        nftest_output=$(NFT_IGNORE="${{ inputs.own_shard }}" retry_network dry-run.log dry_run) || {
             echo "nf-test command failed with exit code $?"
             echo "Full output: $nftest_output"
             exit 1
