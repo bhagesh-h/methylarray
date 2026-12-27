@@ -33,6 +33,7 @@ nextflow_pipeline {
                 phenotypes                   = TestData.basePath() + 'pipeline/phenotypes_test.tsv'
                 phenotype_types              = 'cigarettes:count,followup/event:survival'
                 mediation                    = TestData.basePath() + 'pipeline/mediation_test.tsv'
+                snp_associations             = true
             }
         }
 

@@ -492,6 +492,12 @@
                     "description": "Bootstrap samples of each mediation model.",
                     "fa_icon": "fas fa-dice"
                 },
+                "snp_associations": {
+                    "type": "boolean",
+                    "description": "Test the genotypes of the SNP probes of the array against the clocks and scores (exploratory).",
+                    "help_text": "An additive effect of 0, 1 or 2 alleles on age acceleration and the DNA methylation scores, with sex, age and the genetic ancestry components held, for SNPs with at least 10 carriers of the rarer allele. The array has about 60 of these SNPs, chosen to tell people apart, so a few hundred arrays find only large effects.",
+                    "fa_icon": "fas fa-dna"
+                },
                 "skip_dnam_scores": {
                     "type": "boolean",
                     "description": "Skip the DNA methylation scores (smoking, alcohol, BMI, IL-6).",

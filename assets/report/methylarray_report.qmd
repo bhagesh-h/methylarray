@@ -1174,6 +1174,26 @@ if (nrow(md) > 0) {
 }
 ```
 
+```{r biomarker-genotypes, results = "asis", eval = has("^biomarkers_genotypes\\.tsv$")}
+sg <- read(find("^biomarkers_genotypes\\.tsv$"))
+if (nrow(sg) > 0) {
+    heading("Genotypes of the SNP probes")
+    counts <- read(find("^biomarkers_genotypes_summary\\.tsv$"))
+    count_of <- function(name) counts[["value"]][match(name, counts[["metric"]])]
+    cat(sprintf("%s SNPs against %s clocks and scores, %s tests, with these held: %s. %s tests have q < 0.05. The array has these SNPs to tell people apart, not for their biology, and the tests are exploratory: half of them find an effect only from %s SD per allele on (power 80%%). No hit is no evidence against genetic effects.\n\n",
+                count_of("snps_tested"), count_of("measures"), count_of("tests"), count_of("held"), count_of("q_below_0.05"), count_of("median_detectable")))
+    line <- if (any(sg[["q"]] < 0.05)) max(sg[q < 0.05, p]) else 0.05 / nrow(sg)
+    top <- sg[, .(best = min(p)), by = measure][order(best)][seq_len(min(8, .N)), measure]
+    sg[, shown := factor(ifelse(measure %in% top, measure, "other"), levels = c(top, "other"))]
+    show_plot(ggplot(sg[order(-as.integer(shown))], aes(snp, -log10(p), colour = shown)) + geom_point(size = 1.8, alpha = 0.85) + geom_hline(yintercept = -log10(line), linetype = 2, colour = "grey30") +
+        scale_colour_manual(values = setNames(c(head(c("#4c72b0", "#dd8452", "#55a868", "#c44e52", "#8172b3", "#937860", "#da8bc3", "#64b5cd"), length(top)), "grey75"), c(top, "other"))) +
+        theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1, size = 7), panel.grid.major.x = element_line(linewidth = 0.2)) +
+        labs(x = NULL, y = expression(-log[10](italic(P))), colour = NULL, title = "SNP probes against the clocks and scores",
+             subtitle = if (any(sg[["q"]] < 0.05)) "Dashed line: largest P with q < 0.05." else "Dashed line: 0.05 divided by the number of tests; no test has q < 0.05."), 11, 5)
+    print(kable(head(sg[, .(SNP = snp, Measure = measure, n, Carriers = carriers, `Allele frequency` = allele_frequency, `Estimate (SD per allele)` = estimate, P = p, q)], 10), caption = "The tests with the smallest P"))
+}
+```
+
 ```{r quartiles, results = "asis", fig.width = 14, fig.height = 12, eval = has("^biomarkers_quartiles\\.tsv$")}
 qt <- read(find("^biomarkers_quartiles\\.tsv$"))
 if (nrow(qt) > 0) {

@@ -125,6 +125,12 @@ workflow PIPELINE_INITIALISATION {
     if (params.genotypes && params.skip_ewastools) {
         error("--genotypes needs the SNP probe genotypes of the ewastools QC: remove --skip_ewastools")
     }
+    if (params.snp_associations && params.skip_ewastools) {
+        error("--snp_associations needs the SNP probe genotypes of the ewastools QC: remove --skip_ewastools")
+    }
+    if (params.snp_associations && params.skip_clocks && params.skip_dnam_scores && !params.cpg_signatures) {
+        error("--snp_associations needs the clocks or the scores: remove --skip_clocks or --skip_dnam_scores")
+    }
     if (params.phenotype_types || params.mediation) {
         validateOutcomes(params.phenotype_types, params.mediation, phenotype_columns)
     }

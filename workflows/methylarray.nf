@@ -106,11 +106,13 @@ workflow METHYLARRAY {
     //
     def ch_ewastools_qc = channel.value([])
     def ch_snp_conflicts = channel.value([])
+    def ch_snp_genotypes = channel.value([])
     def ch_controls = channel.value([])
     if (!params.skip_ewastools) {
         ARRAY_QC(ch_arrays, params.ewastools_source, params.genotypes, params.snp_annotation_source)
         ch_ewastools_qc = ARRAY_QC.out.qc
         ch_snp_conflicts = ARRAY_QC.out.conflicts
+        ch_snp_genotypes = ARRAY_QC.out.genotypes
         ch_controls = ARRAY_QC.out.controls
         ch_shared_report_files = ch_shared_report_files.mix(ARRAY_QC.out.snp)
         ch_shared_multiqc_files = ch_shared_multiqc_files.mix(ARRAY_QC.out.multiqc)
@@ -173,7 +175,7 @@ workflow METHYLARRAY {
         ANALYSIS_MINFI(
             'minfi', ch_se.filter { meta, _se -> meta.id == 'minfi' },
             ch_preprocessing_qc.filter { meta, _qc -> meta.id == 'minfi' }.map { _meta, qc -> qc }, otherTables(ch_preprocessing_qc, methods, 'minfi'),
-            ch_samplesheet_checked, ch_phenotypes, ch_models, ch_ewastools_qc, ch_snp_conflicts, ch_controls, ch_annotation, ch_meqtl_cpgs, ch_celltypes, ch_kycg_cache
+            ch_samplesheet_checked, ch_phenotypes, ch_models, ch_ewastools_qc, ch_snp_conflicts, ch_snp_genotypes, ch_controls, ch_annotation, ch_meqtl_cpgs, ch_celltypes, ch_kycg_cache
         )
         ch_report_files = ch_report_files.mix(ANALYSIS_MINFI.out.report_files.map { f -> [ 'minfi', f ] })
         ch_multiqc_files = ch_multiqc_files.mix(ANALYSIS_MINFI.out.multiqc_files.map { f -> [ 'minfi', f ] })
@@ -184,7 +186,7 @@ workflow METHYLARRAY {
         ANALYSIS_SESAME(
             'sesame', ch_se.filter { meta, _se -> meta.id == 'sesame' },
             ch_preprocessing_qc.filter { meta, _qc -> meta.id == 'sesame' }.map { _meta, qc -> qc }, otherTables(ch_preprocessing_qc, methods, 'sesame'),
-            ch_samplesheet_checked, ch_phenotypes, ch_models, ch_ewastools_qc, ch_snp_conflicts, ch_controls, ch_annotation, ch_meqtl_cpgs, ch_celltypes, ch_kycg_cache
+            ch_samplesheet_checked, ch_phenotypes, ch_models, ch_ewastools_qc, ch_snp_conflicts, ch_snp_genotypes, ch_controls, ch_annotation, ch_meqtl_cpgs, ch_celltypes, ch_kycg_cache
         )
         ch_report_files = ch_report_files.mix(ANALYSIS_SESAME.out.report_files.map { f -> [ 'sesame', f ] })
         ch_multiqc_files = ch_multiqc_files.mix(ANALYSIS_SESAME.out.multiqc_files.map { f -> [ 'sesame', f ] })
@@ -195,7 +197,7 @@ workflow METHYLARRAY {
         ANALYSIS_ENMIX(
             'enmix', ch_se.filter { meta, _se -> meta.id == 'enmix' },
             ch_preprocessing_qc.filter { meta, _qc -> meta.id == 'enmix' }.map { _meta, qc -> qc }, otherTables(ch_preprocessing_qc, methods, 'enmix'),
-            ch_samplesheet_checked, ch_phenotypes, ch_models, ch_ewastools_qc, ch_snp_conflicts, ch_controls, ch_annotation, ch_meqtl_cpgs, ch_celltypes, ch_kycg_cache
+            ch_samplesheet_checked, ch_phenotypes, ch_models, ch_ewastools_qc, ch_snp_conflicts, ch_snp_genotypes, ch_controls, ch_annotation, ch_meqtl_cpgs, ch_celltypes, ch_kycg_cache
         )
         ch_report_files = ch_report_files.mix(ANALYSIS_ENMIX.out.report_files.map { f -> [ 'enmix', f ] })
         ch_multiqc_files = ch_multiqc_files.mix(ANALYSIS_ENMIX.out.multiqc_files.map { f -> [ 'enmix', f ] })
@@ -206,7 +208,7 @@ workflow METHYLARRAY {
         ANALYSIS_COMBINED(
             'combined', ch_se.filter { meta, _se -> meta.id == 'combined' },
             ch_preprocessing_qc.filter { meta, _qc -> meta.id == 'combined' }.map { _meta, qc -> qc }, otherTables(ch_preprocessing_qc, methods, 'combined'),
-            ch_samplesheet_checked, ch_phenotypes, ch_models, ch_ewastools_qc, ch_snp_conflicts, ch_controls, ch_annotation, ch_meqtl_cpgs, ch_celltypes, ch_kycg_cache
+            ch_samplesheet_checked, ch_phenotypes, ch_models, ch_ewastools_qc, ch_snp_conflicts, ch_snp_genotypes, ch_controls, ch_annotation, ch_meqtl_cpgs, ch_celltypes, ch_kycg_cache
         )
         ch_report_files = ch_report_files.mix(ANALYSIS_COMBINED.out.report_files.map { f -> [ 'combined', f ] })
         ch_multiqc_files = ch_multiqc_files.mix(ANALYSIS_COMBINED.out.multiqc_files.map { f -> [ 'combined', f ] })

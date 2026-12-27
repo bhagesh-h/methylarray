@@ -13,7 +13,7 @@ tools:
       homepage: https://github.com/hhhh5/ewastools
       documentation: https://hhhh5.github.io/ewastools/
       doi: 10.1186/s13148-018-0504-1
-      licence: ["Unlicense"]
+      licence: ["CC0-1.0"]
       identifier: ""
 input:
   - - meta:
@@ -118,6 +118,16 @@ output:
           type: file
           description: Arrays and SNPs used, the log10 likelihood ratio threshold, the expected ratio of a true first-degree pair and the counts of related pairs
           pattern: "*_relatedness_summary.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  genotypes:
+    - - meta:
+          type: map
+          description: Groovy Map with the id 'ewastools'
+      - "${prefix}.genotypes.tsv":
+          type: file
+          description: Copies of the methylated allele (0, 1, 2) at the autosomal SNPs that genotype, one row per array; for BIOMARKERS_GENOTYPES, not published
+          pattern: "*.genotypes.tsv"
           ontologies:
             - edam: http://edamontology.org/format_3475
   concordance:

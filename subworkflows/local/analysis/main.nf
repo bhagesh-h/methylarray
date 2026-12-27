@@ -18,6 +18,7 @@ include { ANCESTRY_PCS         } from '../../../modules/local/ancestry/pcs'
 include { REFACTOR_COMPONENTS  } from '../../../modules/local/refactor/components'
 include { BIOMARKERS_ASSOCIATE } from '../../../modules/local/biomarkers/associate'
 include { BIOMARKERS_OUTCOMES  } from '../../../modules/local/biomarkers/outcomes'
+include { BIOMARKERS_GENOTYPES } from '../../../modules/local/biomarkers/genotypes'
 include { BIOMARKERS_MEDIATION } from '../../../modules/local/biomarkers/mediation'
 include { sampleTable          } from '../utils_nfcore_methylarray_pipeline'
 
@@ -33,6 +34,7 @@ workflow ANALYSIS {
     ch_models           // channel: one map per validated model (empty without --models)
     ch_ewastools_qc     // channel: ewastools QC table, or []
     ch_snp_conflicts    // channel: ewastools identity conflicts, or []
+    ch_snp_genotypes    // channel: genotypes of the arrays at the SNP probes, or []
     ch_controls         // channel: control-probe intensities, or []
     ch_annotation       // channel: probe annotation table
     ch_meqtl_cpgs       // channel: CpGs with a cis-meQTL, or [] without --meqtl
@@ -199,6 +201,14 @@ workflow ANALYSIS {
         if (params.mediation) {
             BIOMARKERS_MEDIATION(BIOMARKERS_ASSOCIATE.out.values.combine(ch_phenotypes).combine(channel.value(file(params.mediation, checkIfExists: true))))
             ch_report_files = ch_report_files.mix(BIOMARKERS_MEDIATION.out.mediation.map { _meta, f -> f })
+        }
+
+        //
+        // MODULE: genotypes of the SNP probes against the clocks and scores
+        //
+        if (params.snp_associations) {
+            BIOMARKERS_GENOTYPES(BIOMARKERS_ASSOCIATE.out.values.combine(ch_snp_genotypes).combine(ch_ancestry_pcs.map { f -> [ f ] }))
+            ch_report_files = ch_report_files.mix(BIOMARKERS_GENOTYPES.out.associations.map { _meta, f -> f }, BIOMARKERS_GENOTYPES.out.summary.map { _meta, f -> f })
         }
     }
 

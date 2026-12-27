@@ -180,6 +180,12 @@ This file is the single reference list for the pipeline. The README, the documen
 
   The pipeline implements the published algorithm; it does not use the ReFACTor scripts.
 
+- [Genome-wide association studies of the epigenetic clocks](https://doi.org/10.1186/s13059-021-02398-9)
+
+  > McCartney DL, Min JL, Richmond RC, et al. Genome-wide association studies identify 137 genetic loci for DNA methylation biomarkers of aging. Genome Biol. 2021;22(1):194.
+
+  Background of `--snp_associations`; none of its data are used.
+
 - [MethylToSNP (CpGs that look like a SNP)](https://doi.org/10.1186/s13072-019-0321-6)
 
   > LaBarre BA, Goncearenco A, Petrykowska HM, et al. MethylToSNP: identifying SNPs in Illumina DNA methylation array data. Epigenetics Chromatin. 2019;12(1):79.

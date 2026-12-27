@@ -32,6 +32,9 @@ output:
   - controls:
       type: channel
       description: "control-probe intensities"
+  - genotypes:
+      type: channel
+      description: "genotypes of the arrays at the SNP probes"
   - snp:
       type: channel
       description: "SNP summary, histograms and relatedness"
