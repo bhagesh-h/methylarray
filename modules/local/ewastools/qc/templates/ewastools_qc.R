@@ -166,7 +166,32 @@ if (sum(sex %in% "M") >= 5 && sum(sex %in% "F") >= 5) {
     het_women <- rowMeans(geno[, sex %in% "F", drop = FALSE] == 1L, na.rm = TRUE)
     x_like <- !is.na(het_men) & !is.na(het_women) & het_men < 0.02 & het_women > 0.10
 }
-autosomal <- !x_like & !duplicated(rs)
+# Some SNP probes of the array do not genotype and read as heterozygous in almost
+# everyone. As kinship tools do (MethylGenotyper, Jiang et al. 2024: Hardy-Weinberg
+# P < 1e-6), SNPs with more heterozygotes than possible are left out of the
+# relatedness and of the genotype comparison: exact one-sided test (Wigginton et al.
+# 2005) in one array per donor. Only an excess counts, since a mixture of ancestries
+# gives a deficit at good SNPs. That P-value needs 24 donors, so from 10 donors on
+# SNPs heterozygous in more than 90% of them are left out too.
+excess_heterozygosity <- function(calls) {
+    counts <- table(factor(calls, levels = 0:2))
+    n_calls <- sum(counts)
+    rare <- 2 * min(counts[c("0", "2")]) + counts[["1"]]
+    het <- seq(rare %% 2, rare, by = 2)
+    weight <- het * log(2) - lfactorial(het) - lfactorial((rare - het) / 2) - lfactorial(n_calls - het - (rare - het) / 2)
+    weight <- exp(weight - max(weight))
+    sum(weight[het >= counts[["1"]]]) / sum(weight)
+}
+donors <- which(snp_outlier <= snp_outlier_threshold & !duplicated(inferred_donor))
+not_genotyping <- rep(FALSE, nrow(geno))
+if (length(donors) >= 10) {
+    not_genotyping <- apply(geno[, donors, drop = FALSE], 1, function(calls) {
+        calls <- calls[!is.na(calls)]
+        length(calls) >= 10 && (excess_heterozygosity(calls) < 1e-6 || mean(calls == 1L) > 0.9)
+    }) & !x_like
+}
+autosomal <- !x_like & !not_genotyping & !duplicated(rs)
+left_out <- sum(not_genotyping & !duplicated(rs))
 g <- geno[autosomal, , drop = FALSE]
 g[is.na(g)] <- -1L
 agreement <- (crossprod(g == 0L) + crossprod(g == 1L) + crossprod(g == 2L)) / max(1, nrow(g))
@@ -181,7 +206,8 @@ snp_summary <- data.frame(
     het_share_x = if (any(x_rows)) round(colMeans(geno[x_rows, , drop = FALSE] == 1L, na.rm = TRUE), 4) else NA_real_,
     max_agreement = round(max_agreement, 4),
     snps_autosomal = sum(autosomal),
-    snps_x_like = sum(x_rows)
+    snps_x_like = sum(x_rows),
+    snps_left_out = left_out
 )
 write.table(snp_summary, paste0(prefix, "_snp_summary.tsv"), sep = "\\t", quote = FALSE, row.names = FALSE, na = "")
 histogram <- function(x, breaks, kind) {
@@ -304,8 +330,7 @@ write.table(data.frame(
 #     of them reads as unmethylated, so the array calls become counts of the
 #     alternative allele. A variant of the file is used when its rs number or its
 #     hg38 position agrees and it has the same two alleles, in either order.
-#   - SNPs heterozygous in more than 90% of ten or more arrays are left out: some
-#     probes of the array do not genotype and read as heterozygous in everyone.
+#   - SNPs with too many heterozygotes are left out, as for the relatedness.
 #   - log10 likelihood ratio of the same person against an unrelated one, with the
 #     allele frequencies of both sources (shrunk towards 0.5) and an error rate of
 #     2%. An array matches above 60 times the number of comparisons, as for the
@@ -388,11 +413,9 @@ if (nzchar(genotypes_file)) {
     dimnames(calls) <- list(sites[["rs"]], samples[["sample"]])
     alternative_unmethylated <- sites[["unmethylated"]] == "ALT"
     calls[alternative_unmethylated, ] <- 2L - calls[alternative_unmethylated, ]
-    if (n >= 10) {
-        genotyping <- !(rowMeans(calls == 1L, na.rm = TRUE) > 0.9)
-        sites <- sites[genotyping, , drop = FALSE]
-        calls <- calls[genotyping, , drop = FALSE]
-    }
+    genotyping <- !sites[["rs"]] %in% rs[not_genotyping]
+    sites <- sites[genotyping, , drop = FALSE]
+    calls <- calls[genotyping, , drop = FALSE]
     external <- read_vcf_snps(genotypes_file, sites)
     if (nrow(external) < 20) {
         stop("--genotypes: ", nrow(external), " of the ", nrow(sites), " usable SNPs of the array are in the VCF file, at least 20 are needed. ",
@@ -456,7 +479,7 @@ if (nrow(shown) > 0) {
         "# id: 'snp_relatedness'",
         "# section_name: 'SNP relatedness'",
         paste0("# description: 'Pairs of arrays called identical or first-degree relatives from ", relatedness[["snps"]],
-               " autosomal SNPs, and the pairs expected to be the same donor (replicate_group). LOD: log10 likelihood ratio against unrelated; a pair is related above ",
+               " autosomal SNPs", if (left_out > 0) paste0(" (", left_out, " more left out: heterozygous in almost everyone)"), ", and the pairs expected to be the same donor (replicate_group). LOD: log10 likelihood ratio against unrelated; a pair is related above ",
                round(relatedness[["threshold"]], 1), ". A true first-degree pair is expected to reach ", round(relatedness[["expected_first_degree"]], 1),
                ", so most relatives are missed when that is below the threshold.'"),
         "# plot_type: 'table'"

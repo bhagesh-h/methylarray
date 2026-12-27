@@ -20,6 +20,12 @@ input:
   - ewastools_source:
       type: string
       description: "ewastools source tarball (URL or path), or null to skip the ewastools QC"
+  - genotypes:
+      type: string
+      description: "VCF file with the genotypes of the individuals (URL or path), or null"
+  - snp_annotation:
+      type: string
+      description: "annotation of the SNP probes (URL or path), read with genotypes"
 output:
   - qc:
       type: channel

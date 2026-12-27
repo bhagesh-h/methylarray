@@ -652,6 +652,7 @@ snp <- read(find("^ewastools_snp_summary\\.tsv$"))
 hist_snp <- if (has("^ewastools_snp_histograms\\.tsv$")) read(find("^ewastools_snp_histograms\\.tsv$")) else NULL
 threshold <- suppressWarnings(as.numeric(param("snp_outlier_threshold")))
 points <- c(sprintf("%d autosomal SNPs genotyped; %d more behave as X-chromosome SNPs.", max(snp[["snps_autosomal"]], na.rm = TRUE), max(snp[["snps_x_like"]], na.rm = TRUE)),
+            if ("snps_left_out" %in% names(snp) && max(snp[["snps_left_out"]]) > 0) sprintf("%d SNPs left out: almost every donor reads as heterozygous, so these probes do not genotype.", max(snp[["snps_left_out"]])),
             sprintf("%d arrays share more than 90%% of their genotypes with another array (highest agreement %.2f, median of the highest %.2f).",
                     sum(snp[["max_agreement"]] > 0.9, na.rm = TRUE), max(snp[["max_agreement"]], na.rm = TRUE), median(snp[["max_agreement"]], na.rm = TRUE)),
             sprintf("%d arrays above the SNP outlier threshold of %s (possible contamination).", sum(snp[["snp_outlier"]] > threshold, na.rm = TRUE), param("snp_outlier_threshold")))
