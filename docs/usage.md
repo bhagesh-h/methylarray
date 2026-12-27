@@ -149,10 +149,10 @@ Columns can come from the samplesheet, the phenotype table or the covariates the
 | `dnam_smoking`   | DNA methylation smoking score (McCartney et al. 2018)                                                 |
 | `cc_<lineage>`   | Estimated fraction of one cell lineage: `cc_B`, `cc_CD4T`, `cc_CD8T`, `cc_NK`, `cc_Mono` or `cc_Gran` |
 | `ctrlpc<k>`      | Principal component `k` of the control-probe intensities                                              |
-| `refactor_<k>` | Reference-free component `k` of the cell composition |
+| `refactor_<k>`   | Reference-free component `k` of the cell composition                                                  |
 | `ancestry_pc<k>` | Genetic ancestry component `k` from the SNP probes                                                    |
 | `@cells`         | `cc_CD4T`, `cc_CD8T`, `cc_B`, `cc_NK` and `cc_Mono` (granulocytes are the reference)                  |
-| `@refactor` | The reference-free components of the cell composition (`--refactor_components`) |
+| `@refactor`      | The reference-free components of the cell composition (`--refactor_components`)                       |
 | `@ctrlpcs`       | The kept control-probe principal components (`--n_ctrl_pcs`)                                          |
 | `@ancestry`      | The genetic ancestry components (`--n_ancestry_pcs`)                                                  |
 | `@technical`     | `plate` and `sentrix_row`                                                                             |
@@ -315,19 +315,19 @@ bcftools view -i 'ID=@array_snps.txt' -O z -o array_snps.vcf.gz genotypes.vcf.gz
 
 The arrays with QC status `PASS` or `FLAG` go on to probe filtering. Every removed probe is listed with its reasons in `probe_filter/` (see [docs/output.md](output.md#probe-filtering)).
 
-| Parameter                    | Default      | Meaning                                                                                                         |
-| ---------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------- |
-| `--probe_fail_fraction`      | `0.1`        | Remove probes with a detection p-value above `--detection_pval` in more than this fraction of arrays            |
-| `--bead_fail_fraction`       | `0.05`       | Remove probes masked for another reason (bead count, quality mask) in more than this fraction of arrays         |
-| `--snp_mask`                 | `common_1pt` | SNP mask: `common_1pt`, `common_5pt`, `afr`, `amr`, `eas`, `eur`, `sas` or `none`                               |
-| `--crosshyb_filter`          | `wgbs`       | Cross-hybridising probes to remove: `wgbs` (WGBS evidence), `blat` (any predicted off-target hit) or `none`     |
-| `--illumina_filter`          | `false`      | Remove the probes of the two Illumina lists (see below) instead of only counting them                           |
-| `--remove_snp_like`          | `false`      | Remove CpGs whose betas look like the genotypes of a SNP (see below) instead of only marking them               |
-| `--exclude_probes`           |              | List of probe IDs or CpG names to remove (URL or path; first column of a text, CSV or TSV file)                 |
-| `--keep_sex_chr`             | `false`      | Keep chrX and chrY probes                                                                                       |
+| Parameter                    | Default      | Meaning                                                                                                                                                   |
+| ---------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--probe_fail_fraction`      | `0.1`        | Remove probes with a detection p-value above `--detection_pval` in more than this fraction of arrays                                                      |
+| `--bead_fail_fraction`       | `0.05`       | Remove probes masked for another reason (bead count, quality mask) in more than this fraction of arrays                                                   |
+| `--snp_mask`                 | `common_1pt` | SNP mask: `common_1pt`, `common_5pt`, `afr`, `amr`, `eas`, `eur`, `sas` or `none`                                                                         |
+| `--crosshyb_filter`          | `wgbs`       | Cross-hybridising probes to remove: `wgbs` (WGBS evidence), `blat` (any predicted off-target hit) or `none`                                               |
+| `--illumina_filter`          | `false`      | Remove the probes of the two Illumina lists (see below) instead of only counting them                                                                     |
+| `--remove_snp_like`          | `false`      | Remove CpGs whose betas look like the genotypes of a SNP (see below) instead of only marking them                                                         |
+| `--exclude_probes`           |              | List of probe IDs or CpG names to remove (URL or path; first column of a text, CSV or TSV file)                                                           |
+| `--keep_sex_chr`             | `false`      | Keep chrX and chrY probes                                                                                                                                 |
 | `--replicate_probe_strategy` | `mean`       | `mean`: one row per CpG, the mean of its replicate probes; `best`: one probe per CpG; `legacy`: the mean of the EPIC v1 probes; `none`: one row per probe |
-| `--probe_filters`            | `all`        | Filter steps to apply: `all`, `none` or a comma-separated list (see below)                                      |
-| `--probe_annotation`         |              | Saved `probe_annotation.tsv.gz`, used instead of building it                                                    |
+| `--probe_filters`            | `all`        | Filter steps to apply: `all`, `none` or a comma-separated list (see below)                                                                                |
+| `--probe_annotation`         |              | Saved `probe_annotation.tsv.gz`, used instead of building it                                                                                              |
 
 The probe annotation comes from two pinned sources: the Peters et al. 2024 extended EPIC v2 manifest (`--probe_manifest_source`, about 300 MB) and the Zhou lab InfiniumAnnotation mask (`--probe_mask_source`). Choose the SNP population that matches the study: the `common_*` masks use global allele frequencies. Values that failed detection or the bead count in only a few arrays stay in the data as `NA`.
 
