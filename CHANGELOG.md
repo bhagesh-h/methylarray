@@ -3,25 +3,12 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## v1.1.3 - [unreleased]
+## v1.1.2 - [2026-12-27]
 
 ### `Added`
 
 - `--preprocessing parallel`: `minfi`, `sesame`, `enmix` and `combined` side by side (`--parallel_methods` selects two or more). Every method gets a folder with the full analysis and its reports. `comparison/` holds the agreement of the methods: beta values per array and per CpG, CpGs kept, replicate arrays (root mean square difference, intraclass correlation), sample QC, cell fractions, clocks, scores and the association models, with a report of its own. An array that fails sample QC with one method is left out for all, so every method analyses the same arrays.
 - `--genotypes`: the SNP probes of every array compared with the genotypes of the individuals in a VCF file, to find swapped samples (`qc/ewastools/ewastools_genotype_concordance.tsv`, MultiQC). The samplesheet column `genotype_id` names the individual of an array. An array that does not match its individual gets the QC status `FLAG`, with the individual it matches instead. `--snp_annotation_source` is the annotation of the SNP probes.
-
-### `Changed`
-
-- SNP probes that do not genotype are left out of the relatedness, the genotype agreement and the comparison with `--genotypes`: more heterozygotes among the donors than Hardy-Weinberg allows (P < 1e-6, the limit of MethylGenotyper), or more than 90% of ten or more donors. `ewastools_snp_summary.tsv` counts them (`snps_left_out`).
-
-### `Fixed`
-
-- `--preprocessing enmix` and `combined` could stop with `creation of server socket failed` when two chunks of arrays reached ENmix at the same moment: every worker process now has a port of its own.
-
-## v1.1.2 - [2026-12-27]
-
-### `Added`
-
 - Associations in men and in women, and a test of the difference between them, for the clocks, scores and cell fractions against the phenotypes: `biomarkers/biomarkers_sex.tsv`, with report heatmaps. `biomarkers/biomarkers_sex_groups.tsv` holds the quantiles by sex and phenotype group for the box plots of the largest differences.
 - `--phenotype_types`: phenotypes tested as outcomes with a model that fits them: `count` (negative binomial), `ordinal` (proportional odds), `conditional` (above zero, and the amount above zero), `survival` (Cox, with survival curves) and `binary` (logistic). Tables `biomarkers/biomarkers_outcomes.tsv` and `biomarkers_survival.tsv`.
 - `--mediation` and `--mediation_sims`: causal mediation models named by the user, in all arrays or by sex, with bootstrap intervals (Tingley et al. 2014). Table `biomarkers/biomarkers_mediation.tsv`.
@@ -52,6 +39,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The trend test of the quartile groups of acceleration holds the covariates of `--clock_covariates`.
 - Without reported ages, the clocks that estimate age, telomere length or cell divisions are left out of the phenotype, cell and batch tests: their raw values follow age. DunedinPACE and the DNA methylation scores are kept.
 - The test data are on the branch `test-datasets` instead of the pipeline branches. The `test` and `test_full` profiles and the module tests read them from there (`--pipelines_testdata_base_path`).
+- SNP probes that do not genotype are left out of the relatedness, the genotype agreement and the comparison with `--genotypes`: more heterozygotes among the donors than Hardy-Weinberg allows (P < 1e-6, the limit of MethylGenotyper), or more than 90% of ten or more donors. `ewastools_snp_summary.tsv` counts them (`snps_left_out`).
+
+### `Fixed`
+
+- `--preprocessing enmix` and `combined` could stop with `creation of server socket failed` when two chunks of arrays reached ENmix at the same moment: every worker process now has a port of its own.
 
 ## v1.1.1 - [2026-11-26]
 
