@@ -63,10 +63,12 @@ runs:
 
         # Image and file downloads sometimes break off on the runners;
         # images already pulled stay in the cache, so one more run usually passes.
+        # Nextflow downloads the nf-core institutional config at every launch and
+        # reports a failed download as "Unable to parse config file".
         # Any other failure fails the job at once.
         if ! run_tests; then
-          if grep -qE 'connection reset by peer|TLS handshake timeout|Read timed out|connect timed out|Can.t stage file' nf-test.log; then
-            echo "::warning::An image download failed (network); running the shard again"
+          if grep -qE 'connection reset by peer|TLS handshake timeout|Read timed out|connect timed out|Can.t stage file|Unable to parse config file' nf-test.log; then
+            echo "::warning::A download failed (network); running the shard again"
             run_tests
           else
             exit 1
