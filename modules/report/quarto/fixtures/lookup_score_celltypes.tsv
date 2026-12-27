@@ -1,0 +1,4 @@
+contrast	query	hits	hits_in_reference	hits_that_differ	share_that_differ	share_expected	share_tested	odds_ratio	ci_low	ci_high	p_value	main_cell_type	share_main_cell_type
+score	all	20	20	10	0.5	0.1105	0.1105	8.4	3.454	20.43	1.757e-07	Bcell	1
+score	higher	12	12	9	0.75	0.1105	0.1105	25.22	6.766	94	3.539e-11	Bcell	1
+score	lower	8	8	1	0.125	0.1105	0.1105	1.15	0.1408	9.403	0.896	Bcell	1

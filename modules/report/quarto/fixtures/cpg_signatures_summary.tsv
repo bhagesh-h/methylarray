@@ -1,0 +1,10 @@
+signature	score	cpgs	present	present_by_legacy_id	share_present	after_probe_filter	version	coherence	null_mean	null_low	null_high	p_value	null_sets	arrays	share_above_null	note
+process	mean signed z	30	30	0	1	27	all	0.4888	3e-04	-0.0131	0.0146	0.004975	200	40	0.275	
+process	mean signed z	30	30	0	1	27	cells held	0.5117	2e-04	-0.0141	0.0173	0.004975	200	40	0.275	
+cells	mean signed z	30	30	0	1	30	all	0.507	-5e-04	-0.0139	0.0157	0.004975	200	40	0.35	
+cells	mean signed z	30	30	0	1	30	cells held	0.0056	-3e-04	-0.0151	0.0158	0.2388	200	40	0	
+unrelated	mean signed z	30	30	0	1	30	all	0.001	-3e-04	-0.0138	0.0165	0.4179	200	40	0	
+unrelated	mean signed z	30	30	0	1	30	cells held	0.0012	-2e-04	-0.0153	0.0185	0.393	200	40	0.025	
+weighted	weighted sum of beta	20	18	1	0.9	18	all	9e-04	-0.003	-0.0225	0.0211	0.3731	200	40	0	
+weighted	weighted sum of beta	20	18	1	0.9	18	cells held	2e-04	-0.0028	-0.0235	0.0255	0.3582	200	40	0	
+absent	mean signed z	2	0	0	0	0	all									no CpG in the data

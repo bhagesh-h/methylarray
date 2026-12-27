@@ -1,0 +1,14 @@
+{
+  "model": "score",
+  "contrasts": {
+    "score": {
+      "genes_with_a_hit": 46,
+      "genes_tested": 600,
+      "status": "run",
+      "notes": null
+    }
+  },
+  "gene_names": 603,
+  "gene_names_without_entrez_id": 3,
+  "status": "run"
+}

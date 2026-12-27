@@ -1,0 +1,4 @@
+signature	cpg	direction
+process	cg00000001	1
+process	cg00000001	-1
+process	cg00000002	1

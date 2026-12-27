@@ -71,3 +71,14 @@ with open("clocks_robust.tsv", "w") as out:
         h = 0.9 * r["eaa_h"] + robust_random.gauss(0, 1)
         hn = 0.5 * r["eaa_hn"] + robust_random.gauss(0, 2)
         out.write("%s\t%s\t%.4f\t%.4f\t%.4f\t%.4f\n" % (r["sample"], r["age"], r["age"] + h, r["age"] + hn, h, hn))
+
+# A CpG signature that follows the BMI, from its own random numbers so that the other files stay the same
+signature_rng = random.Random(23)
+with open("phenotypes.tsv") as table:
+    header, *lines = [line.rstrip("\n").split("\t") for line in table]
+with open("cpg_signatures.tsv", "w") as out:
+    out.write("sample\tsig_bmi\n")
+    for row in lines:
+        bmi = row[header.index("bmi")]
+        value = signature_rng.gauss(0, 1) + ((float(bmi) - 28) / 3 if bmi not in ("", "NA") else 0)
+        out.write(f"{row[0]}\t{value:.4f}\n")

@@ -38,7 +38,7 @@ rows = []
 for i in order:
     p = f"{two_sided(z[i]):.4g}"
     rows.append([names[i], "chr1", 1000 * (i + 1), f"GENE{i % 300:03d}", "", "", "score", f"{z[i] * 0.07:.5f}", 0.07, f"{z[i] * 0.01:.5f}", f"{z[i]:.4f}",
-                 p, f"{fdr[i]:.4g}", p, f"{fdr[i]:.4g}", 0.5, 40])
+                 p, f"{fdr[i]:.4g}", p, f"{fdr[i]:.4g}", 0.25 if i % 2 else 0.5, 40])
 write("ewas_score_stats.tsv.gz", ["cpg_id", "chr", "pos", "gene", "gene_group", "cgi_relation", "contrast", "logfc_m", "se_m", "delta_beta", "t",
                                   "p_value", "fdr", "p_bacon", "fdr_bacon", "mean_beta", "n"], rows)
 
@@ -72,3 +72,11 @@ write("external.tsv", ["CpG", "effect", "P", "label"], rows)
 rows = [[n, f"EXPR{i:02d}", "-0.5" if i < 7 else "0.4", "1e-8"] for i, n in enumerate(names[:10])] + [[names[0], "EXPR99", "-0.2", "1e-7"]]
 rows += [[n, f"OTHER{i:02d}", "-0.3" if i % 2 else "0.3", "1e-8"] for i, n in enumerate(names[600:700])] + [[names[10], "WEAK", "0.1", "0.01"]]
 write("eqtm.tsv", ["cpg", "gene", "effect", "p"], rows)
+
+# Purified cell types: 9 of the 12 hits with higher and 1 of the 8 with lower methylation differ between the types (B cells apart),
+# and 200 of the other CpGs. CpG 5 has its 450K name; the last 100 CpGs are not in the reference.
+rows = []
+for i, n in enumerate(names[:1900]):
+    differs = i < 9 or i == 12 or 100 <= i < 300
+    rows.append([legacy.get(n, n), 0.9 if differs else 0.5, 0.45 if differs else 0.52, 0.5])
+write("celltypes.tsv.gz", ["cpg", "Bcell", "Mono", "Neu"], rows)
