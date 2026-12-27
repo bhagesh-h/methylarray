@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The hits of the association models are the CpGs after the bacon correction of bias and inflation in every step: summary, model comparison, report, regions (also the estimates and standard errors) and enrichment. Before, all of these used the uncorrected P-values. `--ewas_correction none` gives the earlier results, and `-profile qi` uses it.
 - One array per declared `replicate_group` is analysed; the others get the QC status `REPLICATE`. Before, every array counted as an independent observation. `--replicate_handling all` keeps them.
 - Cell-adjusted age acceleration (`ieaa_` columns) holds the `cent12CT` lineages other than granulocytes, like the `cells held` tests and `@cells`. Before, it held six fractions of the `centDHSbloodDMC` reference, so the two cell-adjusted versions of a clock differed.
+- An array fails sample QC when bisulfite conversion failed: more signal from the unconverted than from the converted controls in both probe designs. Before, it was only flagged. The reasons also say when several arrays of one BeadChip miss a conversion control.
 - The trend test of the quartile groups of acceleration holds the covariates of `--clock_covariates`.
 - Without reported ages, the clocks that estimate age, telomere length or cell divisions are left out of the phenotype, cell and batch tests: their raw values follow age. DunedinPACE and the DNA methylation scores are kept.
 
