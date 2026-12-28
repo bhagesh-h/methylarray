@@ -542,6 +542,18 @@ These informed the design or are candidates for later versions. The pipeline doe
 
 ## Background reviews that informed the design
 
+- [Methods for cell-type heterogeneity compared (1)](https://doi.org/10.1186/s13059-016-0935-y)
+
+  > McGregor K, Bernatsky S, Colmegna I, et al. An evaluation of methods correcting for cell-type heterogeneity in DNA methylation studies. Genome Biol. 2016;17:84.
+
+- [Methods for cell-type heterogeneity compared (2)](https://doi.org/10.1186/s12859-017-1611-2)
+
+  > Kaushal A, Zhang H, Karmaus WJJ, et al. Comparison of different cell type correction methods for genome-scale epigenetics studies. BMC Bioinformatics. 2017;18:216.
+
+- [Methods for cell-type heterogeneity compared (3)](https://doi.org/10.1093/bib/bby068)
+
+  > Brägelmann J, Lorenzo Bermejo J. A comparative analysis of cell-type adjustment methods for epigenome-wide association studies based on simulated and real data sets. Brief Bioinform. 2019;20(6):2055-2065.
+
 - [Analysing and interpreting DNA methylation data](https://doi.org/10.1038/nrg3273)
 
   > Bock C. Nat Rev Genet. 2012;13(10):705-719.

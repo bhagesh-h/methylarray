@@ -1,0 +1,64 @@
+nextflow_workflow {
+
+    name "Test Workflow PROBE_FILTER"
+    script "../main.nf"
+    workflow "PROBE_FILTER"
+
+    tag "subworkflows"
+    tag "subworkflows_local"
+    tag "probe_filter"
+
+    def filterData = new TestData("probes/filter")
+
+    // Without and with a list of probes to remove
+
+    test("no list") {
+
+        tag "fast"
+
+        when {
+            workflow {
+                """
+                input[0] = channel.of([ [ id: 'minfi' ], file("$filterData/test_se", checkIfExists: true) ])
+                input[1] = channel.of([ [ id: 'sample_qc' ], file("$filterData/retained.txt", checkIfExists: true) ])
+                input[2] = channel.value(file("$filterData/annotation.tsv.gz", checkIfExists: true))
+                input[3] = null
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.success },
+                { assert workflow.out.se[0][0] == [ id: 'minfi' ] },
+                { assert !path(workflow.out.attrition[0][1]).text.contains('exclusion_list') },
+                { assert workflow.out.snp_like.size() == 1 }
+            )
+        }
+    }
+
+    test("list of probes to remove") {
+
+        tag "fast"
+
+        when {
+            workflow {
+                """
+                input[0] = channel.of([ [ id: 'minfi' ], file("$filterData/test_se", checkIfExists: true) ])
+                input[1] = channel.of([ [ id: 'sample_qc' ], file("$filterData/retained.txt", checkIfExists: true) ])
+                input[2] = channel.value(file("$filterData/annotation.tsv.gz", checkIfExists: true))
+                input[3] = "$filterData/exclude.csv"
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.success },
+                { assert workflow.out.se[0][0] == [ id: 'minfi' ] },
+                { assert path(workflow.out.attrition[0][1]).text.contains('exclusion_list') },
+                { assert workflow.out.snp_like.size() == 1 }
+            )
+        }
+    }
+}
