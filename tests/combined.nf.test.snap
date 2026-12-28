@@ -138,7 +138,7 @@
                     "variancePartition": "stub"
                 },
                 "Workflow": {
-                    "bhagesh-h/methylarray": "v1.1.2"
+                    "bhagesh-h/methylarray": "v1.1.3"
                 }
             },
             [
