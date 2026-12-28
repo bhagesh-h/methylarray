@@ -47,8 +47,40 @@ nextflow_process {
                 { assert summary.plate.type == 'random' && summary.age.type == 'fixed' && summary.plate.arrays == '48' },
                 // each planted effect explains about half of the variance of its CpGs
                 { assert mean('plate', 1..200) > 30 && mean('sex', 201..400) > 30 && mean('age', 401..600) > 30 },
-                { assert mean('plate', 401..600) < 10 },
+                { assert mean('plate', 401..600) < 10 && mean('plate', 201..400) < 5 },
                 { assert snapshot(process.out.versions).match() }
+            )
+        }
+    }
+
+    test("cell fractions on a very different scale from the age") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'minfi' ],
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/cell_fractions_low_variation.tsv", checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            def t = path(process.out.variance[0][1]).linesGzip.collect { line -> line.split('\t', -1) as List }
+            def rows = t.drop(1).collect { values -> [t[0], values].transpose().collectEntries() }
+            def mean = { variable, range -> range.collect { i -> rows.find { row -> row.cpg_id == String.format('cg%08d', i) }[variable] as double }.sum() / range.size() }
+            assertAll(
+                { assert process.success },
+                { assert rows.size() == 600 },
+                { assert mean('plate', 1..200) > 30 && mean('sex', 201..400) > 30 && mean('age', 401..600) > 30 },
+                // sex follows from the plate in these arrays: its effect must not go to the plate
+                { assert mean('plate', 201..400) < 5 }
             )
         }
     }
