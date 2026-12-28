@@ -26,9 +26,13 @@ PAGES = {
     "CHANGELOG.md": "changelog.md",
     "docs/usage.md": "usage.md",
     "docs/output.md": "output.md",
+    "docs/parameters.md": "parameters.md",
     "docs/CONTRIBUTING.md": "contributing.md",
     "docs/developer.md": "developer.md",
     "docs/development/lint_exceptions.md": "development/lint_exceptions.md",
+    "docs/development/versions.md": "development/versions.md",
+    "docs/development/licences.md": "development/licences.md",
+    "docs/development/release.md": "development/release.md",
 }
 # files copied as they are (images)
 ASSETS = {"docs/images/metro_map.svg": "images/metro_map.svg"}

@@ -105,6 +105,73 @@ nextflow_process {
         }
     }
 
+    test("SNP-like CpGs marked") {
+
+        tag "fast"
+
+        when {
+            params {
+                remove_snp_like = false
+            }
+            process {
+                """
+                input[0] = [
+                    [ id: 'test' ],
+                    file("$testData/snp_like_se", checkIfExists: true),
+                    file("$testData/snp_like_retained.txt", checkIfExists: true),
+                    file("$testData/snp_like_annotation.tsv.gz", checkIfExists: true),
+                    []
+                ]
+                """
+            }
+        }
+
+        then {
+            def found = path(process.out.snp_like[0][1]).readLines().drop(1).collect { line -> line.split('\t')[1] }
+            def flagged = path(process.out.attrition[0][1]).readLines().find { line -> line.startsWith('report_only_snp_like') }.split('\t')
+            assertAll(
+                { assert process.success },
+                // genotypes of a common variant, also with missing values and an outlier; not: a continuous CpG,
+                // two groups, uneven gaps, a small span, three groups on chrX
+                { assert found.sort() == ['cg00000001', 'cg00000002'] },
+                { assert flagged[3] as int == 2 },
+                { assert path(process.out.multiqc[0][1]).text.contains('7 CpGs after collapsing') },
+                { assert snapshot(process.out.snp_like, process.out.snp_like_histogram).match() }
+            )
+        }
+    }
+
+    test("SNP-like CpGs removed") {
+
+        tag "fast"
+
+        when {
+            params {
+                remove_snp_like = true
+            }
+            process {
+                """
+                input[0] = [
+                    [ id: 'test' ],
+                    file("$testData/snp_like_se", checkIfExists: true),
+                    file("$testData/snp_like_retained.txt", checkIfExists: true),
+                    file("$testData/snp_like_annotation.tsv.gz", checkIfExists: true),
+                    []
+                ]
+                """
+            }
+        }
+
+        then {
+            def removed = path(process.out.attrition[0][1]).readLines().drop(1).collectEntries { line -> def f = line.split('\t'); [ f[0], f[1] as int ] }
+            assertAll(
+                { assert process.success },
+                { assert removed.snp_like == 2 && !removed.containsKey('report_only_snp_like') },
+                { assert path(process.out.multiqc[0][1]).text.contains('5 CpGs after collapsing') }
+            )
+        }
+    }
+
     test("only the sex chromosomes removed, replicate probes kept") {
 
         tag "fast"
@@ -210,6 +277,41 @@ nextflow_process {
                 { assert process.success },
                 { assert removed == [ start: 0, probe_type: 1, poor_replicate: 1 ] },
                 { assert exclusions == [ 'rs00000003_TC11': 'probe_type', 'cg00000002_TC12': 'poor_replicate' ] }
+            )
+        }
+    }
+
+    test("replicate probe of EPIC v1 preferred") {
+
+        tag "fast"
+
+        when {
+            params {
+                replicate_probe_strategy = 'legacy'
+                probe_filters            = 'none'
+            }
+            process {
+                """
+                input[0] = [
+                    [ id: 'test' ],
+                    file("$testData/test_se", checkIfExists: true),
+                    file("$testData/retained.txt", checkIfExists: true),
+                    file("$testData/annotation_epicv1.tsv.gz", checkIfExists: true),
+                    []
+                ]
+                """
+            }
+        }
+
+        then {
+            def removed = path(process.out.attrition[0][1]).readLines().drop(1).findAll { line -> !line.startsWith('report_only') }.collectEntries { line ->
+                def f = line.split('\t'); [ f[0], f[1] as int ]
+            }
+            def exclusions = path(process.out.exclusions[0][1]).linesGzip.drop(1).collectEntries { line -> def f = line.split('\t'); [ f[0], f[1] ] }
+            assertAll(
+                { assert process.success },
+                { assert removed == [ start: 0, probe_type: 1, not_epicv1_probe: 1, poor_replicate: 0 ] },
+                { assert exclusions == [ 'rs00000003_TC11': 'probe_type', 'cg00000002_TC11': 'not_epicv1_probe' ] }
             )
         }
     }

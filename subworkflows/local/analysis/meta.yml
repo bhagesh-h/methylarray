@@ -9,6 +9,7 @@ keywords:
 components:
   - ancestry/pcs
   - biomarkers/associate
+  - biomarkers/genotypes
   - biomarkers/mediation
   - biomarkers/outcomes
   - cell_composition
@@ -21,6 +22,7 @@ components:
   - exploration
   - export/geo
   - probe_filter
+  - refactor/components
   - sample_qc
   - utils_nfcore_methylarray_pipeline
 input:
@@ -51,6 +53,9 @@ input:
   - ch_snp_conflicts:
       type: channel
       description: "ewastools identity conflicts, or []"
+  - ch_snp_genotypes:
+      type: channel
+      description: "genotypes of the arrays at the SNP probes, or []"
   - ch_controls:
       type: channel
       description: "control-probe intensities, or []"

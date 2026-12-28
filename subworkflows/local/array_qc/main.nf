@@ -33,6 +33,7 @@ workflow ARRAY_QC {
     qc        = EWASTOOLS_QC.out.qc.map { _meta, qc -> qc }                      // channel: ewastools QC table
     conflicts = EWASTOOLS_QC.out.conflicts.map { _meta, conflicts -> conflicts } // channel: identity conflicts
     controls  = EWASTOOLS_QC.out.controls.map { _meta, controls -> controls }    // channel: control-probe intensities
+    genotypes = EWASTOOLS_QC.out.genotypes.map { _meta, calls -> calls }         // channel: genotypes of the arrays at the SNP probes
     snp       = EWASTOOLS_QC.out.snp_summary
         .mix(EWASTOOLS_QC.out.snp_histograms, EWASTOOLS_QC.out.relatedness, EWASTOOLS_QC.out.relatedness_summary)
         .map { _meta, f -> f }                                                   // channel: SNP summary, histograms and relatedness

@@ -34,6 +34,12 @@ output:
   - exclusions:
       type: channel
       description: "[ meta, removed probes with their reasons ]"
+  - snp_like:
+      type: channel
+      description: "[ meta, CpGs with betas like the genotypes of a SNP ]"
+  - snp_like_histogram:
+      type: channel
+      description: "[ meta, arrays per beta bin for six of them ]"
   - multiqc:
       type: channel
       description: "[ meta, MultiQC custom content ]"

@@ -9,19 +9,19 @@ workflow SAMPLE_QC {
 
     take:
     method              // string: preprocessing method
-    ch_samplesheet      // channel: [ meta, idat_red, idat_grn ] for every array, including excluded ones
+    ch_samplesheet      // channel: [ meta, idat_red, idat_grn ] for every array, including excluded ones and those with unreadable IDAT files (meta.idat_error)
     ch_preprocessing_qc // channel: QC table of the preprocessing method
     ch_other_qc         // channel: list of the QC tables of the other preprocessing methods, or []
     ch_ewastools_qc     // channel: ewastools QC table, or []
     ch_snp_conflicts    // channel: ewastools identity conflicts, or []
 
     main:
-    // Every samplesheet row, so that excluded arrays are listed too
+    // Every samplesheet row, so that excluded and unreadable arrays are listed too
     def ch_samples = ch_samplesheet
         .map { meta, _idat_red, _idat_grn ->
-            [ meta.id, meta.reported_sex ?: '', meta.replicate_group ?: '', meta.exclude ? 'true' : 'false', meta.sentrix_id ?: '' ].join('\t')
+            [ meta.id, meta.reported_sex ?: '', meta.replicate_group ?: '', meta.exclude ? 'true' : 'false', meta.sentrix_id ?: '', meta.idat_error ?: '' ].join('\t')
         }
-        .collectFile(name: 'samples.tsv', seed: 'sample\treported_sex\treplicate_group\texclude\tsentrix_id', newLine: true, sort: true)
+        .collectFile(name: 'samples.tsv', seed: 'sample\treported_sex\treplicate_group\texclude\tsentrix_id\tidat_error', newLine: true, sort: true)
 
     SAMPLEQC_SUMMARY(
         ch_samples

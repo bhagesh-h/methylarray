@@ -25,5 +25,7 @@ workflow PROBE_FILTER {
     se_uncollapsed = PROBES_FILTER.out.se_uncollapsed // channel: [ meta, filtered SummarizedExperiment, one row per probe ]
     attrition      = PROBES_FILTER.out.attrition      // channel: [ meta, probe attrition table ]
     exclusions     = PROBES_FILTER.out.exclusions     // channel: [ meta, removed probes with their reasons ]
+    snp_like       = PROBES_FILTER.out.snp_like       // channel: [ meta, CpGs with betas like the genotypes of a SNP ]
+    snp_like_histogram = PROBES_FILTER.out.snp_like_histogram // channel: [ meta, arrays per beta bin for six of them ]
     multiqc        = PROBES_FILTER.out.multiqc        // channel: [ meta, MultiQC custom content ]
 }

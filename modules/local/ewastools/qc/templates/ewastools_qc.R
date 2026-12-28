@@ -149,7 +149,7 @@ qc <- data.frame(
     check.names = FALSE
 )
 
-# SNP summaries (aggregates only, no genotypes are written): genotypes called
+# SNP summaries (aggregates only, no genotypes are published): genotypes called
 # from the SNP probe betas (below 0.2, 0.2 to 0.8, above 0.8 = 0, 1, 2 B
 # alleles). SNPs at which men are almost never heterozygous (below 2%) and
 # women often are (above 10%) behave as X-chromosome SNPs; sex is the reported
@@ -193,6 +193,9 @@ if (length(donors) >= 10) {
 autosomal <- !x_like & !not_genotyping & !duplicated(rs)
 left_out <- sum(not_genotyping & !duplicated(rs))
 g <- geno[autosomal, , drop = FALSE]
+# For the SNP associations (--snp_associations): used by that step, not published
+rownames(g) <- rs[autosomal]
+write.table(data.frame(sample = samples[["sample"]], t(g), check.names = FALSE), paste0(prefix, ".genotypes.tsv"), sep = "\\t", quote = FALSE, row.names = FALSE, na = "")
 g[is.na(g)] <- -1L
 agreement <- (crossprod(g == 0L) + crossprod(g == 1L) + crossprod(g == 2L)) / max(1, nrow(g))
 diag(agreement) <- NA

@@ -39,7 +39,8 @@ The pipeline is built for the **Infinium MethylationEPIC v2.0 BeadChip** and han
 
 1. Validate the samplesheet, phenotype table and model definitions against JSON schemas ([nf-schema](https://github.com/nextflow-io/nf-schema)) and against each other.
 2. Preprocess the arrays with one of four routes (see [Preprocessing options](#preprocessing-options)): [minfi](https://bioconductor.org/packages/minfi/) (default), [SeSAMe](https://bioconductor.org/packages/sesame/), [ENmix](https://bioconductor.org/packages/ENmix/) or a combined route. No array or probe is removed here; failed values are masked.
-3. Sample QC, with [ewastools](https://github.com/hhhh5/ewastools) for all checks except detection:
+3. Sample QC, with [ewastools](https://github.com/hhhh5/ewastools) for all checks except the first two:
+   - IDAT files that cannot be read (the run goes on without the array)
    - fraction of undetected probes, from the preprocessing route
    - Illumina BeadArray Controls Reporter metrics
    - predicted against reported sex
@@ -54,9 +55,9 @@ The pipeline is built for the **Infinium MethylationEPIC v2.0 BeadChip** and han
    - probes failing detection or the bead count in too many arrays
    - SNP-affected probes (global or population-specific masks), the Zhou general mask and cross-hybridising probes
 
-   Probes with manifest position mismatches (Peters et al. 2024 `MismatchPos`) and poorly titrating probes (Zhou) are annotated and counted, never removed. Illumina's flagged and mapping-inaccuracy probes, from user-supplied lists, are counted unless `--illumina_filter` removes them, and `--exclude_probes` removes a list of your own. `--probe_filters` applies only the steps you name. EPIC v2 replicate probes are then averaged per CpG, reduced to the best one or kept apart (`--replicate_probe_strategy`). An attrition table documents each step, and `-profile qi` sets the rules of Qi et al. (2025).
+   Probes with manifest position mismatches (Peters et al. 2024 `MismatchPos`) and poorly titrating probes (Zhou) are annotated and counted, never removed. Illumina's flagged and mapping-inaccuracy probes, from user-supplied lists, are counted unless `--illumina_filter` removes them, and `--exclude_probes` removes a list of your own. CpGs that look like an unlisted SNP (LaBarre et al. 2019) are marked, and removed with `--remove_snp_like`. `--probe_filters` applies only the steps you name. EPIC v2 replicate probes are then averaged per CpG, averaged over the EPIC v1 probes, reduced to the best one or kept apart (`--replicate_probe_strategy`). An attrition table documents each step, and `-profile qi` sets the rules of Qi et al. (2025).
 
-5. Estimate leukocyte fractions with [EpiDISH](https://bioconductor.org/packages/EpiDISH/) (12-type `cent12CT` reference, with the 7-type `centDHSbloodDMC` reference for comparison).
+5. Estimate leukocyte fractions with [EpiDISH](https://bioconductor.org/packages/EpiDISH/) (12-type `cent12CT` reference, with the 7-type `centDHSbloodDMC` reference for comparison); for other tissues, compute reference-free components of the cell composition (ReFACTor).
 6. Compute epigenetic clocks with [dnaMethyAge](https://github.com/yiluyucheng/dnaMethyAge) (Horvath, Hannum, PhenoAge, skin and blood, PC clocks, DNAmTL, epiTOC2 and others) and [DunedinPACE](https://github.com/danbelsky/DunedinPACE), with age acceleration and the probe coverage of every clock.
 7. Compute DNA methylation scores for smoking, alcohol and BMI (McCartney et al. 2018) and IL-6 (Stevenson et al. 2021), with their probe coverage, and optionally published CpG signatures (`--cpg_signatures`) with a test whether their CpGs vary together.
 8. Exploratory analysis:

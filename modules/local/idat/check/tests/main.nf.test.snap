@@ -1,0 +1,68 @@
+{
+    "damaged and mixed files - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "idat_unreadable"
+                        },
+                        "idat_unreadable.tsv:md5,a260931afabe8fe029ee8dd40ab1a384"
+                    ]
+                ],
+                "1": [
+                    "versions.yml:md5,e519dcacfc7fd878ca5197de7375b6ec"
+                ],
+                "unreadable": [
+                    [
+                        {
+                            "id": "idat_unreadable"
+                        },
+                        "idat_unreadable.tsv:md5,a260931afabe8fe029ee8dd40ab1a384"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,e519dcacfc7fd878ca5197de7375b6ec"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-27T22:52:05.353531878",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    },
+    "damaged and mixed files": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "idat_unreadable"
+                        },
+                        "idat_unreadable.tsv:md5,435c6a866d35c2322b2e0d14dd995e17"
+                    ]
+                ],
+                "1": [
+                    "versions.yml:md5,f93bc6fd6835fd17e6b625b7304211ed"
+                ],
+                "unreadable": [
+                    [
+                        {
+                            "id": "idat_unreadable"
+                        },
+                        "idat_unreadable.tsv:md5,435c6a866d35c2322b2e0d14dd995e17"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,f93bc6fd6835fd17e6b625b7304211ed"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-27T22:51:57.710831499",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    }
+}

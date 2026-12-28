@@ -11,6 +11,9 @@
                     "R": "stub",
                     "jsonlite": "stub"
                 },
+                "BIOMARKERS_GENOTYPES": {
+                    "R": "stub"
+                },
                 "BIOMARKERS_MEDIATION": {
                     "R": "stub",
                     "mediation": "stub"
@@ -88,6 +91,9 @@
                     "data.table": "stub",
                     "minfi": "stub"
                 },
+                "IDAT_CHECK": {
+                    "illuminaio": "stub"
+                },
                 "KYCG_CACHE": {
                     "ExperimentHub": "stub",
                     "knowYourCG": "stub"
@@ -143,6 +149,8 @@
                 "biomarkers/biomarkers_cells_measures.tsv",
                 "biomarkers/biomarkers_cells_phenotypes.tsv",
                 "biomarkers/biomarkers_contamination.tsv",
+                "biomarkers/biomarkers_genotypes.tsv",
+                "biomarkers/biomarkers_genotypes_summary.tsv",
                 "biomarkers/biomarkers_mediation.tsv",
                 "biomarkers/biomarkers_missing.tsv",
                 "biomarkers/biomarkers_outcomes.tsv",
@@ -288,6 +296,8 @@
                 "probe_filter/combined_filtered_se",
                 "probe_filter/combined_filtered_se/assays.h5",
                 "probe_filter/combined_filtered_se/se.rds",
+                "probe_filter/combined_filtered_snp_like.tsv",
+                "probe_filter/combined_filtered_snp_like_histogram.tsv",
                 "qc",
                 "qc/combined",
                 "qc/combined/combined_qc.tsv",
@@ -315,6 +325,8 @@
                 "biomarkers_cells_measures.tsv:md5,5171816fe4fa28ee0f5b42234ecb96ab",
                 "biomarkers_cells_phenotypes.tsv:md5,3d669de7cc5da60259c93a5cf93f179c",
                 "biomarkers_contamination.tsv:md5,bd80f2be4ca00d182a917b4b01789fb6",
+                "biomarkers_genotypes.tsv:md5,7367b63e8b60d2253f354f20f1df77bd",
+                "biomarkers_genotypes_summary.tsv:md5,b9f69004490c31ec97731e45592a03a1",
                 "biomarkers_mediation.tsv:md5,90b4e2bcdb653e1c6390848fb701258e",
                 "biomarkers_missing.tsv:md5,8639884b251d1309904de6f626fcdb29",
                 "biomarkers_outcomes.tsv:md5,c49e4d084f3a9ace54c7faf030b84098",
@@ -425,6 +437,8 @@
                 ".stub:md5,d41d8cd98f00b204e9800998ecf8427e",
                 "combined_filtered_attrition.tsv:md5,fa491f1fa7e6fbdeb2b5f8490c93bf31",
                 "combined_filtered_exclusions.tsv.gz:md5,c6cc1cc059afd2343a237bf1880d2041",
+                "combined_filtered_snp_like.tsv:md5,519601fa0e9b7957b21d51513125de5c",
+                "combined_filtered_snp_like_histogram.tsv:md5,5ebcfea2aa4598072d6dc7bc1fc79b1e",
                 "combined_qc.tsv:md5,b3186e23893264cb8b0715bcdb2da4ef",
                 "ewastools_controls.tsv.gz:md5,d41d8cd98f00b204e9800998ecf8427e",
                 "ewastools_genotype_concordance.tsv:md5,98e82ac38aae637924e096ccd656ce42",
@@ -439,7 +453,7 @@
                 "sesame_qc.tsv:md5,b3186e23893264cb8b0715bcdb2da4ef"
             ]
         ],
-        "timestamp": "2026-12-27T20:42:50.110438885",
+        "timestamp": "2026-12-27T23:29:45.025671311",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.6"

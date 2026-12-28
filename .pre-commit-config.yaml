@@ -46,6 +46,12 @@ repos:
         args: ["-output", "json"]
   - repo: local
     hooks:
+      - id: reference-docs
+        name: Write docs/parameters.md and docs/development/versions.md from the code
+        entry: python3 dev/docs/build_reference.py
+        language: system
+        pass_filenames: false
+        files: '^(nextflow_schema\.json|nextflow\.config|modules/local/.*/(environment\.yml|main\.nf)|docs/parameters\.md|docs/development/versions\.md|dev/docs/build_reference\.py)$'
       - id: block-pipeline-outdir
         name: Prevent committing output from pipeline test runs to the pipeline code itself
         entry: ./.hooks/block_pipeline_outdir.sh

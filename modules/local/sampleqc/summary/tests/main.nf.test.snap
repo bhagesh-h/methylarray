@@ -160,6 +160,31 @@
             "nextflow": "26.10.6"
         }
     },
+    "unreadable IDAT files": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "sample_qc"
+                    },
+                    "sample_qc.tsv:md5,f6098998306aea4a55bc366e1a677722"
+                ]
+            ],
+            [
+                [
+                    {
+                        "id": "sample_qc"
+                    },
+                    "sample_qc_retained.txt:md5,708b724a8e82073d6d825f666eeb80bb"
+                ]
+            ]
+        ],
+        "timestamp": "2026-12-27T22:52:28.203695764",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    },
     "all checks": {
         "content": [
             {

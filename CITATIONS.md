@@ -6,7 +6,7 @@ This file is the single reference list for the pipeline. The README, the documen
 
 - methylarray
 
-  > A Zenodo DOI will be minted at the first release. Until then, cite the GitHub repository and the exact version or commit you ran.
+  > Cite the archived release you ran: [10.5281/zenodo.24399752](https://doi.org/10.5281/zenodo.24399752) resolves to the latest version, and Zenodo lists the DOI of every version.
 
 ## Frameworks
 
@@ -173,6 +173,28 @@ This file is the single reference list for the pipeline. The README, the documen
   > Höffler KD, Katrinli S, Halvorsen MW, et al. Optimizing genetic ancestry adjustment in DNA methylation studies: a comparative analysis of approaches. Epigenetics Chromatin. 2025;18(1):69.
 
   The pipeline implements the published method; it does not use the EpiAnceR scripts.
+
+- [ReFACTor (reference-free components of the cell composition)](https://doi.org/10.1038/nmeth.3809)
+
+  > Rahmani E, Zaitlen N, Baran Y, et al. Sparse PCA corrects for cell type heterogeneity in epigenome-wide association studies. Nat Methods. 2016;13(5):443-445.
+
+  The pipeline implements the published algorithm; it does not use the ReFACTor scripts.
+
+- [Genome-wide association studies of the epigenetic clocks](https://doi.org/10.1186/s13059-021-02398-9)
+
+  > McCartney DL, Min JL, Richmond RC, et al. Genome-wide association studies identify 137 genetic loci for DNA methylation biomarkers of aging. Genome Biol. 2021;22(1):194.
+
+  Background of `--snp_associations`; none of its data are used.
+
+- [MethylToSNP (CpGs that look like a SNP)](https://doi.org/10.1186/s13072-019-0321-6)
+
+  > LaBarre BA, Goncearenco A, Petrykowska HM, et al. MethylToSNP: identifying SNPs in Illumina DNA methylation array data. Epigenetics Chromatin. 2019;12(1):79.
+
+  The pipeline implements the published rule; it does not use the package.
+
+- [Gap hunting (why CpGs with separate groups are marked, not removed)](https://doi.org/10.1186/s13072-016-0107-z)
+
+  > Andrews SV, Ladd-Acosta C, Feinberg AP, Hansen KD, Fallin MD. "Gap hunting" to characterize clustered probe signals in Illumina methylation array data. Epigenetics Chromatin. 2016;9:56.
 
 - [GoDMC methylation QTLs](https://doi.org/10.1038/s41588-021-00923-x)
 

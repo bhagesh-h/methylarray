@@ -1,0 +1,101 @@
+nextflow_process {
+
+    name "Test Process BIOMARKERS_GENOTYPES"
+    script "../main.nf"
+    process "BIOMARKERS_GENOTYPES"
+
+    def testData = new TestData("biomarkers/genotypes")
+
+    tag "modules"
+    tag "modules_local"
+    tag "biomarkers"
+    tag "biomarkers/genotypes"
+
+    // Simulated data (biomarkers/genotypes/make_fixture.py): rs1 raises clock A by 0.6 SD
+    // per allele, rs2 only follows ancestry like clock B, rs3 has too few carriers
+
+    test("one SNP with an effect") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'biomarkers' ],
+                    file("$testData/values.tsv", checkIfExists: true),
+                    file("$testData/genotypes.tsv", checkIfExists: true),
+                    file("$testData/ancestry_pcs.tsv", checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            def lines = path(process.out.associations[0][1]).readLines().collect { line -> line.split('\t', -1) as List }
+            def rows = lines.drop(1).collect { values -> [lines[0], values].transpose().collectEntries() }
+            def hits = rows.findAll { row -> (row.q as double) < 0.05 }
+            assertAll(
+                { assert process.success },
+                { assert hits.collect { row -> [row.snp, row.measure] } == [['rs1', 'A acceleration']] },
+                { assert Math.abs((hits[0].estimate as double) - 0.6) < 0.2 },
+                { assert !rows.any { row -> row.snp == 'rs3' } },
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+
+    test("without ancestry components") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'biomarkers' ],
+                    file("$testData/values.tsv", checkIfExists: true),
+                    file("$testData/genotypes.tsv", checkIfExists: true),
+                    []
+                ]
+                """
+            }
+        }
+
+        then {
+            def rows = path(process.out.associations[0][1]).readLines().drop(1).collect { line -> line.split('\t', -1) as List }
+            assertAll(
+                { assert process.success },
+                // the SNP that follows ancestry now seems to go with clock B
+                { assert rows.any { row -> row[0] == 'rs2' && row[1] == 'B acceleration' && (row[8] as double) < 0.05 } },
+                { assert path(process.out.summary[0][1]).text.contains('held\tsex, age') }
+            )
+        }
+    }
+
+    test("one SNP with an effect - stub") {
+
+        tag "fast"
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'biomarkers' ],
+                    file("$testData/values.tsv", checkIfExists: true),
+                    file("$testData/genotypes.tsv", checkIfExists: true),
+                    []
+                ]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+}

@@ -1,0 +1,69 @@
+name: biomarkers_genotypes
+description: Genotypes of the SNP probes of the array against age acceleration and DNA methylation scores, with sex, age and ancestry components held
+keywords:
+  - epigenetic clock
+  - genotype
+  - association
+tools:
+  - base:
+      description: "Linear models"
+      homepage: https://www.r-project.org
+      documentation: https://www.r-project.org
+      licence: ["GPL-2.0-or-later"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with the id
+          e.g. [ id:'biomarkers' ]
+    - values:
+        type: file
+        description: Measures, cell values, covariates, age and sex of every array, from BIOMARKERS_ASSOCIATE
+        pattern: "*.values.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+    - genotypes:
+        type: file
+        description: Copies of the methylated allele at every autosomal SNP probe that genotypes, one row per array, from EWASTOOLS_QC
+        pattern: "*.genotypes.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+    - ancestry_pcs:
+        type: file
+        description: Genetic ancestry components of every array (optional)
+        pattern: "*.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+output:
+  associations:
+    - - meta:
+          type: map
+          description: Groovy Map with the id 'biomarkers'
+      - "${prefix}_genotypes.tsv":
+          type: file
+          description: Effect per allele in SD of every SNP on every measure, with P, q and the smallest detectable effect
+          pattern: "*_genotypes.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  summary:
+    - - meta:
+          type: map
+          description: Groovy Map with the id 'biomarkers'
+      - "${prefix}_genotypes_summary.tsv":
+          type: file
+          description: Number of SNPs, measures, tests and results, and the covariates held
+          pattern: "*_genotypes_summary.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software versions
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"

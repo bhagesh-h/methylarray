@@ -71,6 +71,7 @@ anno <- manifest[, .(
     suggested_offtarget = blank_to_na(Suggested_offtarget),
     mismatch_pos = MismatchPos %in% "Y",
     epicv1_id = blank_to_na(EPICv1_Loci),
+    epicv1_probe = Manifest_probe_match %in% "TRUE",
     hm450_id = blank_to_na(Methyl450_Loci),
     gene = blank_to_na(UCSC_RefGene_Name),
     gene_group = blank_to_na(UCSC_RefGene_Group),
@@ -112,7 +113,7 @@ anno <- merge(anno, flags, by = "probe_id", all.x = TRUE, sort = FALSE)
 flag_columns <- setdiff(names(flags), "probe_id")
 for (column in flag_columns) set(anno, which(is.na(anno[[column]])), column, FALSE)
 anno[is.na(replicate_group_size), replicate_group_size := 1L]
-for (column in c("ch_blat", "ch_wgbs", "mismatch_pos")) set(anno, which(is.na(anno[[column]])), column, FALSE)
+for (column in c("ch_blat", "ch_wgbs", "mismatch_pos", "epicv1_probe")) set(anno, which(is.na(anno[[column]])), column, FALSE)
 
 # Illumina probe lists: Illumina's CSV files (IlmnID or Name column) or one ID
 # per line; an entry without a probe suffix marks every probe of that CpG

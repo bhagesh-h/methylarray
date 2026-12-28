@@ -18,6 +18,9 @@
                         "ewastools_snp_conflicts.tsv:md5,a620e575595f242086463933ddc591e0"
                     ]
                 ],
+                "10": [
+                    "versions.yml:md5,46c736dd2bd622c35dd4f5e5a0acea83"
+                ],
                 "2": [
                     [
                         {
@@ -59,18 +62,23 @@
                     ]
                 ],
                 "7": [
-                    
+                    [
+                        {
+                            "id": "ewastools"
+                        },
+                        "ewastools.genotypes.tsv:md5,5177a58dc65c8a14dc90c69db3bf3dd2"
+                    ]
                 ],
                 "8": [
+                    
+                ],
+                "9": [
                     [
                         {
                             "id": "ewastools"
                         },
                         "ewastools_snp_mqc.tsv:md5,c9aa8a5ac6841ffb3a6cc2de45b44797"
                     ]
-                ],
-                "9": [
-                    "versions.yml:md5,46c736dd2bd622c35dd4f5e5a0acea83"
                 ],
                 "concordance": [
                     
@@ -89,6 +97,14 @@
                             "id": "ewastools"
                         },
                         "ewastools_controls.tsv.gz:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "genotypes": [
+                    [
+                        {
+                            "id": "ewastools"
+                        },
+                        "ewastools.genotypes.tsv:md5,5177a58dc65c8a14dc90c69db3bf3dd2"
                     ]
                 ],
                 "multiqc": [
@@ -144,7 +160,7 @@
                 ]
             }
         ],
-        "timestamp": "2026-12-27T20:45:30.771058872",
+        "timestamp": "2026-12-27T23:27:06.674572086",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.6"
