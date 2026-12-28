@@ -33,3 +33,10 @@ fractions <- matrix(runif(n * 6), n)
 fractions <- round(fractions / rowSums(fractions), 5)
 colnames(fractions) <- paste0("lineage_", c("B", "CD4T", "CD8T", "NK", "Mono", "Gran"))
 write.table(data.frame(sample = arrays, fractions), "cell_fractions.tsv", sep = "\t", quote = FALSE, row.names = FALSE)
+
+# cell_fractions_low_variation.tsv: the same fractions with a twentieth of their spread around the
+# mean, on a very different scale from the age in years
+fractions <- read.delim("cell_fractions.tsv")
+lineages <- grep("^lineage_", names(fractions), value = TRUE)
+fractions[lineages] <- lapply(fractions[lineages], function(x) round(mean(x) + (x - mean(x)) / 20, 7))
+write.table(fractions, "cell_fractions_low_variation.tsv", sep = "\t", quote = FALSE, row.names = FALSE)
