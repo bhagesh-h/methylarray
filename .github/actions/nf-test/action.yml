@@ -49,7 +49,11 @@ runs:
           selection=("${{ inputs.own_shard }}")
         else
           export NFT_IGNORE="${{ inputs.own_shard }}"
-          selection=(--changed-since HEAD^ --shard "${{ inputs.shard }}/${{ inputs.total_shards }}")
+          # The same files as in get-shards, so that the shards hold the tests counted there
+          source .github/actions/changed_files.sh
+          changed=$(changed_files)
+          mapfile -t files <<< "$changed"
+          selection=(--shard "${{ inputs.shard }}/${{ inputs.total_shards }}" --related-tests "${files[@]}")
         fi
         run_tests() {
           nf-test test "${selection[@]}" \
