@@ -1,6 +1,6 @@
 # Design decisions
 
-Why the defaults are what they are. The references are in [CITATIONS.md](../../CITATIONS.md); the options are described in [usage.md](../usage.md).
+Why the defaults are what they are. The references are in [CITATIONS.md](../../CITATIONS.md); the options are described in [usage.md](../usage.md), and their effect on public data in [benchmarks.md](../benchmarks.md).
 
 ## Preprocessing and quality control
 

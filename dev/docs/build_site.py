@@ -27,6 +27,7 @@ PAGES = {
     "docs/usage.md": "usage.md",
     "docs/output.md": "output.md",
     "docs/parameters.md": "parameters.md",
+    "docs/benchmarks.md": "benchmarks.md",
     "docs/CONTRIBUTING.md": "contributing.md",
     "docs/developer.md": "developer.md",
     "docs/development/lint_exceptions.md": "development/lint_exceptions.md",
