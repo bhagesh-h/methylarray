@@ -94,7 +94,7 @@ For more information about linting tests, see [nf-core/tools API documentation](
 Each nf-core pipeline should be set up with a minimal set of test data.
 GitHub Actions runs the pipeline on this data to ensure it runs through and exits successfully.
 If there are any failures then the automated tests fail.
-Pull requests into `dev` run the `fast` tests with Docker and the minimum required Nextflow version. Pull requests into `main` and releases run every test with Docker, conda and Singularity, on the minimum required and the latest Nextflow version.
+Pull requests into `dev` run the `fast` tests with Docker and the minimum required Nextflow version. Pull requests into `main` and releases run every test with Docker, on the minimum required and the latest Nextflow version.
 
 ### Patch release
 

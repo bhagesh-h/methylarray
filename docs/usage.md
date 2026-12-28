@@ -489,7 +489,7 @@ Without reported ages for at least 20 arrays there is no acceleration. The clock
 The arrays that passed QC are summarised with two principal component analyses:
 
 - Control-probe PCs (Lehne et al. 2015): the non-negative control probes of both channels, read by ewastools, describe technical variation such as bisulfite conversion, staining and hybridisation. Predicted sex is removed from every control probe first, because some normalisation controls differ between women and men; otherwise one PC follows sex and collides with `@sex`. `--n_ctrl_pcs` (default `auto`: the smallest number explaining at least 90% of their variance, at most 20) are kept as covariates.
-- Variance partition (`--variance_partition_cpgs`, default 20,000; `--skip_variance_partition`): for each of the most variable CpGs (M-values), the share of its variance explained by DNA plate, BeadChip, Sentrix row, batch and sex (random effects) and age and five cell lineages (fixed effects), from one linear mixed model per CpG with variancePartition (Hoffman and Schadt 2016). Variables with one value, categorical variables with as many levels as half the arrays, and variables missing in more than 10% of the arrays are left out. It needs at least 10 arrays with complete variables.
+- Variance partition (`--variance_partition_cpgs`, default 20,000; `--skip_variance_partition`): for each of the most variable CpGs (M-values), the share of its variance explained by DNA plate, BeadChip, Sentrix row, batch and sex (random effects) and age and five cell lineages (fixed effects), from one linear mixed model per CpG with lme4 and variancePartition (Hoffman and Schadt 2016). Each model is fitted from several starting values and the fit with the highest likelihood is kept. Variables with one value, categorical variables with as many levels as half the arrays, and variables missing in more than 10% of the arrays are left out. It needs at least 10 arrays with complete variables.
 - Genetic ancestry components (`--n_ancestry_pcs`, default 4; `--skip_ancestry`): without genotype data, the CpG probes with a common SNP (minor allele frequency 5% or more within 5 bp of the 3' end, Zhou lab mask) and the rs probes carry the genotypes. With `sesame` and `combined`, whose quality mask removes these CpGs, the values from before the mask are used where the probe was detected. Following the EpiAnceR+ approach (Höffler et al. 2025), the CpG beta values are first residualised for the control-probe PCs, the PCs of the cell fractions, sex and age, so that technical and biological variation does not drive the components; the rs genotypes are added and a PCA gives the components. `ancestry_pcs_associations.tsv` and the report show what each component captures. Use them as covariates with `@ancestry` when the arrays come from people of different ancestries. They need at least 10 arrays; they are no replacement for genotype data, and clock accelerations can differ between ancestries through calibration error (see the report).
 - PCA of the `--n_variable_cpgs` (default 50,000) most variable CpGs of the filtered data, on the M-value scale and centred, after sex-chromosome, SNP and cross-hybridising probes were removed by the probe filter (they would otherwise give components for sex and genotype). The CpGs are ranked by the variance of their beta values: ranked by M-value variance, the selection fills with CpGs near 0 or 1, where small beta differences become large M-value differences. `--n_pcs` (default `auto`: the random matrix theory estimate of `isva::EstDimRMT`, at most 20) components are tested for association with plate, batch, Sentrix ID and row, detected fraction, control-probe PCs, predicted sex, age, cell lineages and every phenotype column. A strong association of a top component with plate or Sentrix row points to a batch effect that the models should include (`@technical`, `@ctrlpcs`); the variables are not part of the PCA, they are tested against it. The report colours the associations by adjusted R-squared, because a variable with many levels, such as the BeadChip, has a high R-squared by chance (about the number of levels divided by the number of arrays); MultiQC shows -log10 P, as ChAMP's `champ.SVD` does.
 
@@ -669,6 +669,28 @@ To further assist in reproducibility, you can use share and reuse [parameter fil
 
 > [!TIP]
 > If you wish to share such profile (such as upload as supplementary material for academic publications), make sure to NOT include cluster specific paths to files, nor institutional specific profiles.
+
+### Data lineage
+
+Nextflow can record which run, task, code and input files made every output file. This helps to answer later where a table came from. It is off by default; turn it on with a small config file:
+
+```groovy title="lineage.config"
+lineage.enabled = true
+lineage.store.location = '/path/to/lineage'
+```
+
+Add `-c lineage.config` to the run, and use the same file for the queries:
+
+```bash
+nextflow -c lineage.config lineage list                                # the runs, each with its lineage ID
+nextflow -c lineage.config lineage view lid://<run>                    # code, options and session of a run
+nextflow -c lineage.config lineage view lid://<run>/clocks/clocks.tsv  # checksum and task of a file in the output folder
+nextflow -c lineage.config lineage render lid://<run>/clocks/clocks.tsv clocks.html  # its history as a graph
+```
+
+- The path after the ID of the run is the path in `--outdir`.
+- The records hold file paths, sample names in task names and all options. Treat them like the results, and do not publish them with a study whose sample names are confidential.
+- The records are small and stay when the work directory is deleted.
 
 ## Core Nextflow arguments
 

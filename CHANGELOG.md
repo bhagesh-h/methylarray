@@ -3,6 +3,18 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.1.3 - [2026-12-28]
+
+### `Added`
+
+- The usage guide shows how to record the data lineage of a run: which task, code and input files made an output file.
+
+### `Fixed`
+
+- `-profile conda` and `mamba` stopped at the start when there is no program called `conda`, for example with micromamba only. The check of the conda channels now gives a warning, as intended.
+- `VARIANCE_PARTITION` stopped with "Some predictor variables are on very different scales" when the cell fractions vary little between the arrays, which happens in small studies.
+- `VARIANCE_PARTITION` fits the model of each CpG from several starting values and keeps the fit with the highest likelihood. Before, a few CpGs could get the share of the wrong variable when there are few arrays or when two variables go together, such as sex and plate.
+
 ## v1.1.2 - [2026-12-28]
 
 ### `Added`

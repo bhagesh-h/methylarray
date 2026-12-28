@@ -6,7 +6,8 @@
 # by each technical and biological variable, from one linear mixed model with
 # the categorical variables as random effects (DNA plate, BeadChip, Sentrix row,
 # batch, sex) and the continuous ones as fixed effects (age, five cell lineages
-# with granulocytes as the reference), as the package recommends. A variable is
+# with granulocytes as the reference), as the package recommends. lme4 fits the
+# models and calcVarPart of the package gives the shares. A variable is
 # used when it has at least two values; a categorical one also needs fewer
 # levels than half the arrays. Arrays missing a used variable are left out, and
 # a variable missing in more than 10% of the arrays is not used.
@@ -39,6 +40,7 @@ Sys.setenv(HOME = getwd())
 suppressPackageStartupMessages({
     library(SummarizedExperiment)
     library(HDF5Array)
+    library(lme4)
     library(variancePartition)
     library(BiocParallel)
     library(data.table)
@@ -51,7 +53,7 @@ set.seed(1)
 
 read_table <- function(file) {
     if (!nzchar(file) || !file.exists(file) || file.info(file)[["size"]] == 0) return(NULL)
-    fread(file, na.strings = c("", "NA"))
+    fread(file, na.strings = c("", "NA"), integer64 = "character")
 }
 
 se <- loadHDF5SummarizedExperiment(se_dir)
@@ -106,6 +108,10 @@ if (!is.null(cells)) {
 keep <- complete.cases(info)
 info <- info[keep, , drop = FALSE]
 mvalue <- mvalue[, keep, drop = FALSE]
+# Variables that still vary in these arrays
+varies <- function(name) length(unique(info[[name]])) > 1
+categorical <- Filter(varies, categorical)
+continuous <- Filter(varies, continuous)
 used <- c(continuous, categorical)
 if (length(used) == 0 || nrow(info) < 10 || nrow(info) <= length(used) + 5) {
     # Too few arrays for the mixed models: empty tables with a note
@@ -120,13 +126,47 @@ if (length(used) == 0 || nrow(info) < 10 || nrow(info) <= length(used) + 5) {
            paste0(prefix, "_summary.tsv"), sep = "\\t", na = "")
     quit(save = "no")
 }
-terms <- c(continuous, sprintf("(1|%s)", categorical))
+# A continuous variable that follows from the others is left out
+if (length(continuous) > 1) {
+    independent <- qr(scale(as.matrix(info[continuous])))
+    continuous <- continuous[sort(independent[["pivot"]][seq_len(independent[["rank"]])])]
+}
+# In SD units: the shares of variance stay the same, and the fits do not suffer from variables
+# on very different scales (years of age, cell fractions)
+info[continuous] <- lapply(info[continuous], function(x) as.numeric(scale(x)))
+terms <- c(continuous, if (length(categorical) > 0) sprintf("(1|%s)", categorical))
 form <- as.formula(paste("~", paste(terms, collapse = " + ")))
 message("Formula: ", paste(deparse(form), collapse = ""), "; ", nrow(info), " arrays, ", nrow(mvalue), " CpGs")
 
+# One model per CpG, fitted from several starting values of the random effects, and the fit with
+# the highest likelihood is kept: with few arrays, or with variables that go together (sex and
+# plate), the likelihood can have more than one maximum and a single start can end in the lower
+# one. fitExtractVarPartModel starts every CpG from the fit of the first one.
+model <- update(form, y ~ .)
+info[["y"]] <- mvalue[1, ]
+if (length(categorical) > 0) {
+    n_random <- length(categorical)
+    starts <- c(list(rep(1, n_random), rep(0.1, n_random)),
+                if (n_random > 1) lapply(seq_len(n_random), function(i) replace(rep(0.05, n_random), i, 2)))
+    parts <- lFormula(model, info, REML = FALSE)
+    fit_cpg <- function(y) {
+        parts[["fr"]][["y"]] <- y
+        deviance_of <- do.call(mkLmerDevfun, parts)
+        fits <- lapply(starts, function(start) optimizeLmer(deviance_of, start = start, calc.derivs = FALSE))
+        best <- fits[[which.min(vapply(fits, function(fit) fit[["fval"]], numeric(1)))]]
+        deviance_of(best[["par"]])
+        mkMerMod(environment(deviance_of), best, parts[["reTrms"]], fr = parts[["fr"]])
+    }
+} else {
+    fit_cpg <- function(y) {
+        info[["y"]] <- y
+        lm(model, info)
+    }
+}
 param <- if (cores > 1) MulticoreParam(workers = cores, RNGseed = 1) else SerialParam()
-varpart <- fitExtractVarPartModel(mvalue, form, info, BPPARAM = param, showWarnings = FALSE)
-varpart <- as.data.frame(varpart)
+shares <- c(sort(categorical), continuous, "Residuals")
+varpart <- bplapply(seq_len(nrow(mvalue)), function(i) calcVarPart(fit_cpg(mvalue[i, ]))[shares], BPPARAM = param)
+varpart <- as.data.frame(do.call(rbind, varpart))
 table <- data.table(cpg_id = rownames(mvalue), round(100 * varpart, 3))
 setnames(table, "Residuals", "residual", skip_absent = TRUE)
 fwrite(table, paste0(prefix, ".tsv.gz"), sep = "\\t")
