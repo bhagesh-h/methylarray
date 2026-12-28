@@ -42,6 +42,7 @@ nextflow_process {
             assertAll(
                 { assert process.success },
                 { assert rows.size() == 600 },
+                { assert t[0] == ['cpg_id', 'beadchip', 'plate', 'sentrix_row', 'sex', 'age', 'cells_B', 'cells_CD4T', 'cells_CD8T', 'cells_NK', 'cells_Mono', 'residual'] },
                 // plate, BeadChip, row and sex as random effects; age and five lineages as fixed effects
                 { assert summary.keySet().containsAll(['plate', 'beadchip', 'sentrix_row', 'sex', 'age', 'cells_B', 'residual']) },
                 { assert summary.plate.type == 'random' && summary.age.type == 'fixed' && summary.plate.arrays == '48' },
