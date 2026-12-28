@@ -104,6 +104,11 @@ workflow PIPELINE_INITIALISATION {
         log.warn("--illumina_filter: no probes are removed for it, because neither --illumina_flagged_probes nor --illumina_mapping_inaccuracy is given")
     }
 
+    def unused = optionsWithoutEffect()
+    if (unused) {
+        log.warn("These options have no effect in this run:\n  - ${unused.join('\n  - ')}")
+    }
+
     //
     // Create channel from input file provided through params.input:
     // one element per array, [ meta, idat_red, idat_grn ]
@@ -195,6 +200,28 @@ workflow PIPELINE_COMPLETION {
     FUNCTIONS
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
+
+//
+// Options that are given, but belong to a step or a method that this run does not use
+//
+def optionsWithoutEffect() {
+    def methods = params.preprocessing == 'parallel' ? params.parallel_methods.tokenize(',') : [ params.preprocessing ]
+    def without_models = [ 'external_ewas', 'cpg_sets', 'eqtm', 'cell_type_reference' ].findAll { name -> params[name] && !params.models }
+    def problems = without_models.collect { name -> "--${name}: needs --models" }
+    if (params.minfi_norm != 'noob' && !('minfi' in methods)) {
+        problems << "--minfi_norm: only for the minfi method"
+    }
+    if (params.minfi_detection != 'nonspecific' && !methods.any { method -> method in ['minfi', 'enmix'] }) {
+        problems << "--minfi_detection: only for the minfi and enmix methods"
+    }
+    if (params.enmix_quantile && !methods.any { method -> method in ['enmix', 'combined'] }) {
+        problems << "--enmix_quantile: only for the enmix and combined methods"
+    }
+    if (params.sesame_prep != 'QCDPB' && !methods.any { method -> method in ['sesame', 'combined'] }) {
+        problems << "--sesame_prep: only for the sesame and combined methods"
+    }
+    return problems
+}
 
 //
 // After a successful run: Nextflow removes the task directories of the run

@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Documentation pages with every parameter (`docs/parameters.md`) and the software versions of every module, written from the code by a commit hook, and pages on licences and releases. The usage guide shows how to make a samplesheet from a folder of IDAT files or an Illumina sample sheet.
 - CpGs whose betas look like the genotypes of a SNP that no mask holds, found with the rule of MethylToSNP (LaBarre et al. 2019) from 50 arrays on: `probe_filter/<method>_filtered_snp_like.tsv`, the attrition row `report_only_snp_like`, the column `snp_like` of the association results and a report section. `--remove_snp_like` removes them.
 - A documentation page with the design decisions and the publications behind them, `dev/compare_runs.py` to compare the tables of two runs, tests of every subworkflow, and a commit hook that checks the workflow diagram against the modules.
+- A warning at the start of a run names the options that have no effect in it, such as `--minfi_norm` with `--preprocessing sesame`, or `--cpg_sets` without `--models`.
 - The enrichment summary and the report record the KEGG release or last update, the date it was retrieved and the number of pathways.
 - Arrays with IDAT files that are damaged, incomplete or from two different arrays get the QC status `FAIL` with the reason, and the run goes on with the others. Before, one such file stopped the run.
 - The report says when a model holds the DNA methylation smoking score (`@smoking`), and how many CpGs of the score are hits.
@@ -50,6 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### `Fixed`
 
+- Tasks no longer use more cores than they are given: matrix algebra (OpenBLAS) and data.table started one thread per core of the machine in every task.
 - `--preprocessing enmix` and `combined` could stop with `creation of server socket failed` when two chunks of arrays reached ENmix at the same moment: every worker process now has a port of its own.
 
 ## v1.1.1 - [2026-11-26]
