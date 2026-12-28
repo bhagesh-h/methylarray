@@ -1,0 +1,70 @@
+nextflow_workflow {
+
+    name "Test Workflow ENRICHMENT"
+    script "../main.nf"
+    workflow "ENRICHMENT"
+
+    tag "subworkflows"
+    tag "subworkflows_local"
+    tag "enrichment"
+
+    def setData = new TestData("enrichment/missmethyl")
+    def kycgData = new TestData("enrichment/kycg")
+    def geneData = new TestData("enrichment/egenes")
+
+    test("KnowYourCG skipped, no expression table - stub") {
+
+        tag "fast"
+        options "-stub"
+
+        when {
+            workflow {
+                """
+                input[0] = channel.of([ [ id: 'one' ], file("$setData/stats.tsv.gz", checkIfExists: true) ], [ [ id: 'two' ], file("$setData/stats.tsv.gz", checkIfExists: true) ])
+                input[1] = channel.of([ [ id: 'two' ], file("$setData/resolved.json", checkIfExists: true) ], [ [ id: 'one' ], file("$setData/resolved.json", checkIfExists: true) ])
+                input[2] = channel.empty()
+                input[3] = "$setData/sets.entrez.gmt"
+                input[4] = channel.value(file("$kycgData/annotation.tsv.gz", checkIfExists: true))
+                input[5] = true
+                input[6] = channel.empty()
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.success },
+                { assert workflow.out.enrichment.size() == 2 },
+                { assert workflow.out.kycg.size() == 0 && workflow.out.egenes.size() == 0 }
+            )
+        }
+    }
+
+    test("expression table of one model - stub") {
+
+        tag "fast"
+        options "-stub"
+
+        when {
+            workflow {
+                """
+                input[0] = channel.of([ [ id: 'one' ], file("$setData/stats.tsv.gz", checkIfExists: true) ], [ [ id: 'two' ], file("$setData/stats.tsv.gz", checkIfExists: true) ])
+                input[1] = channel.of([ [ id: 'two' ], file("$setData/resolved.json", checkIfExists: true) ], [ [ id: 'one' ], file("$setData/resolved.json", checkIfExists: true) ])
+                input[2] = channel.of([ [ id: 'one' ], file("$geneData/genes.tsv", checkIfExists: true) ])
+                input[3] = "$setData/sets.entrez.gmt"
+                input[4] = channel.value(file("$kycgData/annotation.tsv.gz", checkIfExists: true))
+                input[5] = false
+                input[6] = channel.value(file("$setData", checkIfExists: true))
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.success },
+                { assert workflow.out.enrichment.size() == 2 },
+                { assert workflow.out.kycg.size() == 2 && workflow.out.egenes.collect { row -> row[0].id } == ['one'] }
+            )
+        }
+    }
+}

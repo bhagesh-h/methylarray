@@ -1,0 +1,38 @@
+nextflow_workflow {
+
+    name "Test Workflow COMPARE_METHODS"
+    script "../main.nf"
+    workflow "COMPARE_METHODS"
+
+    tag "subworkflows"
+    tag "subworkflows_local"
+    tag "compare_methods"
+
+    def methodsData = new TestData("methods/concordance")
+    def ewasData = new TestData("methods/ewas")
+
+    test("a model that one method could not fit - stub") {
+
+        tag "fast"
+        options "-stub"
+
+        when {
+            workflow {
+                """
+                input[0] = ['minfi', 'sesame']
+                input[1] = channel.of('sesame', 'minfi').map { method -> [ method, 'route', file("$methodsData/\${method}/\${method}_se", checkIfExists: true) ] }
+                input[2] = channel.of([ 'sesame', 'both' ], [ 'minfi', 'both' ], [ 'minfi', 'one' ])
+                    .map { method, model -> [ method, [ id: model ], file("$ewasData/make_fixture.R", checkIfExists: true) ] }
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.success },
+                // one comparison of the methods, and one of the model that both fitted
+                { assert workflow.trace.tasks().size() == 2 }
+            )
+        }
+    }
+}
