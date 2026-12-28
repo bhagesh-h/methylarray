@@ -65,3 +65,12 @@ unlink("test_se_no_rs", recursive = TRUE)
 no_rs <- se[!startsWith(rownames(se), "rs"), ]
 assays(no_rs) <- lapply(assays(no_rs), as.matrix)
 saveHDF5SummarizedExperiment(no_rs, "test_se_no_rs")
+# The same data as the SeSAMe routes deliver it: the quality mask sets every CpG
+# with a common SNP to missing; the first one is not detected in half of the arrays
+full <- as.matrix(assay(se, "beta_unmasked"))
+snp_masked <- as.matrix(assay(se, "beta"))
+snp_masked[1:305, ] <- NA
+detp <- matrix(0.001, nrow(full), ncol(full), dimnames = dimnames(full))
+detp[1, seq(1, ncol(full), 2)] <- 0.5
+unlink("test_se_snp_masked", recursive = TRUE)
+saveHDF5SummarizedExperiment(SummarizedExperiment(assays = list(beta = snp_masked, beta_unmasked = full, detp = detp)), "test_se_snp_masked")
