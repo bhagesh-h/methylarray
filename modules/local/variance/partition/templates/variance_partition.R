@@ -108,14 +108,10 @@ if (!is.null(cells)) {
 keep <- complete.cases(info)
 info <- info[keep, , drop = FALSE]
 mvalue <- mvalue[, keep, drop = FALSE]
-# Variables that still vary in these arrays; a continuous one that follows from the others is left out
+# Variables that still vary in these arrays
 varies <- function(name) length(unique(info[[name]])) > 1
 categorical <- Filter(varies, categorical)
 continuous <- Filter(varies, continuous)
-if (length(continuous) > 1) {
-    independent <- qr(scale(as.matrix(info[continuous])))
-    continuous <- continuous[sort(independent[["pivot"]][seq_len(independent[["rank"]])])]
-}
 used <- c(continuous, categorical)
 if (length(used) == 0 || nrow(info) < 10 || nrow(info) <= length(used) + 5) {
     # Too few arrays for the mixed models: empty tables with a note
@@ -129,6 +125,11 @@ if (length(used) == 0 || nrow(info) < 10 || nrow(info) <= length(used) + 5) {
                                      nrow(info), if (length(used) == 0) "none" else paste(used, collapse = ", "))),
            paste0(prefix, "_summary.tsv"), sep = "\\t", na = "")
     quit(save = "no")
+}
+# A continuous variable that follows from the others is left out
+if (length(continuous) > 1) {
+    independent <- qr(scale(as.matrix(info[continuous])))
+    continuous <- continuous[sort(independent[["pivot"]][seq_len(independent[["rank"]])])]
 }
 # In SD units: the shares of variance stay the same, and the fits do not suffer from variables
 # on very different scales (years of age, cell fractions)
