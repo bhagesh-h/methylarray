@@ -354,9 +354,9 @@ Type: integer; at least 1, at most 20; default `6`.
 
 ### `--min_reference_coverage`
 
-Stop if a smaller share of the reference CpGs is in the filtered data.
+Stop if a smaller share of the CpGs of the main cell reference (cent12CT) is in the filtered data.
 
-Coverage below 98% is reported as a warning in `cell_composition/cell_fractions_reference_coverage.tsv`.
+The references for comparison (centDHSbloodDMC, IDOL) are left out below this limit. Coverage below 98% is reported as a warning in `cell_composition/cell_fractions_reference_coverage.tsv`.
 
 Type: number; at least 0, at most 1; default `0.9`.
 

@@ -95,6 +95,42 @@ nextflow_process {
         }
     }
 
+    // The quality mask of SeSAMe sets every CpG with a common SNP to missing
+    test("sesame-route data with the SNP CpGs masked") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'sesame' ],
+                    file("$testData/test_se_snp_masked", checkIfExists: true),
+                    file("$testData/annotation.tsv.gz", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/ctrl_pcs.tsv", checkIfExists: true),
+                    file("$testData/cell_fractions.tsv", checkIfExists: true),
+                    file("$testData/phenotypes.tsv", checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            def read = { channel -> def t = path(channel[0][1]).readLines().collect { line -> line.split('\t', -1) as List }
+                t.drop(1).collect { values -> [t[0], values].transpose().collectEntries() } }
+            def summary = read(process.out.summary).collectEntries { row -> [row.metric, row.value] }
+            def assoc = read(process.out.associations)
+            assertAll(
+                { assert process.success },
+                // the values from before the mask, without the CpG that is not detected in half of the arrays
+                { assert summary.snp_cpgs == '299' && summary.rs_snps == '40' },
+                { assert assoc.find { row -> row.variable == 'ancestry' && row.pc == 'ancestry_pc1' }.r_squared as double > 0.8 }
+            )
+        }
+    }
+
     test("without control PCs, cells and phenotypes") {
 
         tag "fast"
