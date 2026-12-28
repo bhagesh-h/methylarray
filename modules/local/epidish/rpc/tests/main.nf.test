@@ -85,6 +85,59 @@ nextflow_process {
         }
     }
 
+    // The references for comparison are below the limit: left out, and the run goes on
+    test("whole blood - comparison references below the limit") {
+
+        tag "fast"
+
+        when {
+            params {
+                min_reference_coverage = 0.95
+            }
+            process {
+                """
+                input[0] = [ [ id: 'minfi' ], file("$testData/test_se", checkIfExists: true), file("$testData/annotation.tsv.gz", checkIfExists: true),
+                             file(params.idol_reference, checkIfExists: true) ]
+                """
+            }
+        }
+
+        then {
+            def header = path(process.out.fractions[0][1]).readLines()[0].split('\t') as List
+            def status = path(process.out.coverage[0][1]).readLines().drop(1).collectEntries { line -> [line.split('\t')[0], line.split('\t')[-1]] }
+            assertAll(
+                { assert process.success },
+                { assert status == [cent12CT: 'warn', centDHSbloodDMC: 'fail: skipped', IDOL: 'fail: skipped'] },
+                { assert header.contains('lineage_Gran') && header.contains('sum_cent12') },
+                { assert !header.any { column -> column.startsWith('dhs7_') || column.startsWith('idol_') || column == 'sum_dhs7' } }
+            )
+        }
+    }
+
+    // The main reference is below the limit: the run stops and names the option
+    test("whole blood - main reference below the limit") {
+
+        tag "fast"
+
+        when {
+            params {
+                min_reference_coverage = 0.97
+            }
+            process {
+                """
+                input[0] = [ [ id: 'minfi' ], file("$testData/test_se", checkIfExists: true), file("$testData/annotation.tsv.gz", checkIfExists: true), [] ]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert (process.stdout + process.stderr).join('\n').contains('cent12CT reference CpGs are in the data (minimum 97%, --min_reference_coverage)') }
+            )
+        }
+    }
+
     test("whole blood - stub") {
 
         tag "fast"
