@@ -131,13 +131,14 @@ for (name in names(references)) {
         imputed_values = missing_values,
         status = if (share < min_coverage) "fail" else if (share < warn_coverage) "warn" else "ok"
     )
-    if (share < min_coverage && name == "IDOL") {
+    # the references for comparison are left out, the main one stops the run
+    if (share < min_coverage && name != "cent12CT") {
         coverage[[name]][["status"]] <- "fail: skipped"
         next
     }
     if (share < min_coverage) {
         fwrite(rbindlist(coverage), paste0(prefix, "_reference_coverage.tsv"), sep = "\\t")
-        stop(sprintf("Only %.1f%% of the autosomal %s reference CpGs are in the data (minimum %.0f%%)", 100 * share, name, 100 * min_coverage))
+        stop(sprintf("Only %.1f%% of the autosomal %s reference CpGs are in the data (minimum %.0f%%, --min_reference_coverage)", 100 * share, name, 100 * min_coverage))
     }
     estimates <- if (methods[[name]] == "CP") {
         epidish(beta.m = ref_beta, ref.m = ref[found, , drop = FALSE], method = "CP", constraint = "inequality")[["estF"]]
@@ -162,10 +163,13 @@ out <- data.table(
     setNames(as.data.table(round(lineages, 5)), paste0("lineage_", colnames(lineages))),
     mdnlr = round(ifelse(lymphocytes > 0, lineages[, "Gran"] / lymphocytes, NA), 4),
     setNames(as.data.table(round(f12, 5)), paste0("cent12_", colnames(f12))),
-    setNames(as.data.table(round(fractions[["centDHSbloodDMC"]], 5)), paste0("dhs7_", colnames(fractions[["centDHSbloodDMC"]]))),
-    sum_cent12 = round(rowSums(f12), 4),
-    sum_dhs7 = round(rowSums(fractions[["centDHSbloodDMC"]]), 4)
+    sum_cent12 = round(rowSums(f12), 4)
 )
+f7 <- fractions[["centDHSbloodDMC"]]
+if (!is.null(f7)) {
+    out <- cbind(out[, !"sum_cent12"], setNames(as.data.table(round(f7, 5)), paste0("dhs7_", colnames(f7))),
+                 out[, "sum_cent12"], sum_dhs7 = round(rowSums(f7), 4))
+}
 # IDOL cross-check: fractions per array and their agreement with the lineages
 idol_columns <- c(B = "Bcell", CD4T = "CD4T", CD8T = "CD8T", NK = "NK", Mono = "Mono", Gran = "Neu")
 agreement <- data.table(lineage = character(), idol_type = character(), rho = numeric(), mean_difference = numeric(), n = integer())

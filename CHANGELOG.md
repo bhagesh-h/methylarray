@@ -3,7 +3,7 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## v1.1.2 - [2026-12-27]
+## v1.1.2 - [2026-12-28]
 
 ### `Added`
 
@@ -53,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Tasks no longer use more cores than they are given: matrix algebra (OpenBLAS) and data.table started one thread per core of the machine in every task.
 - `--preprocessing enmix` and `combined` could stop with `creation of server socket failed` when two chunks of arrays reached ENmix at the same moment: every worker process now has a port of its own.
+- A run no longer stops when the filtered data have too few CpGs of `centDHSbloodDMC`, a cell reference that is only for comparison: it is left out, as IDOL already was. This could stop `--preprocessing parallel` and `sesame` on EPIC v2 data with the default filters. `cent12CT`, the reference behind the lineages, still has to reach `--min_reference_coverage`.
 
 ## v1.1.1 - [2026-11-26]
 

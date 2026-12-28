@@ -376,8 +376,8 @@
                     "default": 0.9,
                     "minimum": 0,
                     "maximum": 1,
-                    "description": "Stop if a smaller share of the reference CpGs is in the filtered data.",
-                    "help_text": "Coverage below 98% is reported as a warning in `cell_composition/cell_fractions_reference_coverage.tsv`.",
+                    "description": "Stop if a smaller share of the CpGs of the main cell reference (cent12CT) is in the filtered data.",
+                    "help_text": "The references for comparison (centDHSbloodDMC, IDOL) are left out below this limit. Coverage below 98% is reported as a warning in `cell_composition/cell_fractions_reference_coverage.tsv`.",
                     "fa_icon": "fas fa-percent"
                 },
                 "skip_idol": {

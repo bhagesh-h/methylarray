@@ -197,8 +197,9 @@ if (snp_like_tested) {
 }
 for (column in setdiff(snp_like_columns, names(found_like))) found_like[, (column) := if (nrow(found_like) > 0) NA else character()]
 setcolorder(found_like, snp_like_columns)
-# The most common variants first
-if (nrow(found_like) > 0) found_like <- found_like[order(-pmin(allele_frequency, 1 - allele_frequency), probe_id)]
+# The most common variants first; groups that do not fit Hardy-Weinberg proportions, for example
+# single outliers on both sides, last
+if (nrow(found_like) > 0) found_like <- found_like[order(hwe_p < 1e-6, -pmin(allele_frequency, 1 - allele_frequency), probe_id)]
 fwrite(found_like, paste0(prefix, "_snp_like.tsv"), sep = "\\t", na = "")
 # Their distribution over the arrays, as counts in bins of 0.05
 shown <- head(found_like[["probe_id"]], 6)
