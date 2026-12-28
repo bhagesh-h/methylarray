@@ -62,7 +62,7 @@
                     "variancePartition": "1.40.2"
                 },
                 "Workflow": {
-                    "bhagesh-h/methylarray": "v1.1.2"
+                    "bhagesh-h/methylarray": "v1.1.3"
                 }
             },
             [
