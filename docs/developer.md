@@ -353,7 +353,8 @@ Always pass `--profile +docker` (or `test,docker`): the `+` adds the engine to t
 # One module
 dev/nfdev test modules/local/ewastools/qc/tests/main.nf.test --profile +docker
 
-# Everything a change can affect, compared with dev
+# Tests related to the changes since dev; nf-test does not see changed templates, so also run
+# the test of a module whose template changed
 dev/nfdev test --changed-since origin/dev --profile +docker
 
 # By tag, for example the tests CI runs on pull requests into dev
@@ -399,7 +400,7 @@ dev/nfdev lint
 - Commit with a sign-off (`git commit -s`), one topic per commit, with a message that says what changed and why. Never commit IDAT files, spreadsheets, study data or pipeline output.
 - Push the branch and open one pull request into `dev`. CI then runs:
   - `nf-core` lint and prek (`linting.yml`);
-  - nf-test (`nf-test.yml`) for the tests affected by the change, in up to 7 shards. Changes to `nextflow.config`, `nextflow_schema.json`, `conf/test.config` or the CI files run every test.
+  - nf-test (`nf-test.yml`) for the tests affected by the change, in up to 10 shards. A changed script template counts as a change of its module (`.github/actions/changed_files.sh`). Changes to `nextflow.config`, `nextflow_schema.json`, `conf/test.config` or the CI files run every test.
 - Pull requests into `dev` run the `fast` tests with Docker and Nextflow 26.04.2. Pull requests into `main` and releases run every test with Docker, on Nextflow 26.04.2 and the latest release. conda and Singularity take longer than the limit of a CI job, so check them on a workstation before a release (see [release.md](development/release.md)). Manual runs run every test with Docker and Nextflow 26.04.2.
 - The maintainer reviews and merges. GitHub issues track bioinformatics steps and major features; reference them in the pull request and close them with the commit IDs after the merge.
 

@@ -31,6 +31,13 @@ runs:
       id: shards
       shell: bash
       run: |
+        # The tests related to the changed files, also to changed templates
+        source .github/actions/changed_files.sh
+        changed=$(changed_files)
+        echo "Changed files, with the module of each changed template:"
+        echo "$changed"
+        mapfile -t files <<< "$changed"
+
         # Run nf-test with dynamic parameter; NFT_IGNORE leaves files out (nf-test.config)
         dry_run() {
           nf-test test \
@@ -38,7 +45,7 @@ runs:
             $(if [ -n "${{ inputs.tags }}" ]; then echo "--tag ${{ inputs.tags }}"; fi) \
             --dry-run \
             --ci \
-            --changed-since HEAD^
+            --related-tests "${files[@]}"
         }
         # A network error repeats the command
         source .github/actions/retry_network.sh
