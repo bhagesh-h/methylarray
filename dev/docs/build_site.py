@@ -30,6 +30,7 @@ PAGES = {
     "docs/CONTRIBUTING.md": "contributing.md",
     "docs/developer.md": "developer.md",
     "docs/development/lint_exceptions.md": "development/lint_exceptions.md",
+    "docs/development/decisions.md": "development/decisions.md",
     "docs/development/versions.md": "development/versions.md",
     "docs/development/licences.md": "development/licences.md",
     "docs/development/release.md": "development/release.md",

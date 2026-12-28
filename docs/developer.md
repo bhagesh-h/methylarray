@@ -251,7 +251,7 @@ Describe every input and output in the order of `main.nf`, with `type`, `descrip
 
 3. Add new parameters to `nextflow.config` with a default, and to `nextflow_schema.json` in the matching group, with `description`, `help_text`, type and range. Booleans default to `false`. Format the schema with `dev/nfdev exec prek run prettier --files nextflow_schema.json`.
 4. Call the module from a subworkflow in `subworkflows/local/<name>/main.nf` and the subworkflow from `workflows/methylarray.nf`. Inputs shared by many arrays are built with `sampleTable(ch_arrays, with_idat_prefix)` and `.collect()`. Add MultiQC files (`*_mqc.tsv`, `*_mqc.json`) to `ch_multiqc_files`.
-5. Document outputs in `docs/output.md`, parameters in `docs/usage.md`, the change in `CHANGELOG.md`, and update `assets/metro_map.mmd` (then `dev/nfdev metro`). If the tool is cited in the methods text, extend `toolCitationText()` and `toolBibliographyText()` in `subworkflows/local/utils_nfcore_methylarray_pipeline/main.nf`.
+5. Document outputs in `docs/output.md`, parameters in `docs/usage.md`, the change in `CHANGELOG.md`, and update `assets/metro_map.mmd` with the station and its `%%metro process:` line (a commit hook renders the map and fails for a process without a station; `dev/nfdev metro` writes previews). If the tool is cited in the methods text, extend `toolCitationText()` and `toolBibliographyText()` in `subworkflows/local/utils_nfcore_methylarray_pipeline/main.nf`.
 6. Write the tests (next section), run lint, commit.
 
 ## Testing with nf-test
@@ -261,7 +261,7 @@ There are three levels of tests. Each `main.nf.test` has a snapshot file next to
 | Level       | Location                                | What it runs                                                                                                   |
 | ----------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | Module      | `modules/local/<tool>/<subtool>/tests/` | One process on two public EPIC v2 arrays (GEO GSE286313) or small TSV fixtures, plus a stub test               |
-| Subworkflow | `subworkflows/local/<name>/tests/`      | Input validation and helpers, offline                                                                          |
+| Subworkflow | `subworkflows/local/<name>/tests/`      | Input validation, and the wiring of every step with its optional inputs, mostly as stub runs                   |
 | Pipeline    | `tests/*.nf.test`                       | The whole pipeline with `-profile test`; only `tests/default.nf.test` uses real data, the others are stub runs |
 
 ### Test data
@@ -375,6 +375,14 @@ git diff modules/local/ewastools/qc/tests/main.nf.test.snap
 ```
 
 Remove snapshots of renamed tests (`--clean-snapshot`, or delete the entry). A module change is ready when its tests pass with Docker, Apptainer and conda against the same snapshot.
+
+### Comparing two runs
+
+Results must not change between runs, nor between container engines. `dev/compare_runs.py` compares every table of two output folders, with a tolerance for the last digits:
+
+```bash
+python3 dev/compare_runs.py /path/to/results_docker /path/to/results_conda --tolerance 1e-8
+```
 
 ### Lint
 

@@ -56,6 +56,7 @@ nav:
   - Development:
       - Contributing: contributing.md
       - Developer guide: developer.md
+      - Design decisions: development/decisions.md
       - Software versions: development/versions.md
       - Licences: development/licences.md
       - Making a release: development/release.md
