@@ -52,6 +52,13 @@ repos:
         language: system
         pass_filenames: false
         files: '^(nextflow_schema\.json|nextflow\.config|modules/local/.*/(environment\.yml|main\.nf)|docs/parameters\.md|docs/development/versions\.md|dev/docs/build_reference\.py)$'
+      - id: metro-map
+        name: Render the workflow diagram and check that every process has a station
+        entry: dev/docs/build_metro.sh
+        language: python
+        additional_dependencies: ["nf-metro==2.1.0"]
+        pass_filenames: false
+        files: '^(assets/metro_map\.mmd|docs/images/metro_map\.svg|modules/.*/main\.nf|dev/docs/build_metro\.sh)$'
       - id: block-pipeline-outdir
         name: Prevent committing output from pipeline test runs to the pipeline code itself
         entry: ./.hooks/block_pipeline_outdir.sh
