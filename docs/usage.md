@@ -670,6 +670,28 @@ To further assist in reproducibility, you can use share and reuse [parameter fil
 > [!TIP]
 > If you wish to share such profile (such as upload as supplementary material for academic publications), make sure to NOT include cluster specific paths to files, nor institutional specific profiles.
 
+### Data lineage
+
+Nextflow can record which run, task, code and input files made every output file. This helps to answer later where a table came from. It is off by default; turn it on with a small config file:
+
+```groovy title="lineage.config"
+lineage.enabled = true
+lineage.store.location = '/path/to/lineage'
+```
+
+Add `-c lineage.config` to the run, and use the same file for the queries:
+
+```bash
+nextflow -c lineage.config lineage list                                # the runs, each with its lineage ID
+nextflow -c lineage.config lineage view lid://<run>                    # code, options and session of a run
+nextflow -c lineage.config lineage view lid://<run>/clocks/clocks.tsv  # checksum and task of a file in the output folder
+nextflow -c lineage.config lineage render lid://<run>/clocks/clocks.tsv clocks.html  # its history as a graph
+```
+
+- The path after the ID of the run is the path in `--outdir`.
+- The records hold file paths, sample names in task names and all options. Treat them like the results, and do not publish them with a study whose sample names are confidential.
+- The records are small and stay when the work directory is deleted.
+
 ## Core Nextflow arguments
 
 > [!NOTE]

@@ -3,6 +3,16 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.1.3 - [unreleased]
+
+### `Added`
+
+- The usage guide shows how to record the data lineage of a run: which task, code and input files made an output file.
+
+### `Fixed`
+
+- `-profile conda` and `mamba` stopped at the start when there is no program called `conda`, for example with micromamba only. The check of the conda channels now gives a warning, as intended.
+
 ## v1.1.2 - [2026-12-28]
 
 ### `Added`
