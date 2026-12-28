@@ -8,7 +8,7 @@ process SAMPLEQC_SUMMARY {
         'community.wave.seqera.io/library/procps-ng_r-base_r-jsonlite:78d6964c424dbe27' }"
 
     input:
-    tuple val(meta), path(samples), path(preprocessing_qc), path(ewastools_qc), path(snp_conflicts)
+    tuple val(meta), path(samples), path(preprocessing_qc), path(ewastools_qc), path(snp_conflicts), path(other_qc, stageAs: 'other_qc/*')
 
     output:
     tuple val(meta), path("${prefix}.tsv")         , emit: qc

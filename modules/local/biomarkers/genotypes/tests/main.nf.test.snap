@@ -1,0 +1,100 @@
+{
+    "one SNP with an effect - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "biomarkers"
+                        },
+                        "biomarkers_genotypes.tsv:md5,7367b63e8b60d2253f354f20f1df77bd"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "biomarkers"
+                        },
+                        "biomarkers_genotypes_summary.tsv:md5,b9f69004490c31ec97731e45592a03a1"
+                    ]
+                ],
+                "2": [
+                    "versions.yml:md5,c8574157cb3a155412caf5ac54b502c4"
+                ],
+                "associations": [
+                    [
+                        {
+                            "id": "biomarkers"
+                        },
+                        "biomarkers_genotypes.tsv:md5,7367b63e8b60d2253f354f20f1df77bd"
+                    ]
+                ],
+                "summary": [
+                    [
+                        {
+                            "id": "biomarkers"
+                        },
+                        "biomarkers_genotypes_summary.tsv:md5,b9f69004490c31ec97731e45592a03a1"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,c8574157cb3a155412caf5ac54b502c4"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-27T23:21:05.692030484",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    },
+    "one SNP with an effect": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "biomarkers"
+                        },
+                        "biomarkers_genotypes.tsv:md5,0dc9605eea926b86c16dca8bcacbfb85"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "biomarkers"
+                        },
+                        "biomarkers_genotypes_summary.tsv:md5,448a1c04bc71dac029f845df3a8192d4"
+                    ]
+                ],
+                "2": [
+                    "versions.yml:md5,ad010f0143b0014590e114d4b0e3a510"
+                ],
+                "associations": [
+                    [
+                        {
+                            "id": "biomarkers"
+                        },
+                        "biomarkers_genotypes.tsv:md5,0dc9605eea926b86c16dca8bcacbfb85"
+                    ]
+                ],
+                "summary": [
+                    [
+                        {
+                            "id": "biomarkers"
+                        },
+                        "biomarkers_genotypes_summary.tsv:md5,448a1c04bc71dac029f845df3a8192d4"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,ad010f0143b0014590e114d4b0e3a510"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-27T23:20:58.116434466",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.6"
+        }
+    }
+}

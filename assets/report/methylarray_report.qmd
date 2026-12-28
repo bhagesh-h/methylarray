@@ -311,7 +311,7 @@ upset_height <- function(plot) if (is.null(plot)) 4 else 2.9 + 0.3 * length(uniq
 step_names <- c(probe_type = "Not a CpG probe (rs, nv, control)", non_cg = "Non-CG (ch) probe", no_position = "No hg38 position", sex_chromosome = "Sex chromosome",
                 detection = "Detection", bead_or_quality_mask = "Beads or quality mask", snp = "SNP", zhou_general_mask = "Zhou general mask",
                 cross_hybridisation = "Cross-hybridisation", illumina_flagged = "Flagged by Illumina", illumina_mapping_inaccuracy = "Illumina mapping inaccuracy",
-                exclusion_list = "Exclusion list", replicate_probe = "Replicate probe", poor_replicate = "Poorer replicate of a CpG", mismatch_pos = "Manifest position mismatch", zhou_uncorr_titration = "Poor titration (Zhou)")
+                exclusion_list = "Exclusion list", replicate_probe = "Replicate probe", poor_replicate = "Poorer replicate of a CpG", not_epicv1_probe = "Not the EPIC v1 replicate", snp_like = "Looks like a SNP", mismatch_pos = "Manifest position mismatch", zhou_uncorr_titration = "Poor titration (Zhou)")
 step_label <- function(step) ifelse(step %in% names(step_names), unname(step_names[step]), step)
 # Combinations of missing values (missing: names separated by semicolons) as items of sets
 missing_members <- function(table) {
@@ -652,6 +652,7 @@ snp <- read(find("^ewastools_snp_summary\\.tsv$"))
 hist_snp <- if (has("^ewastools_snp_histograms\\.tsv$")) read(find("^ewastools_snp_histograms\\.tsv$")) else NULL
 threshold <- suppressWarnings(as.numeric(param("snp_outlier_threshold")))
 points <- c(sprintf("%d autosomal SNPs genotyped; %d more behave as X-chromosome SNPs.", max(snp[["snps_autosomal"]], na.rm = TRUE), max(snp[["snps_x_like"]], na.rm = TRUE)),
+            if ("snps_left_out" %in% names(snp) && max(snp[["snps_left_out"]]) > 0) sprintf("%d SNPs left out: almost every donor reads as heterozygous, so these probes do not genotype.", max(snp[["snps_left_out"]])),
             sprintf("%d arrays share more than 90%% of their genotypes with another array (highest agreement %.2f, median of the highest %.2f).",
                     sum(snp[["max_agreement"]] > 0.9, na.rm = TRUE), max(snp[["max_agreement"]], na.rm = TRUE), median(snp[["max_agreement"]], na.rm = TRUE)),
             sprintf("%d arrays above the SNP outlier threshold of %s (possible contamination).", sum(snp[["snp_outlier"]] > threshold, na.rm = TRUE), param("snp_outlier_threshold")))
@@ -766,6 +767,28 @@ if (has("_filtered_exclusions\\.tsv\\.gz$")) {
 }
 ```
 
+```{r snp-like, results = "asis", eval = has("_filtered_snp_like\\.tsv$") && any(grepl("snp_like$", attrition[["step"]]))}
+snp_like <- read(find("_filtered_snp_like\\.tsv$")[1])
+heading("CpGs that look like a SNP")
+cat(sprintf("%s autosomal CpGs have betas in three groups with clear gaps, like the genotypes of a variant that the SNP mask does not hold (rule of MethylToSNP, LaBarre et al. 2019). %s\n\n", big(uniqueN(snp_like[["cpg_id"]])),
+            if ("snp_like" %in% attrition[["step"]]) "They were removed (`--remove_snp_like`)." else "They are in the data: a methylation QTL gives the same picture without a variant under the probe. Look at them before you interpret a hit."))
+if (nrow(snp_like) > 0) {
+    flagged <- unique(snp_like[["cpg_id"]])
+    among <- list()
+    if (has("^clocks_weights\\.tsv$")) among[["CpGs of the clocks"]] <- unique(read(find("^clocks_weights\\.tsv$"))[["cpg"]])
+    if (has("^dnam_scores_weights\\.tsv$")) among[["CpGs of the scores"]] <- unique(read(find("^dnam_scores_weights\\.tsv$"))[["cpg"]])
+    if (length(among) > 0) {
+        print(kable(rbindlist(lapply(names(among), function(set) data.table(Set = set, CpGs = big(length(among[[set]])), `Look like a SNP` = sum(sub("_[TB][CO][0-9]+$", "", among[[set]]) %in% flagged)))),
+                    caption = "SNP-like CpGs in the clocks and scores (hits: column snp_like of the association results)"))
+    }
+    bins <- read(find("_filtered_snp_like_histogram\\.tsv$")[1])
+    names_shown <- merge(unique(bins[, .(probe_id)]), snp_like[, .(probe_id, label = sprintf("%s%s (allele %.2f)", cpg_id, ifelse(is.na(gene) | gene == "", "", paste0(", ", sub(";.*", "", gene))), allele_frequency))], by = "probe_id")
+    bins[, label := names_shown[["label"]][match(probe_id, names_shown[["probe_id"]])]]
+    show_plot(ggplot(bins, aes(bin_start + 0.025, arrays)) + geom_col(fill = "#4c72b0", width = 0.045) + facet_wrap(~ label, ncol = 3) +
+        labs(x = "Beta", y = "Arrays", title = "The SNP-like CpGs with the most common variant", subtitle = "Three separate groups: two copies, one copy and no copy of the methylated allele."), 10, 5)
+}
+```
+
 ```{r cells, results = "asis", eval = has("^cell_fractions\\.tsv$")}
 part("Cell composition")
 cells <- read(find("^cell_fractions\\.tsv$"))
@@ -790,6 +813,27 @@ if (has("^cell_fractions_idol_agreement\\.tsv$") && any(startsWith(names(cells),
         geom_point(size = 1, alpha = 0.6, colour = "#4c72b0") + facet_wrap(~lineage, scales = "free") +
         labs(x = "IDOL fraction", y = "EpiDISH cent12CT fraction", title = "Cell fractions from cent12CT against IDOL", subtitle = "One panel per lineage; dashed line: equal. Gran includes eosinophils and basophils, IDOL Neu does not."))
     print(kable(read(find("^cell_fractions_idol_agreement\\.tsv$")), caption = "Agreement of the lineages with IDOL (Spearman rho, mean difference)"))
+}
+```
+
+```{r refactor, results = "asis", fig.width = 8, fig.height = 4.5, eval = has("^refactor_summary\\.tsv$")}
+if (!has("^cell_fractions\\.tsv$")) part("Cell composition")
+heading("Reference-free components")
+rf_summary <- read(find("^refactor_summary\\.tsv$"))
+rf <- setNames(as.character(rf_summary[["value"]]), rf_summary[["metric"]])
+if ("note" %in% names(rf)) {
+    cat(rf[["note"]], "\n\n")
+} else {
+    cat(sprintf("%s components of the cell composition that need no reference (ReFACTor), from the %s CpGs that follow the main axes of variation best. Effects removed first: %s. They are not cell fractions; models hold them with `@refactor`.\n\n",
+                rf[["components"]], rf[["cpgs_selected"]], rf[["removed_effects"]]))
+    rf_assoc <- read(find("^refactor_associations\\.tsv$"))
+    if (nrow(rf_assoc) > 0) {
+        rf_assoc[, variable := sub("^lineage_", "", variable)]
+        rf_assoc[, component := factor(sub("refactor_", "", component), levels = c(seq_len(20), "all"))]
+        show_plot(ggplot(rf_assoc, aes(component, variable, fill = pmax(adj_r_squared, 0))) + geom_tile(colour = "white") +
+            geom_text(aes(label = sprintf("%.2f", pmax(adj_r_squared, 0))), size = 2.8) + scale_fill_gradient(low = "white", high = "#c44e52", limits = c(0, 1)) +
+            labs(x = "Component (all: together)", y = NULL, fill = "Adjusted\nR-squared", title = "What the reference-free components follow", subtitle = "Batch and plate should explain little."))
+    }
 }
 ```
 
@@ -1130,6 +1174,26 @@ if (nrow(md) > 0) {
 }
 ```
 
+```{r biomarker-genotypes, results = "asis", eval = has("^biomarkers_genotypes\\.tsv$")}
+sg <- read(find("^biomarkers_genotypes\\.tsv$"))
+if (nrow(sg) > 0) {
+    heading("Genotypes of the SNP probes")
+    counts <- read(find("^biomarkers_genotypes_summary\\.tsv$"))
+    count_of <- function(name) counts[["value"]][match(name, counts[["metric"]])]
+    cat(sprintf("%s SNPs against %s clocks and scores, %s tests, with these held: %s. %s tests have q < 0.05. The array has these SNPs to tell people apart, not for their biology, and the tests are exploratory: half of them find an effect only from %s SD per allele on (power 80%%). No hit is no evidence against genetic effects.\n\n",
+                count_of("snps_tested"), count_of("measures"), count_of("tests"), count_of("held"), count_of("q_below_0.05"), count_of("median_detectable")))
+    line <- if (any(sg[["q"]] < 0.05)) max(sg[q < 0.05, p]) else 0.05 / nrow(sg)
+    top <- sg[, .(best = min(p)), by = measure][order(best)][seq_len(min(8, .N)), measure]
+    sg[, shown := factor(ifelse(measure %in% top, measure, "other"), levels = c(top, "other"))]
+    show_plot(ggplot(sg[order(-as.integer(shown))], aes(snp, -log10(p), colour = shown)) + geom_point(size = 1.8, alpha = 0.85) + geom_hline(yintercept = -log10(line), linetype = 2, colour = "grey30") +
+        scale_colour_manual(values = setNames(c(head(c("#4c72b0", "#dd8452", "#55a868", "#c44e52", "#8172b3", "#937860", "#da8bc3", "#64b5cd"), length(top)), "grey75"), c(top, "other"))) +
+        theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1, size = 7), panel.grid.major.x = element_line(linewidth = 0.2)) +
+        labs(x = NULL, y = expression(-log[10](italic(P))), colour = NULL, title = "SNP probes against the clocks and scores",
+             subtitle = if (any(sg[["q"]] < 0.05)) "Dashed line: largest P with q < 0.05." else "Dashed line: 0.05 divided by the number of tests; no test has q < 0.05."), 11, 5)
+    print(kable(head(sg[, .(SNP = snp, Measure = measure, n, Carriers = carriers, `Allele frequency` = allele_frequency, `Estimate (SD per allele)` = estimate, P = p, q)], 10), caption = "The tests with the smallest P"))
+}
+```
+
 ```{r quartiles, results = "asis", fig.width = 14, fig.height = 12, eval = has("^biomarkers_quartiles\\.tsv$")}
 qt <- read(find("^biomarkers_quartiles\\.tsv$"))
 if (nrow(qt) > 0) {
@@ -1408,6 +1472,9 @@ meqtl_cpg_ids <- if (has("^meqtl_cpgs\\.tsv$")) read(find("^meqtl_cpgs\\.tsv$"))
 model_association <- function(s, label) {
     n <- nrow(s)
     print(kable(direction_summary(s, "delta_beta"), caption = paste0(label, ": CpGs at FDR < 0.05 with higher and lower methylation (binomial test of the balance)")))
+    if ("snp_like" %in% names(s) && s[!is.na(fdr) & fdr < 0.05, .N] > 0) {
+        cat(sprintf("\n\n%d of the %s hits look like a SNP (column snp_like).\n\n", s[!is.na(fdr) & fdr < 0.05 & snp_like %in% TRUE, .N], big(s[!is.na(fdr) & fdr < 0.05, .N])))
+    }
     points <- manhattan_points(s, "t")
     panels <- list()
     if (nrow(points) > 0) {

@@ -1,0 +1,317 @@
+---
+title: "Comparison of the preprocessing methods"
+format:
+  html:
+    embed-resources: true
+    toc: true
+    toc-depth: 3
+    toc-location: left
+    number-sections: true
+    toc-title: Contents
+    page-layout: full
+    theme: cosmo
+    include-in-header:
+      text: |
+        <style>
+        /* The look of methylarray_report.qmd */
+        main.content table { display: block; max-width: 100%; overflow-x: auto; }
+        main.content table caption { white-space: normal; }
+        details.report-table { margin: 0.7rem 0; border: 1px solid #dee2e6; border-radius: 4px; padding: 0.35rem 0.75rem; }
+        details.report-table > summary { cursor: pointer; }
+        details.report-table[open] > summary { margin-bottom: 0.5rem; }
+        main.content img.report-figure { display: block; width: 100%; height: auto; }
+        main.content section.level1 > h1 { border-top: 2px solid #dee2e6; padding-top: 1rem; margin-top: 2.5rem; }
+        </style>
+    fig-width: 9
+    fig-height: 4.5
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r setup}
+suppressPackageStartupMessages({
+    library(data.table)
+    library(ggplot2)
+    library(jsonlite)
+})
+inputs <- "inputs"
+find <- function(pattern) sort(list.files(inputs, pattern = pattern, full.names = TRUE))
+has <- function(pattern) length(find(pattern)) > 0
+read <- function(file) {
+    if (!endsWith(file, ".gz")) return(fread(file, na.strings = c("", "NA")))
+    fread(cmd = paste("gzip -dc", shQuote(file)), na.strings = c("", "NA"))
+}
+table_of <- function(name) {
+    file <- file.path(inputs, paste0("methods_", name, ".tsv"))
+    if (file.exists(file)) read(file) else data.table()
+}
+params_run <- if (has("^params\\.json$")) fromJSON(find("^params\\.json$")) else list()
+param <- function(name) { v <- params_run[[name]]; if (is.null(v)) "" else as.character(v) }
+theme_set(theme_bw(base_size = 11) + theme(panel.grid.minor = element_blank(), strip.background = element_rect(fill = "grey95", colour = "grey70"), legend.key = element_blank()))
+options(knitr.kable.NA = "")
+bullets <- function(lines) cat("\n\n", paste0("- ", lines, "\n"), "\n\n", sep = "")
+big <- function(n) format(n, big.mark = ",", trim = TRUE, scientific = FALSE)
+percent <- function(x) paste0(format(round(100 * x, 1), nsmall = 1, trim = TRUE), "%")
+format_number <- function(v) vapply(v, function(z) {
+    if (is.na(z)) return(NA_character_)
+    if (is.finite(z) && z == round(z) && abs(z) < 1e15) return(format(z, scientific = FALSE, trim = TRUE))
+    if (is.finite(z) && z != 0 && abs(z) < 1e-3) return(formatC(z, digits = 2, format = "e"))
+    format(signif(z, 4), scientific = FALSE, trim = TRUE, drop0trailing = TRUE)
+}, character(1))
+# Every table is a numbered toggle, open: a table that is shown at once
+table_number <- 0
+show_table <- function(x, caption, open = FALSE) {
+    x <- as.data.frame(x, check.names = FALSE)
+    align <- ifelse(vapply(x, is.numeric, logical(1)), "r", "l")
+    for (j in which(vapply(x, is.double, logical(1)))) x[[j]] <- format_number(x[[j]])
+    table_number <<- table_number + 1
+    cat("\n\n<details class=\"report-table\"", if (open) " open", ">\n<summary><strong>Table ", table_number, ". ", htmltools::htmlEscape(caption), "</strong> (", nrow(x), if (nrow(x) == 1) " row" else " rows", ")</summary>\n\n",
+        paste(knitr::kable(x, format = "pipe", align = align), collapse = "\n"), "\n\n</details>\n\n", sep = "")
+}
+# Every figure as a 300 dpi PNG and a PDF in figures/; the title and the subtitle become the caption
+dir.create("figures", showWarnings = FALSE)
+figure_number <- 0
+show_plot <- function(plot, width = 9, height = 4.5) {
+    figure_number <<- figure_number + 1
+    title <- plot[["labels"]][["title"]]
+    caption <- paste(c(paste0(title, "."), plot[["labels"]][["subtitle"]]), collapse = " ")
+    name <- file.path("figures", sprintf("figure_%02d_%s", figure_number, substr(gsub("(^_|_$)", "", gsub("[^a-z0-9]+", "_", tolower(title))), 1, 60)))
+    plot <- plot + labs(title = NULL, subtitle = NULL)
+    height <- min(height, 49)
+    for (type in c(".png", ".pdf")) ggsave(paste0(name, type), plot, width = width, height = height, dpi = 300, bg = "white")
+    cat("\n\n![**Figure ", figure_number, ".** ", caption, "](", name, ".png){.report-figure style=\"max-width: ", round(120 * width), "px\"}\n\n", sep = "")
+}
+
+overview <- table_of("overview")
+pairs <- table_of("pairs")
+measures <- table_of("measures")
+methods <- overview[["method"]]
+method_colours <- setNames(c("#4c72b0", "#dd8452", "#55a868", "#8172b3")[seq_along(methods)], methods)
+pair_levels <- paste(pairs[["method1"]], pairs[["method2"]], sep = " / ")
+pair_of <- function(x) factor(paste(x[["method1"]], x[["method2"]], sep = " / "), pair_levels)
+kinds <- c(cells = "Cell fractions", clocks = "Clocks", acceleration = "Age acceleration", scores = "Methylation scores", signatures = "CpG signatures")
+models <- sub("^methods_ewas_", "", sub("_pairs\\.tsv$", "", basename(find("^methods_ewas_.*_pairs\\.tsv$"))))
+```
+
+One run of the [methylarray](https://github.com/bhagesh-h/methylarray) pipeline`r if (nzchar(param("pipeline_version"))) paste0(", version ", param("pipeline_version"))` with `r length(methods)` preprocessing methods side by side: `r paste(methods, collapse = ", ")`. Every method has its own folder with the full analysis and its own report. This report shows where the methods agree and where a result depends on the method.
+
+# Summary
+
+```{r summary, results = "asis"}
+lines <- sprintf("%s arrays and %s CpGs are in the data of every method; all comparisons use these.", big(overview[["arrays"]][1]), big(overview[["cpgs_shared"]][1]))
+low <- pairs[which.min(median_spearman)]
+lines <- c(lines, sprintf("Beta values: the median Spearman correlation of an array is %s or higher for every pair, lowest for %s and %s.", format(low[["median_spearman"]]), low[["method1"]], low[["method2"]]))
+if (any(!is.na(overview[["replicate_rmse"]]))) {
+    best <- overview[which.min(replicate_rmse)]
+    worst <- overview[which.max(replicate_rmse)]
+    lines <- c(lines, sprintf("Replicates (%d %s of arrays): the root mean square difference is smallest with %s (%s) and largest with %s (%s).", best[["replicate_pairs"]], if (best[["replicate_pairs"]] == 1) "pair" else "pairs", best[["method"]], format(best[["replicate_rmse"]]), worst[["method"]], format(worst[["replicate_rmse"]])))
+} else lines <- c(lines, "No replicate arrays, so the data cannot show which method is more precise.")
+differ <- pairs[qc_same_status < qc_arrays]
+lines <- c(lines, if (nrow(differ) == 0) "Sample QC: every array has the same status with every method." else "Sample QC: some arrays have another status with another method. An array that fails with one method is left out of all.")
+for (group in intersect(names(kinds), measures[["kind"]])) {
+    x <- measures[kind == group & !is.na(pearson)]
+    if (nrow(x) == 0) next
+    x <- x[which.min(pearson)]
+    lines <- c(lines, sprintf("%s: lowest correlation between two methods %s (%s, %s and %s).", kinds[[group]], format(x[["pearson"]]), x[["measure"]], x[["method1"]], x[["method2"]]))
+}
+for (model in models) {
+    x <- read(file.path(inputs, paste0("methods_ewas_", model, "_methods.tsv")))
+    if (nrow(x) == 0) next
+    x <- x[, .(text = paste(sprintf("%s %s", method, big(hits)), collapse = ", ")), by = contrast]
+    lines <- c(lines, sprintf("Model %s, %s: CpGs at FDR < 0.05 with %s.", model, x[["contrast"]], x[["text"]]))
+}
+bullets(lines)
+show_table(overview[, .(Method = method, Arrays = arrays, `Failed with this method alone` = arrays_failed_alone, `Probes at the start` = probes_start, `Probes kept` = probes_kept, `CpGs kept` = cpgs_kept,
+                        `Replicate pairs` = replicate_pairs, `Replicate RMSE` = replicate_rmse, `Replicate Spearman` = replicate_spearman, `Median ICC` = icc_median)], "The methods", open = TRUE)
+```
+
+**How to read this.** Agreement between two methods is not accuracy: both use the same intensities. Only the replicates say something about precision, and a method can look precise because it shrinks real differences too. Prefer results that hold with every method, and choose the method for the main analysis before looking at the association results.
+
+# Beta values
+
+## Arrays
+
+```{r arrays, results = "asis"}
+arrays <- table_of("arrays")
+arrays[, pair := pair_of(arrays)]
+x <- melt(arrays, id.vars = c("sample", "pair"), measure.vars = c("spearman", "rmse", "mean_difference"), variable.name = "statistic")
+x[, statistic := factor(statistic, c("spearman", "rmse", "mean_difference"), c("Spearman correlation", "Root mean square difference", "Mean difference (second minus first)"))]
+show_plot(ggplot(x, aes(value, factor(pair, rev(pair_levels)))) + geom_boxplot(outlier.shape = NA, colour = "grey40", width = 0.6) +
+          geom_point(position = position_jitter(width = 0, height = 0.15, seed = 1), size = 1, alpha = 0.6, colour = "#4c72b0") + facet_wrap(~ statistic, scales = "free_x") + labs(x = NULL, y = NULL,
+          title = "Agreement of the beta values of an array", subtitle = "Each point is one array, compared at the CpGs measured with every method. The root mean square and the mean difference are on the scale of beta values."),
+          11, 1.4 + 0.4 * length(pair_levels))
+show_table(pairs[, .(`First method` = method1, `Second method` = method2, `Median Spearman` = median_spearman, `Lowest Spearman` = min_spearman, `Median RMSE` = median_rmse, `Median mean difference` = median_mean_difference,
+                     `Median CpG correlation` = cpg_median_correlation, `CpGs with SD of 0.05 or more` = variable_cpgs, `Their median correlation` = variable_cpg_median_correlation,
+                     `Share of CpGs that differ by more than 0.05` = cpg_share_difference_above_0.05)], "Agreement of every pair of methods")
+```
+
+## CpGs
+
+```{r cpgs, results = "asis"}
+cat("The correlation of an array is high for any two methods, because most CpGs are either methylated or not. An association study compares arrays at one CpG, so the correlation over the arrays at a CpG matters more. It is low by nature for a CpG that hardly varies.\n\n")
+variability <- table_of("cpg_variability")
+variability[, `:=`(pair = pair_of(variability), sd = factor(sd, unique(c("below 0.01", "0.01 to 0.02", "0.02 to 0.05", "0.05 to 0.1", "above 0.1"))))]
+enough <- variability[!is.na(median_correlation) & cpgs >= 10]
+if (nrow(enough) > 0) {
+    show_plot(ggplot(enough, aes(sd, median_correlation, colour = pair, group = pair)) + geom_line() + geom_point(size = 2) + scale_colour_brewer(palette = "Dark2") + coord_cartesian(ylim = c(min(0, enough[["median_correlation"]]), 1)) +
+              labs(x = "SD of the beta values over the arrays", y = "Median correlation over the arrays", colour = NULL, title = "Agreement of the CpGs by how much they vary", subtitle = "Groups with fewer than ten CpGs are left out."), 9, 4.2)
+} else cat("No correlation per CpG: it needs five or more arrays.\n\n")
+show_table(variability[, .(Pair = pair, SD = sd, CpGs = cpgs, `Median correlation` = median_correlation, `Median absolute difference` = median_abs_difference)], "Agreement of the CpGs by how much they vary")
+```
+
+# Probes
+
+```{r probes, results = "asis"}
+sets <- table_of("cpg_sets")
+total <- sum(sets[["cpgs"]])
+# (the table has a column `methods`, so the comparison is made outside its brackets)
+sets[["all"]] <- sets[["n_methods"]] == length(methods)
+everywhere <- sets[(all)]
+cat(sprintf("%s of the %s CpGs that any method keeps are kept by all (%s).\n\n", big(sum(everywhere[["cpgs"]])), big(total), percent(sum(everywhere[["cpgs"]]) / total)))
+sets[, label := gsub("&", " + ", methods, fixed = TRUE)]
+sets[, label := factor(label, rev(label))]
+show_plot(ggplot(sets, aes(cpgs, label, fill = all)) + geom_col(width = 0.7) + geom_text(aes(label = big(cpgs)), hjust = -0.1, size = 3) +
+          scale_fill_manual(values = c(`TRUE` = "#4c72b0", `FALSE` = "grey60"), guide = "none") + scale_x_continuous(expand = expansion(mult = c(0, 0.15)), labels = big) +
+          labs(x = "CpGs", y = NULL, title = "CpGs by the methods that keep them", subtitle = "Each CpG is in exactly one bar. Blue: kept by every method."), 9, 1.2 + 0.3 * nrow(sets))
+steps <- table_of("probes")[!startsWith(step, "report_only_") & step != "start"]
+steps[, step := factor(step, unique(step))]
+show_table(dcast(steps, step ~ factor(method, methods), value.var = "removed"), "Probes removed per filter step and method")
+```
+
+# Replicates
+
+```{r replicates, results = "asis"}
+replicates <- table_of("replicates")
+if (nrow(replicates) == 0) {
+    cat("The run has no replicate arrays (`replicate_group` in the samplesheet).\n\n")
+} else {
+    cat("Arrays of the same person, before one of them is set aside. A smaller difference means a more precise measurement. The intraclass correlation (ICC) is the share of the variation of a CpG that lies between people; it needs five or more people with replicates.\n\n")
+    replicates[, `:=`(method = factor(method, methods), arrays = paste(array1, array2))]
+    show_plot(ggplot(replicates, aes(method, rmse, colour = method)) + geom_line(aes(group = arrays), colour = "grey75") + geom_point(size = 2.2) + stat_summary(fun = mean, geom = "crossbar", width = 0.4, linewidth = 0.3, colour = "grey20") +
+              scale_colour_manual(values = method_colours, guide = "none") + expand_limits(y = 0) +
+              labs(x = NULL, y = "Root mean square difference", title = "Difference between replicate arrays", subtitle = "Each line is one pair of arrays, at the same probes with every method. Bar: mean."), 7, 4)
+    if ("icc_median" %in% names(overview) && any(!is.na(overview[["icc_median"]])))
+        show_table(overview[, .(Method = method, People = icc_groups, `Median ICC` = icc_median, `Share of CpGs with ICC above 0.75` = icc_share_above_0.75)], "Intraclass correlation of the CpGs")
+    show_table(replicates[order(replicate_group, array1, array2, method), .(Group = replicate_group, `Array 1` = array1, `Array 2` = array2, Method = method, Probes = probes, Spearman = spearman, RMSE = rmse, `Mean absolute difference` = mean_abs_difference)], "Replicate arrays")
+}
+```
+
+# Sample QC
+
+```{r qc, results = "asis"}
+qc <- table_of("qc")
+# TRUE for the arrays that have more than one value over the methods
+varies <- function(name) apply(as.matrix(qc[, paste0(name, "_", methods), with = FALSE]), 1, function(v) length(unique(v[!is.na(v)])) > 1)
+several <- which(varies("status") | varies("predicted_sex"))
+different <- qc[several]
+cat("The decision on an array is made once for all methods: the status of the run is the worst status from any method, so every method analyses the same arrays.\n\n")
+if (nrow(different) == 0) cat(sprintf("All %d arrays have the same status and the same predicted sex with every method.\n\n", nrow(qc))) else {
+    shown <- different[, c("sample", "status", paste0("status_", methods), paste0("predicted_sex_", methods)), with = FALSE]
+    setnames(shown, c("Array", "Status of the run", paste("Status,", methods), paste("Sex,", methods)))
+    show_table(shown, "Arrays with another status or predicted sex with another method", open = TRUE)
+}
+detected <- melt(qc, id.vars = "sample", measure.vars = paste0("frac_detected_", methods), variable.name = "method")[!is.na(value)]
+detected[, method := factor(sub("^frac_detected_", "", method), methods)]
+if (nrow(detected) > 0)
+    show_plot(ggplot(detected, aes(100 * (1 - value), factor(method, rev(methods)), colour = method)) + geom_point(position = position_jitter(width = 0, height = 0.15, seed = 1), size = 1.4, alpha = 0.7) + scale_colour_manual(values = method_colours, guide = "none") +
+              labs(x = "Undetected probes (%)", y = NULL, title = "Undetected probes per array", subtitle = "The methods use different detection tests, so the levels are not on the same scale."), 9, 1.2 + 0.4 * length(methods))
+```
+
+# Cell fractions, clocks and scores
+
+```{r measures, results = "asis", eval = nrow(measures) > 0 && "pearson" %in% names(measures)}
+cat("A constant difference of a clock between two methods does not change a comparison of groups; a low correlation does. Age acceleration has less spread than age, so its correlation is the stricter test.\n\n")
+measures[, `:=`(pair = pair_of(measures), kind = factor(kind, names(kinds), kinds))]
+values <- table_of("values")
+values[, kind := factor(kind, names(kinds), kinds)]
+for (k in intersect(kinds, as.character(measures[["kind"]]))) {
+    cat("\n\n## ", k, "\n\n", sep = "")
+    m <- measures[kind == k]
+    m[, measure := factor(measure, rev(unique(measure)))]
+    n <- uniqueN(m[["measure"]])
+    if (any(!is.na(m[["pearson"]])))
+        show_plot(ggplot(m, aes(pair, measure, fill = pearson)) + geom_tile(colour = "white") + geom_text(aes(label = ifelse(is.na(pearson), "", sprintf("%.3f", pearson))), size = 3) +
+                  scale_fill_gradient(low = "#f6e8dc", high = "#6f94cc", limits = c(0.5, 1), oob = scales::squish, na.value = "grey90") + theme(axis.text.x = element_text(angle = 30, hjust = 1), panel.grid = element_blank()) +
+                  labs(x = NULL, y = NULL, fill = "Pearson", title = paste0(k, ": correlation between the methods"), subtitle = "Pearson correlation over the arrays. Colours end at 0.5."), 9, 1.8 + 0.27 * n)
+    # acceleration is a residual with mean zero, so it cannot shift
+    if (k != kinds[["acceleration"]] && any(!is.na(m[["difference_in_sd"]])))
+        show_plot(ggplot(m[!is.na(difference_in_sd)], aes(difference_in_sd, measure, colour = !is.na(p_bonferroni) & p_bonferroni < 0.05)) + geom_vline(xintercept = 0, linetype = 2, colour = "grey40") + geom_point(size = 1.8) +
+                  scale_colour_manual(values = c(`TRUE` = "#c44e52", `FALSE` = "grey55"), labels = c(`TRUE` = "P < 0.05 after Bonferroni", `FALSE` = "not significant"), name = NULL) + facet_wrap(~ pair, ncol = 3) + theme(legend.position = "bottom") +
+                  labs(x = "Mean difference, second minus first method, in SD", y = NULL, title = paste0(k, ": shift between the methods"), subtitle = "Paired difference over the arrays, divided by the SD between the arrays."), 11, 1.6 + ceiling(length(pair_levels) / 3) * (0.5 + 0.2 * n))
+    v <- values[kind == k]
+    v <- melt(v, id.vars = c("measure", "sample", methods[1]), measure.vars = methods[-1], variable.name = "method")
+    setnames(v, methods[1], "first")
+    v <- v[!is.na(first) & !is.na(value)]
+    if (nrow(v) > 0) {
+        v[, measure := factor(measure, unique(measure))]
+        show_plot(ggplot(v, aes(first, value, colour = method)) + geom_abline(linetype = 2, colour = "grey50") + geom_point(size = 1.2, alpha = 0.7) + scale_colour_manual(values = method_colours) + facet_wrap(~ measure, scales = "free", ncol = 5) +
+                  theme(legend.position = "bottom", axis.text = element_text(size = 7)) + labs(x = methods[1], y = "Other method", colour = NULL, title = paste0(k, ": values with ", methods[1], " and with the other methods"), subtitle = "Each point is one array. Dashed line: the same value."),
+                  11, 1.2 + 2 * ceiling(uniqueN(v[["measure"]]) / 5))
+    }
+    show_table(m[, .(Measure = measure, Pair = pair, Arrays = n, `Mean, first` = mean1, `Mean, second` = mean2, `Mean difference` = mean_difference, `Limits of agreement` = ifelse(is.na(limit_low), NA, paste(format_number(limit_low), "to", format_number(limit_high))),
+                     Pearson = pearson, Spearman = spearman, `P (paired t-test)` = p_value, `P (Bonferroni)` = p_bonferroni)], paste0(k, ": differences between the methods"))
+}
+```
+
+```{r models, results = "asis", eval = length(models) > 0}
+cat("\n\n# Association models\n\n")
+cat("The same model on the same arrays with each method. A hit is a CpG at FDR < 0.05. The methods share the arrays, so a hit with several methods is robust to the preprocessing, not replicated.\n\n")
+for (model in models) {
+    file <- function(end) file.path(inputs, paste0("methods_ewas_", model, end))
+    by_method <- read(file("_methods.tsv"))
+    by_pair <- read(file("_pairs.tsv"))
+    hits <- read(file("_hits.tsv.gz"))
+    cat("\n\n## Model ", model, "\n\n", sep = "")
+    if (nrow(by_method) == 0) { cat("No method could fit this model: the report of each method gives the reason.\n\n"); next }
+    show_table(by_method[, .(Contrast = contrast, Method = method, `CpGs tested` = cpgs, Lambda = lambda, `Lambda of the P-values used` = lambda_used, `Hits (FDR < 0.05)` = hits, `Epigenome-wide hits` = hits_epigenome_wide, `Smallest P` = smallest_p)], paste0(model, ": results per method"), open = TRUE)
+    if (nrow(by_pair) > 0) show_table(by_pair[, .(Contrast = contrast, `First method` = method1, `Second method` = method2, CpGs = cpgs, `Correlation of the effects` = effect_correlation, `Of the hits` = effect_correlation_hits, `Hits, first` = hits1, `Hits, second` = hits2, `Hits, both` = hits_both,
+                                                  `Same direction` = hits_both_same_direction, `Hits of the first supported by the second` = hits1_supported_by2, `Hits of the second supported by the first` = hits2_supported_by1, `Shared among the 100 smallest P` = top100_overlap)],
+                                      paste0(model, ": agreement of the methods (supported: same direction and P < 0.05)"))
+    if (nrow(hits) == 0) { cat("No method has a hit.\n\n"); next }
+    counts <- hits[, .(cpgs = .N), by = .(contrast, hit_with)][order(-cpgs)]
+    counts[, label := gsub(";", " + ", hit_with, fixed = TRUE)]
+    counts[, label := factor(label, rev(unique(label)))]
+    show_plot(ggplot(counts, aes(cpgs, label)) + geom_col(width = 0.7, fill = "#4c72b0") + geom_text(aes(label = big(cpgs)), hjust = -0.1, size = 3) + facet_wrap(~ contrast, scales = "free_x") + scale_x_continuous(expand = expansion(mult = c(0, 0.18)), labels = big) +
+              labs(x = "Hits", y = NULL, title = paste0(model, ": hits by the methods that find them")), 9, 1.5 + 0.3 * uniqueN(counts[["label"]]) * ceiling(uniqueN(counts[["contrast"]]) / 3))
+    tested <- intersect(methods, by_method[["method"]])
+    if (length(tested) < 2) { cat("Only one method could fit this model, so there is nothing to compare.\n\n"); next }
+    x <- melt(hits, id.vars = c("contrast", "cpg_id", "methods_hit", paste0("delta_beta_", tested[1])), measure.vars = paste0("delta_beta_", tested[-1]), variable.name = "method")
+    setnames(x, paste0("delta_beta_", tested[1]), "first")
+    x <- x[!is.na(first) & !is.na(value)][, method := factor(sub("^delta_beta_", "", method), tested)]
+    if (nrow(x) > 0)
+        show_plot(ggplot(x, aes(first, value, colour = methods_hit == length(tested))) + geom_hline(yintercept = 0, colour = "grey80") + geom_vline(xintercept = 0, colour = "grey80") + geom_abline(linetype = 2, colour = "grey40") + geom_point(size = 1, alpha = 0.6) +
+                  scale_colour_manual(values = c(`TRUE` = "#c44e52", `FALSE` = "grey50"), labels = c(`TRUE` = "hit with every method", `FALSE` = "hit with some methods"), name = NULL) + facet_grid(contrast ~ method) + theme(legend.position = "bottom") +
+                  labs(x = paste("Delta beta,", tested[1]), y = "Delta beta, other method", title = paste0(model, ": effects of the hits with ", tested[1], " and with the other methods"), subtitle = "Every CpG that is a hit with at least one method."), 10, 1.4 + 2.8 * uniqueN(x[["contrast"]]))
+    top <- head(hits, 20)
+    shown <- top[, c("contrast", "cpg_id", "gene", "methods_tested", "methods_hit", paste0("delta_beta_", tested), paste0("p_", tested)), with = FALSE]
+    setnames(shown, c("Contrast", "CpG", "Gene", "Methods tested", "Hit with", paste("Delta beta,", tested), paste("P,", tested)))
+    show_table(shown, paste0(model, ": the hits found with most methods, first 20 by P"))
+}
+```
+
+# Methods
+
+## Steps and references
+
+```{r methods, results = "asis", eval = has("^methods_description_mqc\\.yaml$")}
+text <- readLines(find("^methods_description_mqc\\.yaml$"))
+start <- grep("^data: \\|", text)
+if (length(start) == 1) cat(sub("^  ", "", text[(start + 1):length(text)]), sep = "\n")
+```
+
+## Software versions
+
+```{r versions, results = "asis", eval = has("software_mqc_versions\\.yml$")}
+lines <- grep("^ +[^:]+: ", readLines(find("software_mqc_versions\\.yml$")[1]), value = TRUE)
+versions <- unique(data.table(Tool = trimws(sub(":.*", "", lines)), Version = gsub("(^['\"]|['\"]$)", "", trimws(sub("^[^:]+: ", "", lines)))))
+show_table(versions[order(Tool)], "Software versions")
+```
+
+## Limitations
+
+- The comparison uses the CpGs that every method keeps. A CpG that one method removes shows up under Probes only.
+- The combined method is the ENmix result with the masks of SeSAMe, so it is not independent of these two.
+- With fewer than about ten arrays, the correlations and the limits of agreement are rough.
+- The P-values of the measures test for a shift between two methods, not for a difference that matters.

@@ -1,0 +1,55 @@
+name: idat_check
+description: Read the IDAT files of every array and list the arrays whose files are damaged, incomplete or do not belong together
+keywords:
+  - dna methylation
+  - illumina
+  - methylation array
+  - idat
+  - quality control
+tools:
+  - illuminaio:
+      description: "Tools for parsing Illumina microarray output files"
+      homepage: https://bioconductor.org/packages/illuminaio
+      documentation: https://bioconductor.org/packages/illuminaio
+      doi: 10.12688/f1000research.2-264.v1
+      licence: ["GPL-2.0-only"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with an id for the run
+          e.g. [ id:'idat_unreadable' ]
+    - samples:
+        type: file
+        description: Table with one row per array, with 'sample' and 'idat_prefix' (file name before _Red.idat or _Grn.idat) columns
+        pattern: "*.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+    - idats:
+        type: file
+        description: Red and green IDAT files of every array
+        pattern: "*_{Red,Grn}.idat{,.gz}"
+        ontologies: []
+output:
+  unreadable:
+    - - meta:
+          type: map
+          description: Groovy Map with an id for the run
+      - "${prefix}.tsv":
+          type: file
+          description: The arrays that cannot be used, with 'sample' and 'reason' columns; only the header when every array can be read
+          pattern: "*.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software versions
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"

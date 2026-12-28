@@ -1,0 +1,49 @@
+nextflow_workflow {
+
+    name "Test Workflow SAMPLE_QC"
+    script "../main.nf"
+    workflow "SAMPLE_QC"
+
+    tag "subworkflows"
+    tag "subworkflows_local"
+    tag "sample_qc"
+
+    def qcData = new TestData("sampleqc/summary")
+
+    // The table of the arrays is written by the subworkflow, so excluded and unreadable arrays must reach it
+
+    test("processed, unreadable and excluded arrays") {
+
+        tag "fast"
+
+        when {
+            workflow {
+                """
+                input[0] = 'sesame'
+                input[1] = channel.of(
+                    [ id: 'A3', reported_sex: 'M', sentrix_id: '1002' ],
+                    [ id: 'A1', reported_sex: 'F', sentrix_id: '1001' ],
+                    [ id: 'A2', reported_sex: 'M', sentrix_id: '1001', idat_error: 'red IDAT file cannot be read' ],
+                    [ id: 'A4', exclude: true ]
+                ).map { meta -> [ meta, [], [] ] }
+                input[2] = channel.value(file("$qcData/preprocessing_qc_unreadable.tsv", checkIfExists: true))
+                input[3] = channel.value([])
+                input[4] = channel.value([])
+                input[5] = channel.value([])
+                """
+            }
+        }
+
+        then {
+            def table = path(workflow.out.qc[0][1]).readLines().collect { line -> line.split('\t', -1) as List }
+            def status = table.drop(1).collectEntries { row -> [ row[0], [ row[table[0].indexOf('status')], row.join(' ') ] ] }
+            assertAll(
+                { assert workflow.success },
+                { assert status.keySet() as List == ['A1', 'A2', 'A3', 'A4'] },
+                { assert status.A2[0] == 'FAIL' && status.A2[1].contains('cannot be read') },
+                { assert status.A4[0] == 'EXCLUDED' },
+                { assert path(workflow.out.retained[0][1]).readLines() == ['A1', 'A3'] }
+            )
+        }
+    }
+}

@@ -1,0 +1,69 @@
+nextflow_workflow {
+
+    name "Test Workflow DNAM_SCORE"
+    script "../main.nf"
+    workflow "DNAM_SCORE"
+
+    tag "subworkflows"
+    tag "subworkflows_local"
+    tag "dnam_scores"
+
+    def filterData = new TestData("probes/filter")
+    def signatureData = new TestData("dnam/signatures")
+
+    // The published scores and the signatures of the user are independent of each other
+
+    test("published scores only - stub") {
+
+        tag "fast"
+        options "-stub"
+
+        when {
+            workflow {
+                """
+                input[0] = channel.of([ [ id: 'minfi' ], file("$filterData/test_se", checkIfExists: true) ])
+                input[1] = channel.of([ [ id: 'sample_qc' ], file("$filterData/retained.txt", checkIfExists: true) ])
+                input[2] = channel.value(file("$filterData/annotation.tsv.gz", checkIfExists: true))
+                input[3] = channel.of([ [ id: 'minfi' ], file("$signatureData/exclusions.tsv.gz", checkIfExists: true) ])
+                input[4] = channel.value([])
+                input[5] = false
+                input[6] = null
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.success },
+                { assert workflow.out.scores.size() == 1 && workflow.out.signatures.size() == 0 }
+            )
+        }
+    }
+
+    test("signatures only - stub") {
+
+        tag "fast"
+        options "-stub"
+
+        when {
+            workflow {
+                """
+                input[0] = channel.of([ [ id: 'minfi' ], file("$filterData/test_se", checkIfExists: true) ])
+                input[1] = channel.of([ [ id: 'sample_qc' ], file("$filterData/retained.txt", checkIfExists: true) ])
+                input[2] = channel.value(file("$filterData/annotation.tsv.gz", checkIfExists: true))
+                input[3] = channel.of([ [ id: 'minfi' ], file("$signatureData/exclusions.tsv.gz", checkIfExists: true) ])
+                input[4] = channel.value([])
+                input[5] = true
+                input[6] = "$signatureData/signatures.tsv"
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.success },
+                { assert workflow.out.scores.size() == 0 && workflow.out.signatures.size() == 1 }
+            )
+        }
+    }
+}

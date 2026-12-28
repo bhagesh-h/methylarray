@@ -79,10 +79,18 @@
                 "preprocessing": {
                     "type": "string",
                     "default": "minfi",
-                    "enum": ["sesame", "minfi", "enmix", "combined"],
+                    "enum": ["sesame", "minfi", "enmix", "combined", "parallel"],
                     "description": "Preprocessing method.",
-                    "help_text": "`minfi` (default): minfi import, detection p-values and Noob (or `--minfi_norm`). `sesame`: SeSAMe per-array preprocessing (`prepSesame`), so the result for one array does not depend on the other arrays. `enmix`: minfi import, ENmix out-of-band background with RELIC dye-bias correction and RCP probe-type correction. `combined`: the `enmix` route with the SeSAMe quality and pOOBAH masks applied last.",
+                    "help_text": "`minfi` (default): minfi import, detection p-values and Noob (or `--minfi_norm`). `sesame`: SeSAMe per-array preprocessing (`prepSesame`), so the result for one array does not depend on the other arrays. `enmix`: minfi import, ENmix out-of-band background with RELIC dye-bias correction and RCP probe-type correction. `combined`: the `enmix` route with the SeSAMe quality and pOOBAH masks applied last. `parallel`: the methods of `--parallel_methods` side by side, each with the full analysis, and a comparison of their results.",
                     "fa_icon": "fas fa-cogs"
+                },
+                "parallel_methods": {
+                    "type": "string",
+                    "default": "minfi,sesame,enmix,combined",
+                    "pattern": "^(minfi|sesame|enmix|combined)(,(minfi|sesame|enmix|combined))+$",
+                    "description": "Preprocessing methods that `--preprocessing parallel` runs side by side.",
+                    "help_text": "Two or more of `minfi`, `sesame`, `enmix` and `combined`, separated by commas. The tables compare the methods in this order.",
+                    "fa_icon": "fas fa-columns"
                 },
                 "sesame_prep": {
                     "type": "string",
@@ -195,6 +203,22 @@
                     "description": "Arrays of one `replicate_group` in the analysis: one, or all of them.",
                     "help_text": "Two arrays of one person are not two independent observations: counted as such they make P-values too small. `one_per_donor` keeps the array of each `replicate_group` with status PASS and the most detected probes, and gives the others the status REPLICATE. `all` keeps every array, for models with `block: replicate_group`.",
                     "fa_icon": "fas fa-clone"
+                },
+                "genotypes": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.vcf(\\.b?gz)?$",
+                    "description": "VCF file with the genotypes of the individuals, to find swapped samples.",
+                    "help_text": "The SNP probes of every array are compared with every individual of the file. An array that does not match its own individual (samplesheet column `genotype_id`, otherwise the individual named like its `replicate_group` or `sample`) gets the status FLAG. The SNPs are found by rs number or hg38 position. Only the SNPs of the array are needed, so cut a genome-wide file down to them first (see the usage documentation).",
+                    "fa_icon": "fas fa-dna"
+                },
+                "snp_annotation_source": {
+                    "type": "string",
+                    "default": "https://raw.githubusercontent.com/zhou-lab/InfiniumAnnotationV1/175566c157b8cb902ba6d9d7525547fca41adbe5/Anno/EPICv2/EPICv2.hg38.snp.tsv.gz",
+                    "description": "Annotation of the SNP probes (URL or local path), read with `--genotypes`.",
+                    "help_text": "Position, alleles and unmethylated allele of the SNP probes of EPIC v2 from the Zhou lab InfiniumAnnotation, at a fixed GitHub commit. For runs without network access, download the file once and give its local path.",
+                    "fa_icon": "fas fa-tags"
                 }
             }
         },
@@ -281,9 +305,16 @@
                     "help_text": "By default these probes are annotated and counted, not removed. With this option they are removed, each list as its own step of the attrition table. Without the lists nothing is removed for them.",
                     "fa_icon": "fas fa-filter"
                 },
+                "remove_snp_like": {
+                    "type": "boolean",
+                    "description": "Remove CpGs whose betas fall into three groups like the genotypes of a SNP.",
+                    "help_text": "The rule of MethylToSNP (LaBarre et al. 2019), tested on autosomal probes with at least 50 arrays. By default these CpGs are listed, counted and marked in the association results, not removed.",
+                    "fa_icon": "fas fa-dna"
+                },
                 "exclude_probes": {
                     "type": "string",
                     "format": "file-path",
+                    "exists": true,
                     "description": "Optional list of probes or CpGs to remove (URL or path).",
                     "help_text": "A text, CSV or TSV file (also gzipped) with probe IDs (`cg00000029_TC21`) or CpG names (`cg00000029`) in the first column; a header and quotes are ignored. A CpG name removes every replicate probe of the CpG. Counted as `exclusion_list` in the attrition table.",
                     "fa_icon": "fas fa-ban"
@@ -296,9 +327,9 @@
                 "replicate_probe_strategy": {
                     "type": "string",
                     "default": "mean",
-                    "enum": ["mean", "best", "none"],
+                    "enum": ["mean", "best", "legacy", "none"],
                     "description": "How replicate probes of one CpG are combined in the analysis matrix.",
-                    "help_text": "`mean`: the mean beta value of the replicate probes, so each CpG appears once with its `cg########` ID; replicates that Peters et al. 2024 call inferior or that titrate poorly are left out when the CpG has a better one (step `poor_replicate` of the attrition table). `best`: one probe per CpG, the others are removed as a step of the attrition table: the replicate that Peters et al. 2024 call superior, best in precision or best in sensitivity, then the one detected in most arrays. `none`: keep every probe, one row per probe ID; cell fractions use the mean per CpG, regions one probe per position. The uncollapsed output always has one row per probe.",
+                    "help_text": "`mean`: the mean beta value of the replicate probes, so each CpG appears once with its `cg########` ID; replicates that Peters et al. 2024 call inferior or that titrate poorly are left out when the CpG has a better one (step `poor_replicate` of the attrition table). `best`: one probe per CpG, the others are removed as a step of the attrition table: the replicate that Peters et al. 2024 call superior, best in precision or best in sensitivity, then the one detected in most arrays. `legacy`: as `mean`, but only over the replicates that are the same probe as on EPIC v1 (Illumina manifest) when the CpG has one, for clocks and references made with EPIC v1 (step `not_epicv1_probe`). `none`: keep every probe, one row per probe ID; cell fractions use the mean per CpG, regions one probe per position. The uncollapsed output always has one row per probe.",
                     "fa_icon": "fas fa-compress"
                 },
                 "probe_filters": {
@@ -322,16 +353,31 @@
                     "default": "blood",
                     "enum": ["blood", "other"],
                     "description": "Tissue of the samples.",
-                    "help_text": "`blood`: estimate leukocyte fractions with EpiDISH (12-type reference cent12CT, and the 7-type centDHSbloodDMC for comparison). `other`: skip reference-based deconvolution.",
+                    "help_text": "`blood`: estimate leukocyte fractions with EpiDISH (12-type reference cent12CT, and the 7-type centDHSbloodDMC for comparison). `other`: skip reference-based deconvolution and compute reference-free components (ReFACTor) instead.",
                     "fa_icon": "fas fa-vial"
+                },
+                "refactor": {
+                    "type": "boolean",
+                    "description": "Compute the reference-free components of the cell composition for blood too.",
+                    "help_text": "With `--tissue other` they are always computed. Models use them with the covariate token `@refactor`. For blood, the cell fractions (`@cells`) are the better choice: they have a cell-type name and a reference.",
+                    "fa_icon": "fas fa-shapes"
+                },
+                "refactor_components": {
+                    "type": "integer",
+                    "default": 6,
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "Reference-free components of the cell composition (ReFACTor).",
+                    "help_text": "The number of cell types to assume; 6 is the value of Rahmani et al. 2016 for blood. At most one component per ten arrays is computed.",
+                    "fa_icon": "fas fa-layer-group"
                 },
                 "min_reference_coverage": {
                     "type": "number",
                     "default": 0.9,
                     "minimum": 0,
                     "maximum": 1,
-                    "description": "Stop if a smaller share of the reference CpGs is in the filtered data.",
-                    "help_text": "Coverage below 98% is reported as a warning in `cell_composition/cell_fractions_reference_coverage.tsv`.",
+                    "description": "Stop if a smaller share of the CpGs of the main cell reference (cent12CT) is in the filtered data.",
+                    "help_text": "The references for comparison (centDHSbloodDMC, IDOL) are left out below this limit. Coverage below 98% is reported as a warning in `cell_composition/cell_fractions_reference_coverage.tsv`.",
                     "fa_icon": "fas fa-percent"
                 },
                 "skip_idol": {
@@ -446,6 +492,12 @@
                     "minimum": 100,
                     "description": "Bootstrap samples of each mediation model.",
                     "fa_icon": "fas fa-dice"
+                },
+                "snp_associations": {
+                    "type": "boolean",
+                    "description": "Test the genotypes of the SNP probes of the array against the clocks and scores (exploratory).",
+                    "help_text": "An additive effect of 0, 1 or 2 alleles on age acceleration and the DNA methylation scores, with sex, age and the genetic ancestry components held, for SNPs with at least 10 carriers of the rarer allele. The array has about 60 of these SNPs, chosen to tell people apart, so a few hundred arrays find only large effects.",
+                    "fa_icon": "fas fa-dna"
                 },
                 "skip_dnam_scores": {
                     "type": "boolean",

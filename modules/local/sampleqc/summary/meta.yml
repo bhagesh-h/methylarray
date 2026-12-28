@@ -20,7 +20,7 @@ input:
           e.g. [ id:'sample_qc' ]
     - samples:
         type: file
-        description: Every samplesheet row, with 'sample', 'reported_sex', 'replicate_group' and 'exclude' columns
+        description: Every samplesheet row, with 'sample', 'reported_sex', 'replicate_group', 'exclude' and 'sentrix_id' (BeadChip barcode, may be empty) columns, and optionally 'idat_error' (why the IDAT files of the array cannot be read)
         pattern: "*.tsv"
         ontologies:
           - edam: http://edamontology.org/format_3475
@@ -40,6 +40,12 @@ input:
         type: file
         description: ewastools identity conflicts; [] when ewastools was skipped
         pattern: "*_snp_conflicts.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+    - other_qc:
+        type: file
+        description: QC tables of the other preprocessing methods, named <method>_qc.tsv; [] when one method runs
+        pattern: "*_qc.tsv"
         ontologies:
           - edam: http://edamontology.org/format_3475
 output:

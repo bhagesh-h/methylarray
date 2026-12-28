@@ -1,6 +1,6 @@
 # bhagesh-h/methylarray: Usage
 
-This page explains the inputs and the main options of each step. Every parameter, with its default and help text, is listed in [nextflow_schema.json](../nextflow_schema.json) and by `nextflow run bhagesh-h/methylarray --help` (add `--show_hidden` for the hidden ones).
+This page explains the inputs and the main options of each step. Every parameter, with its default and help text, is listed in [parameters.md](parameters.md) and by `nextflow run bhagesh-h/methylarray --help` (add `--show_hidden` for the hidden ones).
 
 ## Introduction
 
@@ -41,12 +41,45 @@ S002,/data/idat/207059430159/207059430159_R02C01_Red.idat,/data/idat/20705943015
 | `reported_sex`     | no          | `M` or `F`. Compared with the sex predicted from the array                                                       |
 | `reported_age`     | no          | Age in years                                                                                                     |
 | `replicate_group`  | no          | Arrays of one person share a value; one of them is analysed (see [Sample QC](#sample-qc))                        |
+| `genotype_id`      | no          | Name of the person in the VCF file of `--genotypes` (see [External genotypes](#external-genotypes))              |
 | `exclude`          | no          | `true` to exclude an array before analysis                                                                       |
 | `exclude_reason`   | conditional | Required when `exclude` is `true`; recorded in `qc/sample_qc.tsv`                                                |
 
 Each IDAT file may appear in only one row. The pipeline derives `sentrix_row` (such as `R01`) and `sentrix_col` (such as `C01`) from the array position.
 
 An [example samplesheet](../assets/samplesheet.csv) is provided with the pipeline.
+
+### From a folder of IDAT files
+
+This writes a row for every red file that has a green file, with the barcode and position as the sample name. Replace the names with your own, for example from the sample list of the laboratory.
+
+```bash
+echo "sample,idat_red,idat_grn" > samplesheet.csv
+find /data/idat -name '*_Red.idat*' | sort | while read -r red; do
+    green="${red/_Red.idat/_Grn.idat}"
+    [ -e "$green" ] || { echo "no green file for $red" >&2; continue; }
+    name="$(basename "$red")"
+    echo "${name%%_Red.idat*},$red,$green" >> samplesheet.csv
+done
+```
+
+### From an Illumina SampleSheet.csv
+
+The sample sheet of the array scanner has the columns `Sample_Name`, `Sentrix_ID` and `Sentrix_Position` below a line `[Data]`, and often `Sample_Plate` and `Sample_Well`. With the IDAT files in one folder per BeadChip:
+
+```bash
+awk -F, -v dir=/data/idat -v OFS=, '
+    { gsub(/\r/, "") }
+    /^\[Data\]/ { data = NR; next }
+    data && NR == data + 1 { for (i = 1; i <= NF; i++) column[$i] = i; print "sample,idat_red,idat_grn,plate"; next }
+    data && NF > 1 {
+        array = $column["Sentrix_ID"] "_" $column["Sentrix_Position"]
+        prefix = dir "/" $column["Sentrix_ID"] "/" array
+        print $column["Sample_Name"], prefix "_Red.idat", prefix "_Grn.idat", ("Sample_Plate" in column ? $column["Sample_Plate"] : "")
+    }' SampleSheet.csv > samplesheet.csv
+```
+
+Look at the file before the run: a spreadsheet program may have turned `Sentrix_ID` into a number such as `2.07E+11`. Sample names may only have letters, digits, `.`, `_` and `-`, and every array needs its own name.
 
 ## Phenotype table
 
@@ -116,8 +149,10 @@ Columns can come from the samplesheet, the phenotype table or the covariates the
 | `dnam_smoking`   | DNA methylation smoking score (McCartney et al. 2018)                                                 |
 | `cc_<lineage>`   | Estimated fraction of one cell lineage: `cc_B`, `cc_CD4T`, `cc_CD8T`, `cc_NK`, `cc_Mono` or `cc_Gran` |
 | `ctrlpc<k>`      | Principal component `k` of the control-probe intensities                                              |
+| `refactor_<k>`   | Reference-free component `k` of the cell composition                                                  |
 | `ancestry_pc<k>` | Genetic ancestry component `k` from the SNP probes                                                    |
 | `@cells`         | `cc_CD4T`, `cc_CD8T`, `cc_B`, `cc_NK` and `cc_Mono` (granulocytes are the reference)                  |
+| `@refactor`      | The reference-free components of the cell composition (`--refactor_components`)                       |
 | `@ctrlpcs`       | The kept control-probe principal components (`--n_ctrl_pcs`)                                          |
 | `@ancestry`      | The genetic ancestry components (`--n_ancestry_pcs`)                                                  |
 | `@technical`     | `plate` and `sentrix_row`                                                                             |
@@ -128,7 +163,7 @@ A model stops the run before any task starts when it names a column found in non
 
 ## Preprocessing
 
-Select the method with `--preprocessing`. Every method writes the same SummarizedExperiment (see [docs/output.md](output.md)), so later steps do not depend on the choice.
+Select the method with `--preprocessing`, or run several with `--preprocessing parallel` ([below](#several-methods-side-by-side)). Every method writes the same SummarizedExperiment (see [docs/output.md](output.md)), so later steps do not depend on the choice.
 
 | Method            | Steps                                                                                                                                                      | Masking                                                    |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
@@ -154,6 +189,28 @@ SeSAMe processes each array on its own, so its results do not change when arrays
 
 The masked beta values are used for association testing, clocks and DNA methylation scores (association testing and clocks after the probe filter). The unmasked beta values are kept as a separate assay for steps that need complete data, such as cell-type deconvolution. No array or probe is removed during preprocessing; ENmix quality flags are reported in the QC table (`enmix_low_quality`) instead of being applied.
 
+### Several methods side by side
+
+`--preprocessing parallel` runs `minfi`, `sesame`, `enmix` and `combined` on the same arrays, each with the full analysis, and compares the results. `--parallel_methods` selects two or more of them:
+
+```bash
+nextflow run bhagesh-h/methylarray \
+    -profile docker \
+    --input samplesheet.csv \
+    --phenotypes phenotypes.tsv \
+    --models models.yml \
+    --preprocessing parallel \
+    --parallel_methods minfi,sesame \
+    --outdir results
+```
+
+- Every method has its own folder in the output directory (`minfi/`, `sesame/` and so on) with the files that a run with this method alone writes, and `comparison/` has the tables and the report of the comparison ([docs/output.md](output.md#comparison-of-the-preprocessing-methods)).
+- Sample QC is decided once: an array gets the worst status from any method, so it is left out for all methods when it fails with one. The column `status_method` of `sample_qc.tsv` has the status from the method alone. Of the arrays of one `replicate_group`, all methods keep the same one. The probe filter runs per method, since the methods set different values to missing.
+- The preprocessing, the array QC with ewastools and the reference files run once. The analysis runs once per method, so the run time and the disk space of these steps grow with the number of methods.
+- A limit that stops a run with one method also stops the parallel run. SeSAMe sets more values to missing than the other methods, so too many CpGs of the main cell reference can be missing, most likely with few arrays (`--min_reference_coverage`). Change the limit or leave the method out of `--parallel_methods`, and continue with `-resume`.
+- The methods read the same intensities. Agreement between them shows that a result does not depend on the preprocessing; it does not replicate the result. Replicate arrays (`replicate_group`) show which method measures more precisely.
+- Choose the method of the main analysis before looking at the association results, and report the others as a sensitivity analysis.
+
 ### Offline runs
 
 Besides the containers, a run downloads these resources:
@@ -163,6 +220,7 @@ Besides the containers, a run downloads these resources:
 | sesameData resources from ExperimentHub (about 45 MB)         | `sesame` and `combined` routes | `--save_reference` once, then `--sesame_cache <outdir>/references/sesame_cache`                |
 | Peters et al. 2024 EPIC v2 manifest (about 300 MB), Zhou mask | probe annotation               | `--save_reference` once, then `--probe_annotation <outdir>/references/probe_annotation.tsv.gz` |
 | ewastools source package                                      | sample QC                      | download once, pass the local path to `--ewastools_source`                                     |
+| Zhou lab annotation of the SNP probes                         | sample QC with `--genotypes`   | download once, pass the local path to `--snp_annotation_source`                                |
 | dnaMethyAge and DunedinPACE source packages                   | clocks                         | download once, pass the local paths to `--dnamethyage_source` and `--dunedinpace_source`       |
 | dmrff source package                                          | regions                        | download once, pass the local path to `--dmrff_source`                                         |
 | MSigDB GMT files                                              | enrichment                     | download once, pass the local paths to `--gene_set_gmts`                                       |
@@ -199,6 +257,7 @@ Nextflow prints an "Unrecognized config option" warning for these two settings, 
 
 After preprocessing, every array gets a QC status (`PASS`, `FLAG`, `FAIL`, `REPLICATE` or `EXCLUDED`) with the reasons, in `qc/sample_qc.tsv`. No array is removed without a recorded reason. The checks:
 
+- **IDAT files**: before the preprocessing, every pair of IDAT files is read once. An array fails when a file is damaged or incomplete, or when the red and the green file come from different arrays. The run goes on with the other arrays and warns in the log. A samplesheet path that does not exist, or an array of another platform, still stops the run.
 - **Detection**: the fraction of probes with a detection p-value above `--detection_pval`. More than `--max_undetected_fraction` (default 10%) fails the array.
 - **Sex**: the sex predicted by the preprocessing method and by ewastools from the normalised X and Y intensities, against `reported_sex`. If every prediction contradicts the reported sex, the array fails, since this usually means a sample swap. If the predictions disagree, or the ewastools X and Y intensities fall outside both the male and the female cluster (possible sex chromosome aneuploidy or contamination), the array is flagged. The ewastools prediction needs at least one reported female and one reported male.
 - **Control probes**: the 21 Illumina BeadArray Controls Reporter metrics (bisulfite conversion, extension, hybridisation, staining, specificity, target removal, non-polymorphic) against Illumina's thresholds. Arrays below a threshold are flagged, not failed: the thresholds are guidance for troubleshooting the assay, and arrays with good data can miss a background ratio. The exception is failed bisulfite conversion, which raises methylation values everywhere: an array fails when the unconverted controls give more signal than the converted ones in both probe designs (Bisulfite Conversion I, green or red, and II; the ratios to the background do not count). When two or more arrays of one BeadChip miss a conversion control, the reason says so, because this points to the chip or its conversion batch. To see whether flagged arrays matter, set `exclude` for them and run again.
@@ -211,27 +270,64 @@ After preprocessing, every array gets a QC status (`PASS`, `FLAG`, `FAIL`, `REPL
 | `--max_undetected_fraction` | `0.1`                  | Largest fraction of undetected probes for a passing array              |
 | `--snp_outlier_threshold`   | `-4`                   | Arrays with a higher SNP outlier score fail as possibly contaminated   |
 | `--replicate_handling`      | `one_per_donor`        | One array per `replicate_group`, or `all`                              |
+| `--genotypes`               |                        | VCF file with the genotypes of the individuals (see below)             |
+| `--snp_annotation_source`   | Zhou lab annotation    | Alleles of the SNP probes (URL or local path), read with `--genotypes` |
 | `--skip_ewastools`          | `false`                | Skip the control-probe, X/Y sex, contamination and identity checks     |
 | `--ewastools_source`        | ewastools 1.8.2 source | ewastools source package (URL or local path), installed by the QC task |
 
 ewastools is not available from conda or CRAN. The QC task installs it from its source package (a fixed GitHub commit) into the task directory, so it works with every profile. For runs without network access, download the file given by `--ewastools_source` once and pass its local path.
 
+### SNP probes that do not genotype
+
+Some SNP probes of the array read as heterozygous in almost everyone. No published list names them for EPIC v2, but kinship tools remove such SNPs from the data itself: MethylGenotyper (Jiang et al. 2024) drops SNPs that deviate from Hardy-Weinberg proportions with P below 1e-6 before it estimates relatedness. The pipeline applies the same limit to an excess of heterozygotes, tested in one array per donor (exact test, Wigginton et al. 2005). A deficit does not count, because a mixture of ancestries causes it at good SNPs. This limit can only be reached with 24 or more donors, so from 10 donors on SNPs heterozygous in more than 90% of them are left out too.
+
+These SNPs are not used for the relatedness, the genotype agreement and the comparison with external genotypes. They add the same evidence to every pair, so with them unrelated pairs look slightly more alike. In simulations with 300 donors, identical pairs were always found and no unrelated pair was called related, with and without them. The contamination score and the identity conflicts come from ewastools and use all SNP probes.
+
+The SNP probes find arrays of the same person, not relatives: Jiang et al. (2024) also found that the 53 autosomal SNP probes of EPIC cannot separate relatives from unrelated people.
+
+### External genotypes
+
+The identity check above compares the arrays with each other, so it cannot see that two samples were swapped when each person has one array. With genotypes from another source, such as a genotyping array or sequencing, `--genotypes` finds these swaps: the SNP probes of every array are compared with every individual of a VCF file (`.vcf` or `.vcf.gz`).
+
+- **Which individual**: the samplesheet column `genotype_id`; without it, the individual named like the `replicate_group` or the `sample`.
+- **Which SNPs**: the autosomal SNP probes of EPIC v2 with known alleles, about 44, by rs number (ID column) or hg38 position. At least 20 must be in the file. REF and ALT may be in either order, but on the forward strand. SNP probes that do not genotype are left out (see [below](#snp-probes-that-do-not-genotype)).
+- **Result**: the log10 likelihood ratio of the same person against an unrelated one. An array matches above 60 times the number of comparisons, so the chance of any false match is at most 5%. In simulations with 300 arrays and 300 individuals, every array matched its individual with 35 or more SNPs, and none matched another one.
+
+| `result`                    | Meaning                                                                    | QC status |
+| --------------------------- | -------------------------------------------------------------------------- | --------- |
+| `match`                     | the expected individual                                                    |           |
+| `mismatch`                  | not the expected individual; `best_match` names the one it matches, if any | `FLAG`    |
+| `unclear`                   | the evidence favours the expected individual, but is too weak              |           |
+| `match_without_expectation` | no individual is expected, but one matches: check the names                |           |
+| `not_in_genotypes`          | no individual is expected and none matches                                 |           |
+| `too_few_snps`              | fewer than 20 SNPs measured in both                                        |           |
+
+A mismatch does not remove the array: decide which side is wrong, then correct the samplesheet or set `exclude`. Close relatives and twins need care, because identical twins match each other.
+
+The whole file is read, so cut a genome-wide file down to the SNPs of the array first:
+
+```bash
+curl -L https://raw.githubusercontent.com/zhou-lab/InfiniumAnnotationV1/175566c157b8cb902ba6d9d7525547fca41adbe5/Anno/EPICv2/EPICv2.hg38.snp.tsv.gz | gzip -dc | cut -f 10 | grep '^rs' | sed 's/_.*//' | sort -u > array_snps.txt
+bcftools view -i 'ID=@array_snps.txt' -O z -o array_snps.vcf.gz genotypes.vcf.gz
+```
+
 ## Probe filtering
 
 The arrays with QC status `PASS` or `FLAG` go on to probe filtering. Every removed probe is listed with its reasons in `probe_filter/` (see [docs/output.md](output.md#probe-filtering)).
 
-| Parameter                    | Default      | Meaning                                                                                                         |
-| ---------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------- |
-| `--probe_fail_fraction`      | `0.1`        | Remove probes with a detection p-value above `--detection_pval` in more than this fraction of arrays            |
-| `--bead_fail_fraction`       | `0.05`       | Remove probes masked for another reason (bead count, quality mask) in more than this fraction of arrays         |
-| `--snp_mask`                 | `common_1pt` | SNP mask: `common_1pt`, `common_5pt`, `afr`, `amr`, `eas`, `eur`, `sas` or `none`                               |
-| `--crosshyb_filter`          | `wgbs`       | Cross-hybridising probes to remove: `wgbs` (WGBS evidence), `blat` (any predicted off-target hit) or `none`     |
-| `--illumina_filter`          | `false`      | Remove the probes of the two Illumina lists (see below) instead of only counting them                           |
-| `--exclude_probes`           |              | List of probe IDs or CpG names to remove (URL or path; first column of a text, CSV or TSV file)                 |
-| `--keep_sex_chr`             | `false`      | Keep chrX and chrY probes                                                                                       |
-| `--replicate_probe_strategy` | `mean`       | `mean`: one row per CpG, the mean of its replicate probes; `best`: one probe per CpG; `none`: one row per probe |
-| `--probe_filters`            | `all`        | Filter steps to apply: `all`, `none` or a comma-separated list (see below)                                      |
-| `--probe_annotation`         |              | Saved `probe_annotation.tsv.gz`, used instead of building it                                                    |
+| Parameter                    | Default      | Meaning                                                                                                                                                   |
+| ---------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--probe_fail_fraction`      | `0.1`        | Remove probes with a detection p-value above `--detection_pval` in more than this fraction of arrays                                                      |
+| `--bead_fail_fraction`       | `0.05`       | Remove probes masked for another reason (bead count, quality mask) in more than this fraction of arrays                                                   |
+| `--snp_mask`                 | `common_1pt` | SNP mask: `common_1pt`, `common_5pt`, `afr`, `amr`, `eas`, `eur`, `sas` or `none`                                                                         |
+| `--crosshyb_filter`          | `wgbs`       | Cross-hybridising probes to remove: `wgbs` (WGBS evidence), `blat` (any predicted off-target hit) or `none`                                               |
+| `--illumina_filter`          | `false`      | Remove the probes of the two Illumina lists (see below) instead of only counting them                                                                     |
+| `--remove_snp_like`          | `false`      | Remove CpGs whose betas look like the genotypes of a SNP (see below) instead of only marking them                                                         |
+| `--exclude_probes`           |              | List of probe IDs or CpG names to remove (URL or path; first column of a text, CSV or TSV file)                                                           |
+| `--keep_sex_chr`             | `false`      | Keep chrX and chrY probes                                                                                                                                 |
+| `--replicate_probe_strategy` | `mean`       | `mean`: one row per CpG, the mean of its replicate probes; `best`: one probe per CpG; `legacy`: the mean of the EPIC v1 probes; `none`: one row per probe |
+| `--probe_filters`            | `all`        | Filter steps to apply: `all`, `none` or a comma-separated list (see below)                                                                                |
+| `--probe_annotation`         |              | Saved `probe_annotation.tsv.gz`, used instead of building it                                                                                              |
 
 The probe annotation comes from two pinned sources: the Peters et al. 2024 extended EPIC v2 manifest (`--probe_manifest_source`, about 300 MB) and the Zhou lab InfiniumAnnotation mask (`--probe_mask_source`). Choose the SNP population that matches the study: the `common_*` masks use global allele frequencies. Values that failed detection or the bead count in only a few arrays stay in the data as `NA`.
 
@@ -242,9 +338,11 @@ The probe annotation comes from two pinned sources: the Peters et al. 2024 exten
 --probe_filters none --replicate_probe_strategy best            # remove only duplicate probes
 ```
 
-With `--replicate_probe_strategy mean`, a replicate that Peters et al. 2024 call inferior, or that titrates poorly in the Zhou lab annotation, is left out of the mean when the CpG has another replicate that passes every filter (step `poor_replicate` of the attrition table). `best` keeps the replicate that Peters et al. 2024 call superior, best in precision or best in sensitivity, then the one detected in most arrays. With `none`, rows are probe IDs: cell fractions then use the mean of the replicate probes, gene sets count a CpG as a hit when one of its probes is, and regions use one probe per position.
+With `--replicate_probe_strategy mean`, a replicate that Peters et al. 2024 call inferior, or that titrates poorly in the Zhou lab annotation, is left out of the mean when the CpG has another replicate that passes every filter (step `poor_replicate` of the attrition table). `best` keeps the replicate that Peters et al. 2024 call superior, best in precision or best in sensitivity, then the one detected in most arrays. `legacy` first leaves out the replicates that are not the same probe as on EPIC v1 when the CpG has one that is (step `not_epicv1_probe`), then works like `mean`; it is meant for clocks and references made with EPIC v1. Its effect is small: of the 5,222 CpGs with replicate probes, 3,485 have only EPIC v1 probes, 1,665 have none, and 72 have both kinds. With `none`, rows are probe IDs: cell fractions then use the mean of the replicate probes, gene sets count a CpG as a hit when one of its probes is, and regions use one probe per position.
 
 Probes with manifest position mismatches (Peters et al. 2024 `MismatchPos`) and probes with poor titration (Zhou) are report-only: they are annotated and counted in the attrition table (`report_only_*` rows), never removed.
+
+The SNP masks hold known variants of reference populations. A variant that is rare there, or common only in the population of the study, is not in them, and its CpG then shows genotype instead of methylation. With at least 50 arrays the pipeline looks for such CpGs with the rule of MethylToSNP (LaBarre et al. 2019): the betas span at least 0.5, fall into three groups with clear gaps, and the groups lie at low, middle and high methylation. Only autosomal probes that passed the steps before are tested. The CpGs are listed (`probe_filter/<method>_filtered_snp_like.tsv`), counted as the row `report_only_snp_like` of the attrition table and marked in the association results (`snp_like`); the report says how many of them belong to clocks, scores and hits. They stay in the data, because a methylation QTL can give the same three groups without a variant under the probe: Andrews et al. (2016) recommend to mark such CpGs and to look at them rather than to remove them. `--remove_snp_like` removes them.
 
 Illumina lists about 49,000 EPIC v2 probes that did not meet its performance expectations and about 190 probes with mapping inaccuracies, as files on the EPIC v2 product files page of its support site. They may not be redistributed, so the pipeline does not include them. Download them and pass `--illumina_flagged_probes` and `--illumina_mapping_inaccuracy` (Illumina's CSV files with an `IlmnID` or `Name` column, or one probe ID or CpG name per line): the probes are annotated (`illumina_flagged`, `illumina_mapping_inaccuracy`) and counted as report-only rows, not removed. With `--illumina_filter` they are removed, each list as its own step of the attrition table. They apply when the annotation is built, so not together with `--probe_annotation` from a run without them.
 
@@ -280,7 +378,25 @@ Differences that remain:
 
 ## Cell composition
 
-With `--tissue blood` (default), leukocyte fractions are estimated with EpiDISH (robust partial correlations) from the filtered, CpG-level beta values without masking. The main reference is `cent12CT` (12 cell types, Luo et al. 2023); `centDHSbloodDMC` (7 types) is reported for comparison. As a cross-check with a different reference and method, the six cell types of the IDOL reference of FlowSorted.Blood.EPIC (Salas et al. 2018; 450 IDOL-optimised CpGs, staged from `--idol_reference` at a fixed commit) are estimated with Houseman's constrained projection and compared with the cent12CT lineages (`--skip_idol` turns this off). Reference CpGs are matched through their EPIC v1 and 450K IDs as well as the CpG ID, because some CpGs have new names on EPIC v2. The run stops if less than `--min_reference_coverage` (default 90%) of a reference's CpGs are present. Use `--tissue other` for tissues without a blood reference.
+With `--tissue blood` (default), leukocyte fractions are estimated with EpiDISH (robust partial correlations) from the filtered, CpG-level beta values without masking. The main reference is `cent12CT` (12 cell types, Luo et al. 2023); `centDHSbloodDMC` (7 types) is reported for comparison. As a cross-check with a different reference and method, the six cell types of the IDOL reference of FlowSorted.Blood.EPIC (Salas et al. 2018; 450 IDOL-optimised CpGs, staged from `--idol_reference` at a fixed commit) are estimated with Houseman's constrained projection and compared with the cent12CT lineages (`--skip_idol` turns this off). Reference CpGs are matched through their EPIC v1 and 450K IDs as well as the CpG ID, because some CpGs have new names on EPIC v2. The run stops if less than `--min_reference_coverage` (default 90%) of the CpGs of `cent12CT` are present. The other two references are only for comparison: below the limit they are left out, and the coverage table says so. EPIC v2 does not measure 21 of the 327 autosomal CpGs of `centDHSbloodDMC`, so its coverage is 94% at most. Use `--tissue other` for tissues without a blood reference.
+
+### Without a reference of the cell types
+
+Most tissues have no methylation reference of their cell types. With `--tissue other` the pipeline therefore computes reference-free components of the cell composition with the ReFACTor algorithm (Rahmani et al. 2016): a principal component analysis of the 500 CpGs that follow the main axes of variation best. Predicted sex and the control-probe components are removed first, so that the components do not follow the batches. Models take them as covariates with `@refactor`:
+
+```yaml
+- name: exposure
+  trait: exposure
+  trait_type: binary
+  reference: "no"
+  covariates: [age, "@sex", "@refactor"]
+```
+
+- The components are not cell fractions and have no cell-type name. `refactor_associations.tsv` shows what they follow (age, batch, plate and, in blood, the estimated fractions).
+- The trait is not used to compute them. If the trait itself changes the main axes of variation, holding them can hide its associations; the design check of the model flags a component that follows the trait. Compare with a model without them.
+- `--refactor_components` (default 6, the value of the authors for blood) sets their number, at most one per ten arrays. Fewer than ten arrays give none.
+- In a comparison of five methods, ReFACTor, ISVA and SmartSVA had the best balance of power and accuracy (Brägelmann and Lorenzo Bermejo 2019); two other comparisons recommend surrogate variable analysis (McGregor et al. 2016, Kaushal et al. 2017), which depends on the trait and would have to be computed for every model. No method removes all false positives.
+- With `--refactor` they are computed for blood as well, for example to look for variation that the blood reference misses. `@cells` stays the first choice there.
 
 ## Epigenetic clocks
 
@@ -360,6 +476,10 @@ smoking,DunedinPACE,lung_function,each
 
 Names are phenotype columns, clocks, scores (`dnam_smoking`) or cell values (`Gran`, `mdNLR`). `sex` is optional: `all` (default), `men`, `women` or `each`. Only the models in the table are run, with `--mediation_sims` bootstrap samples (default 5000). A mediated effect is causal only if the exposure comes first, then the mediator, then the outcome, and no unmeasured cause links them. Data from one time point cannot show this, so read the result as consistent with mediation, not as proof.
 
+### Genotypes of the SNP probes
+
+The array has about 60 probes that read common SNPs, which the sample QC uses to recognise people. `--snp_associations` also tests them against the clocks (as age acceleration) and scores: the effect per allele in a linear model with sex, reported age and the genetic ancestry components held, for autosomal SNPs with at least 10 carriers of the rarer allele. This is exploratory. The SNPs were chosen to tell people apart and not for their biology, and the studies that found loci for the clocks needed more than 40,000 people (McCartney et al. 2021). A few hundred arrays find only large effects: the column `detectable` gives the smallest effect that a test finds with a power of 80%. No hit is therefore no evidence against genetic effects on a clock.
+
 ### Without reported ages
 
 Without reported ages for at least 20 arrays there is no acceleration. The clocks that estimate age, telomere length or cell divisions are then left out of these analyses, because their raw values follow age and so does any phenotype that goes with age. DunedinPACE (a pace) and the DNA methylation scores are kept. The clock values themselves are always in `clocks/`.
@@ -370,7 +490,7 @@ The arrays that passed QC are summarised with two principal component analyses:
 
 - Control-probe PCs (Lehne et al. 2015): the non-negative control probes of both channels, read by ewastools, describe technical variation such as bisulfite conversion, staining and hybridisation. Predicted sex is removed from every control probe first, because some normalisation controls differ between women and men; otherwise one PC follows sex and collides with `@sex`. `--n_ctrl_pcs` (default `auto`: the smallest number explaining at least 90% of their variance, at most 20) are kept as covariates.
 - Variance partition (`--variance_partition_cpgs`, default 20,000; `--skip_variance_partition`): for each of the most variable CpGs (M-values), the share of its variance explained by DNA plate, BeadChip, Sentrix row, batch and sex (random effects) and age and five cell lineages (fixed effects), from one linear mixed model per CpG with variancePartition (Hoffman and Schadt 2016). Variables with one value, categorical variables with as many levels as half the arrays, and variables missing in more than 10% of the arrays are left out. It needs at least 10 arrays with complete variables.
-- Genetic ancestry components (`--n_ancestry_pcs`, default 4; `--skip_ancestry`): without genotype data, the CpG probes with a common SNP (minor allele frequency 5% or more within 5 bp of the 3' end, Zhou lab mask) and the rs probes carry the genotypes. Following the EpiAnceR+ approach (Höffler et al. 2025), the CpG beta values are first residualised for the control-probe PCs, the PCs of the cell fractions, sex and age, so that technical and biological variation does not drive the components; the rs genotypes are added and a PCA gives the components. `ancestry_pcs_associations.tsv` and the report show what each component captures. Use them as covariates with `@ancestry` when the arrays come from people of different ancestries. They need at least 10 arrays; they are no replacement for genotype data, and clock accelerations can differ between ancestries through calibration error (see the report).
+- Genetic ancestry components (`--n_ancestry_pcs`, default 4; `--skip_ancestry`): without genotype data, the CpG probes with a common SNP (minor allele frequency 5% or more within 5 bp of the 3' end, Zhou lab mask) and the rs probes carry the genotypes. With `sesame` and `combined`, whose quality mask removes these CpGs, the values from before the mask are used where the probe was detected. Following the EpiAnceR+ approach (Höffler et al. 2025), the CpG beta values are first residualised for the control-probe PCs, the PCs of the cell fractions, sex and age, so that technical and biological variation does not drive the components; the rs genotypes are added and a PCA gives the components. `ancestry_pcs_associations.tsv` and the report show what each component captures. Use them as covariates with `@ancestry` when the arrays come from people of different ancestries. They need at least 10 arrays; they are no replacement for genotype data, and clock accelerations can differ between ancestries through calibration error (see the report).
 - PCA of the `--n_variable_cpgs` (default 50,000) most variable CpGs of the filtered data, on the M-value scale and centred, after sex-chromosome, SNP and cross-hybridising probes were removed by the probe filter (they would otherwise give components for sex and genotype). The CpGs are ranked by the variance of their beta values: ranked by M-value variance, the selection fills with CpGs near 0 or 1, where small beta differences become large M-value differences. `--n_pcs` (default `auto`: the random matrix theory estimate of `isva::EstDimRMT`, at most 20) components are tested for association with plate, batch, Sentrix ID and row, detected fraction, control-probe PCs, predicted sex, age, cell lineages and every phenotype column. A strong association of a top component with plate or Sentrix row points to a batch effect that the models should include (`@technical`, `@ctrlpcs`); the variables are not part of the PCA, they are tested against it. The report colours the associations by adjusted R-squared, because a variable with many levels, such as the BeadChip, has a high R-squared by chance (about the number of levels divided by the number of arrays); MultiQC shows -log10 P, as ChAMP's `champ.SVD` does.
 
 Arrays far from the others on PC1 and PC2 are flagged in `pca_outliers.tsv` and the report (robust Mahalanobis distance above the chi-square 0.999 quantile). They are not removed: check them against the sample QC and exclude them in the samplesheet (`exclude`) if needed.
@@ -379,7 +499,7 @@ Arrays far from the others on PC1 and PC2 are flagged in `pca_outliers.tsv` and 
 
 Each model of `--models` is tested at every CpG of the filtered data with limma: a linear model on M-values with the trait and the covariates, moderated with `eBayes(trend = TRUE, robust = TRUE)`, and `duplicateCorrelation` when `block` is set (its consensus correlation is one value per model, estimated on a fixed random set of 50,000 CpGs). The same model on beta values gives the effect as a difference in beta (`delta_beta`). Test statistics are corrected for bias and inflation with bacon (van Iterson et al. 2017), and the genomic lambda is reported before and after.
 
-`--ewas_correction` decides which statistics define the hits: `bacon` (default) or `none` (the uncorrected P-values). The summary, the report, the regions and the enrichment all follow it, so their hits agree. `ewas_<model>_stats.tsv.gz` has both versions. bacon estimates the null distribution from the data: when a large share of all CpGs is truly associated with the trait (age, for example), part of that signal can be taken for inflation; compare the two versions then. The cell-type-specific tests are not corrected.
+`--ewas_correction` decides which statistics define the hits: `bacon` (default) or `none` (the uncorrected P-values). The summary, the report, the regions and the enrichment all follow it, so their hits agree. `ewas_<model>_stats.tsv.gz` has both versions. bacon estimates the null distribution from the data: when a large share of all CpGs is truly associated with the trait (age, for example), part of that signal can be taken for inflation; compare the two versions then. It also needs many CpGs: with a few thousand (`--probe_filters` or `--exclude_probes` that leave a small set) it can estimate an inflation below 1, and about 7% instead of 5% of the hits at FDR 0.05 are then false. Use `none` for such a set. The cell-type-specific tests are not corrected.
 
 - Covariate tokens: `@cells` adds five cell lineages (CD4 T, CD8 T, B, NK cells and monocytes; granulocytes are the reference; with `--ewas_cells idol` the IDOL fractions, neutrophils being the reference), `@ctrlpcs` the kept control-probe PCs, `@ancestry` the genetic ancestry components, `@technical` plate and Sentrix row, `@sex` the predicted sex, `@smoking` the DNA methylation smoking score (`dnam_smoking`). `@smoking` holds a score that is itself made of smoking-related CpGs of the same data. It can remove real signal at these CpGs, and for traits that smoking affects, such as lung function or inflammation, it can remove part of the effect. Prefer recorded smoking when you have it; the report counts the score CpGs among the hits of such a model.
 - Arrays with a missing trait or covariate are left out of that model and listed with their reason. A model with fewer complete cases than its `min_n` is reported as not tested.

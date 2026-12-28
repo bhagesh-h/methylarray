@@ -31,7 +31,8 @@ nextflow_process {
                     file("$testData/samples.tsv", checkIfExists: true),
                     file("$testData/preprocessing_qc.tsv", checkIfExists: true),
                     file("$testData/ewastools_qc.tsv", checkIfExists: true),
-                    file("$testData/snp_conflicts.tsv", checkIfExists: true)
+                    file("$testData/snp_conflicts.tsv", checkIfExists: true),
+                    []
                 ]
                 """
             }
@@ -60,6 +61,38 @@ nextflow_process {
         }
     }
 
+    test("external genotypes") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'sample_qc' ],
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/preprocessing_qc.tsv", checkIfExists: true),
+                    file("$testData/ewastools_qc_genotypes.tsv", checkIfExists: true),
+                    file("$testData/snp_conflicts.tsv", checkIfExists: true),
+                    []
+                ]
+                """
+            }
+        }
+
+        then {
+            def qc = path(process.out.qc[0][1]).readLines().collect { line -> line.split('\t', -1) as List }
+            def rows = qc.drop(1).collect { values -> [qc[0], values].transpose().collectEntries() }.collectEntries { row -> [row.sample, row] }
+            assertAll(
+                { assert process.success },
+                // an array that does not match its individual is flagged, with the individual it matches
+                { assert rows.A1.status == 'FLAG' && rows.A1.reasons == 'genotypes do not match P1 of --genotypes, they match P7' },
+                { assert rows.A5.reasons.endsWith('genotypes do not match P5 of --genotypes') },
+                { assert rows.A7.status == 'PASS' && rows.A7.genotype_result == 'match' }
+            )
+        }
+    }
+
     test("without ewastools") {
 
         tag "fast"
@@ -71,6 +104,7 @@ nextflow_process {
                     [ id: 'sample_qc' ],
                     file("$testData/samples.tsv", checkIfExists: true),
                     file("$testData/preprocessing_qc.tsv", checkIfExists: true),
+                    [],
                     [],
                     []
                 ]
@@ -93,6 +127,79 @@ nextflow_process {
         }
     }
 
+    // The SeSAMe table of the other tests, with the table of a second method: A1 fails only
+    // with minfi, minfi predicts another sex for A9, and A5 has more detected probes than A4
+    // over both methods
+    test("several preprocessing methods") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'sample_qc' ],
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/preprocessing_qc.tsv", checkIfExists: true),
+                    [],
+                    [],
+                    [ file("$testData/minfi_qc.tsv", checkIfExists: true) ]
+                ]
+                """
+            }
+        }
+
+        then {
+            def qc = path(process.out.qc[0][1]).readLines().collect { line -> line.split('\t', -1) as List }
+            def rows = qc.drop(1).collect { values -> [qc[0], values].transpose().collectEntries() }.collectEntries { row -> [row.sample, row] }
+            assertAll(
+                { assert process.success },
+                { assert rows.collectEntries { id, row -> [id, row.status] } == [A1: 'FAIL', A2: 'FAIL', A3: 'FAIL', A4: 'REPLICATE', A5: 'PASS', A6: 'EXCLUDED', A7: 'PASS', A8: 'PASS', A9: 'FAIL'] },
+                { assert rows.collectEntries { id, row -> [id, row.status_method] } == [A1: 'PASS', A2: 'FAIL', A3: 'FAIL', A4: 'PASS', A5: 'PASS', A6: 'EXCLUDED', A7: 'PASS', A8: 'PASS', A9: 'PASS'] },
+                { assert rows.A1.reasons == '12.0% of probes undetected (maximum 10.0%) (minfi)' },
+                { assert rows.A3.reasons == 'predicted sex male, reported female (sesame, minfi)' },
+                { assert rows.A9.reasons == 'predicted sex female, reported male (minfi)' },
+                { assert path(process.out.retained[0][1]).readLines() == ['A5', 'A7', 'A8'] },
+                { assert snapshot(process.out.qc, process.out.retained).match() }
+            )
+        }
+    }
+
+    // A2 and A4 have unreadable IDAT files, so no other table has them. A5 is then the only
+    // array of its replicate group
+    test("unreadable IDAT files") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'sample_qc' ],
+                    file("$testData/samples_unreadable.tsv", checkIfExists: true),
+                    file("$testData/preprocessing_qc_unreadable.tsv", checkIfExists: true),
+                    [],
+                    [],
+                    []
+                ]
+                """
+            }
+        }
+
+        then {
+            def qc = path(process.out.qc[0][1]).readLines().collect { line -> line.split('\t', -1) as List }
+            def rows = qc.drop(1).collect { values -> [qc[0], values].transpose().collectEntries() }.collectEntries { row -> [row.sample, row] }
+            assertAll(
+                { assert process.success },
+                { assert rows.collectEntries { id, row -> [id, row.status] } == [A1: 'PASS', A2: 'FAIL', A3: 'FAIL', A4: 'FAIL', A5: 'PASS', A6: 'EXCLUDED', A7: 'PASS', A8: 'PASS', A9: 'PASS'] },
+                { assert rows.A2.reasons == 'red IDAT file cannot be read (damaged or incomplete)' && rows.A2.frac_detected == '' },
+                { assert rows.A4.reasons == 'red and green IDAT files are from different arrays' },
+                { assert path(process.out.retained[0][1]).readLines() == ['A1', 'A5', 'A7', 'A8', 'A9'] },
+                { assert snapshot(process.out.qc, process.out.retained).match() }
+            )
+        }
+    }
+
     test("all checks - stub") {
 
         tag "fast"
@@ -106,6 +213,7 @@ nextflow_process {
                     [ id: 'sample_qc' ],
                     file("$testData/samples.tsv", checkIfExists: true),
                     file("$testData/preprocessing_qc.tsv", checkIfExists: true),
+                    [],
                     [],
                     []
                 ]

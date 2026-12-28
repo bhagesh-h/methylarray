@@ -1,0 +1,90 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/subworkflows/yaml-schema.json
+name: "analysis"
+description: "The analysis of the arrays of one preprocessing method, from the sample QC to the gene set enrichment; runs once per method with --preprocessing parallel"
+keywords:
+  - dna methylation
+  - ewas
+  - epigenetic clock
+  - quality control
+components:
+  - ancestry/pcs
+  - biomarkers/associate
+  - biomarkers/genotypes
+  - biomarkers/mediation
+  - biomarkers/outcomes
+  - cell_composition
+  - clocks
+  - dmr
+  - dnam_scores
+  - enrichment
+  - ewas
+  - ewas/lookup
+  - exploration
+  - export/geo
+  - probe_filter
+  - refactor/components
+  - sample_qc
+  - utils_nfcore_methylarray_pipeline
+input:
+  - method:
+      type: string
+      description: "preprocessing method"
+  - ch_route_se:
+      type: channel
+      description: "[ meta, SummarizedExperiment directory ] of the preprocessing method"
+  - ch_preprocessing_qc:
+      type: channel
+      description: "QC table of the preprocessing method"
+  - ch_other_qc:
+      type: channel
+      description: "list of the QC tables of the other preprocessing methods, or []"
+  - ch_samplesheet:
+      type: channel
+      description: "[ meta, idat_red, idat_grn ] for every array, including excluded ones"
+  - ch_phenotypes:
+      type: channel
+      description: "phenotype table, or []"
+  - ch_models:
+      type: channel
+      description: "one map per validated model (empty without --models)"
+  - ch_ewastools_qc:
+      type: channel
+      description: "ewastools QC table, or []"
+  - ch_snp_conflicts:
+      type: channel
+      description: "ewastools identity conflicts, or []"
+  - ch_snp_genotypes:
+      type: channel
+      description: "genotypes of the arrays at the SNP probes, or []"
+  - ch_controls:
+      type: channel
+      description: "control-probe intensities, or []"
+  - ch_annotation:
+      type: channel
+      description: "probe annotation table"
+  - ch_meqtl_cpgs:
+      type: channel
+      description: "CpGs with a cis-meQTL, or [] without --meqtl"
+  - ch_celltypes:
+      type: channel
+      description: "methylation of purified cell types, or []"
+  - ch_kycg_cache:
+      type: channel
+      description: "KnowYourCG knowledgebase directory (empty when not used)"
+output:
+  - report_files:
+      type: channel
+      description: "result tables for the report"
+  - multiqc_files:
+      type: channel
+      description: "MultiQC custom content"
+  - stats:
+      type: channel
+      description: "[ meta, full statistics per model ]"
+  - results:
+      type: channel
+      description: "[ method, kind, file ], the results that the comparison of the methods reads"
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"

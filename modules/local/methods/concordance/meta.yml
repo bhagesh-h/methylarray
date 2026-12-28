@@ -1,0 +1,68 @@
+name: methods_concordance
+description: Agreement of the preprocessing methods that ran side by side, for beta values, probes, replicate arrays, sample QC, cell fractions, clocks and scores
+keywords:
+  - dna methylation
+  - preprocessing
+  - concordance
+  - replicates
+tools:
+  - data.table:
+      description: "Fast aggregation and joins of large tables in R"
+      homepage: https://rdatatable.gitlab.io/data.table/
+      documentation: https://rdatatable.gitlab.io/data.table/
+      licence: ["MPL-2.0"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with an id for the comparison
+          e.g. [ id:'methods' ]
+    - entries:
+        type: list
+        description: One 'method:kind' per result, with the kinds route, filtered (SummarizedExperiment directories), attrition, sample_qc, cells, clocks, scores and signatures (tables)
+    - results:
+        type: file
+        description: The results, in the order of entries
+        pattern: "*"
+        ontologies: []
+output:
+  tables:
+    - - meta:
+          type: map
+          description: Groovy Map with an id for the comparison
+      - "${prefix}_{overview,pairs,arrays,probes,cpg_sets,cpg_variability,replicates,qc,measures,values,cpgs}.{tsv,tsv.gz}":
+          type: file
+          description: Overview per method and per pair of methods, agreement per array and per CpG, CpGs kept, filter steps, replicate arrays, QC status and paired differences of the cell fractions, clocks and scores
+          pattern: "*.{tsv,tsv.gz}"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  multiqc:
+    - - meta:
+          type: map
+          description: Groovy Map with an id for the comparison
+      - "*_mqc.tsv":
+          type: file
+          description: MultiQC tables of the methods, the pairs and the measures
+          pattern: "*_mqc.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software versions
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750
+topics:
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software versions
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"

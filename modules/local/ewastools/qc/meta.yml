@@ -13,7 +13,7 @@ tools:
       homepage: https://github.com/hhhh5/ewastools
       documentation: https://hhhh5.github.io/ewastools/
       doi: 10.1186/s13148-018-0504-1
-      licence: ["Unlicense"]
+      licence: ["CC0-1.0"]
       identifier: ""
 input:
   - - meta:
@@ -37,6 +37,18 @@ input:
       description: ewastools source package (tar.gz of a pinned GitHub commit), installed into the task directory
       pattern: "*.tar.gz"
       ontologies: []
+  - genotypes:
+      type: file
+      description: VCF file with the genotypes of the individuals; [] without it
+      pattern: "*.vcf{,.gz,.bgz}"
+      ontologies:
+        - edam: http://edamontology.org/format_3016
+  - snp_annotation:
+      type: file
+      description: Zhou lab EPIC v2 annotation of the SNP probes (position, alleles, unmethylated allele); [] without genotypes
+      pattern: "*.tsv.gz"
+      ontologies:
+        - edam: http://edamontology.org/format_3475
 output:
   qc:
     - - meta:
@@ -108,13 +120,33 @@ output:
           pattern: "*_relatedness_summary.tsv"
           ontologies:
             - edam: http://edamontology.org/format_3475
+  genotypes:
+    - - meta:
+          type: map
+          description: Groovy Map with the id 'ewastools'
+      - "${prefix}.genotypes.tsv":
+          type: file
+          description: Copies of the methylated allele (0, 1, 2) at the autosomal SNPs that genotype, one row per array; for BIOMARKERS_GENOTYPES, not published
+          pattern: "*.genotypes.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  concordance:
+    - - meta:
+          type: map
+          description: Groovy Map with an id for the run
+      - "${prefix}_genotype_concordance.tsv":
+          type: file
+          description: Per array the comparison with the individuals of the VCF file - expected individual, SNPs, agreement, log10 likelihood ratio, best match and result (only with genotypes)
+          pattern: "*_genotype_concordance.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
   multiqc:
     - - meta:
           type: map
           description: Groovy Map with an id for the run
       - "${prefix}_*mqc.tsv":
           type: file
-          description: MultiQC custom content - SNP genotype table and, when there are related or replicate pairs, the relatedness table
+          description: MultiQC custom content - SNP genotype table, the relatedness table when there are related or replicate pairs, and the genotype concordance table with genotypes
           pattern: "*mqc.tsv"
           ontologies:
             - edam: http://edamontology.org/format_3475

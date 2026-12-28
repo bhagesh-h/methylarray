@@ -6,6 +6,9 @@
 #     5 bp of the 3' end, at the target CpG or the extension base (Zhou lab
 #     mask, the snp_common_5pt column of the probe annotation), on the autosomes;
 #     their beta values carry the genotype of the SNP
+#   - the quality mask of SeSAMe (sesame, combined) removes these CpGs from every
+#     array because of the SNP; their values are then taken from before the mask,
+#     where the probe was detected (--detection_pval)
 #   - probes called in fewer than 90% of the arrays are left out; other missing
 #     values are set to the probe mean
 #   - the beta values are residualised for the control-probe PCs, the PCs of the
@@ -35,7 +38,7 @@ ctrl_file <- "${ctrl_pcs}"
 cells_file <- "${cell_fractions}"
 phenotypes_file <- "${phenotypes}"
 
-defaults <- list(n_ancestry_pcs = "4", max_pcs = "10", min_call_rate = "0.9")
+defaults <- list(n_ancestry_pcs = "4", max_pcs = "10", min_call_rate = "0.9", detection_pval = "0.05")
 parse_args <- function(x, defaults) {
     tokens <- strsplit(trimws(x), "[[:space:]]+")[[1]]
     tokens <- tokens[nzchar(tokens)]
@@ -52,6 +55,7 @@ opts <- parse_args("${task.ext.args ?: ''}", defaults)
 n_keep <- as.integer(opts[["n_ancestry_pcs"]])
 max_pcs <- as.integer(opts[["max_pcs"]])
 min_call_rate <- as.numeric(opts[["min_call_rate"]])
+detection_pval <- as.numeric(opts[["detection_pval"]])
 
 Sys.setenv(HOME = getwd())
 suppressPackageStartupMessages({
@@ -93,6 +97,13 @@ snp_probes <- anno[probe_type == "cg" & snp_common_5pt == TRUE & !is.na(chr) & !
 snp_probes <- intersect(rownames(se), snp_probes)
 rs_probes <- grep("^rs", rownames(se), value = TRUE)
 beta <- as.matrix(assay(se[snp_probes, arrays], "beta"))
+masked <- snp_probes[rowSums(!is.na(beta)) == 0]
+if (length(masked) > 0 && all(c("beta_unmasked", "detp") %in% assayNames(se))) {
+    values <- as.matrix(assay(se[masked, arrays], "beta_unmasked"))
+    detp <- as.matrix(assay(se[masked, arrays], "detp"))
+    values[is.na(detp) | detp > detection_pval] <- NA
+    beta[masked, ] <- values
+}
 call_rate <- rowMeans(!is.na(beta))
 beta <- beta[call_rate >= min_call_rate & apply(beta, 1, var, na.rm = TRUE) > 0, , drop = FALSE]
 if (nrow(beta) == 0) stop("No CpG probe with a common SNP passed the call-rate filter")

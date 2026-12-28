@@ -1,0 +1,86 @@
+nextflow_process {
+
+    name "Test Process EWAS_LIMMA: statistical checks"
+    script "../main.nf"
+    process "EWAS_LIMMA"
+
+    def testData = new TestData("ewas/calibration")
+
+    tag "modules"
+    tag "modules_local"
+    tag "ewas"
+    tag "ewas/limma"
+
+    // Simulated data (make_fixture.R): 80 arrays, 4,000 CpGs that depend on the cell
+    // composition and the plate. The traits null01 to null10 follow a cell fraction but no
+    // CpG; exposure changes the 200 CpGs of planted.tsv. The limits are wide enough for the
+    // sampling error, so a failure means that the statistics are wrong, not unlucky.
+
+    test("no associations without an effect, and planted effects are found") {
+
+        when {
+            process {
+                """
+                input[0] = channel.fromList(['exposure', 'confounded'] + (1..10).collect { i -> 'null' + i.toString().padLeft(2, '0') })
+                    .map { model ->
+                        [
+                            [ id: model ],
+                            file("$testData/model_" + model + ".json", checkIfExists: true),
+                            file("$testData/test_se", checkIfExists: true),
+                            file("$testData/samples.tsv", checkIfExists: true),
+                            file("$testData/sample_qc.tsv", checkIfExists: true),
+                            file("$testData/phenotypes.tsv", checkIfExists: true),
+                            file("$testData/cell_fractions.tsv", checkIfExists: true),
+                            [],
+                            [],
+                            []
+                        ]
+                    }
+                """
+            }
+        }
+
+        then {
+            // model -> rows of its statistics as maps
+            def stats = process.out.stats.collectEntries { meta, file ->
+                def lines = path(file).linesGzip.collect { line -> line.split('\t', -1) as List }
+                [ meta.id, lines.drop(1).collect { values -> [ lines[0], values ].transpose().collectEntries() } ]
+            }
+            def lambda = process.out.summary.collectEntries { meta, file ->
+                [ meta.id, new groovy.json.JsonSlurper().parse(path(file).toFile()).contrasts.values().first().lambda as double ]
+            }
+            def share = { rows, column -> rows.count { row -> (row[column] as double) < 0.05 } / (double) rows.size() }
+            def hits = { model, column = 'fdr_bacon' -> stats[model].findAll { row -> (row[column] as double) < 0.05 } }
+            def nulls = stats.keySet().findAll { model -> model.startsWith('null') }
+            def null_rows = nulls.collectMany { model -> stats[model] }
+            def null_lambdas = nulls.collect { model -> lambda[model] }.sort()
+
+            def planted = path("$testData/planted.tsv").readLines().drop(1).collectEntries { line -> def f = line.split('\t'); [ f[0], f[1] as double ] }
+            def found = hits('exposure')
+            def recall = found.count { row -> row.cpg_id in planted } / (double) planted.size()
+            def false_share = { rows -> rows.count { row -> !(row.cpg_id in planted) } / (double) Math.max(rows.size(), 1) }
+            def ratio = stats.exposure.findAll { row -> row.cpg_id in planted }.collect { row -> (row.delta_beta as double) / planted[row.cpg_id] }.sort()
+
+            assertAll(
+                { assert process.success },
+                { assert nulls.size() == 10 },
+                // without an effect, 5% of the P-values are below 0.05, before and after bacon
+                { assert Math.abs(share(null_rows, 'p_value') - 0.05) < 0.01 },
+                { assert Math.abs(share(null_rows, 'p_bacon') - 0.05) < 0.01 },
+                { assert null_lambdas[4] > 0.9 && null_lambdas[5] < 1.1 },
+                // at an FDR of 5%, a trait without effects has a hit with a chance of about 5%
+                { assert nulls.count { model -> hits(model).size() > 0 } <= 2 },
+                // the same trait has hits when the cell fractions are not held: the data do test the adjustment
+                { assert lambda.confounded > 1.5 && hits('confounded').size() > 100 },
+                // planted effects: found, with the right size and direction, and few false hits
+                { assert recall > 0.8 },
+                { assert false_share(hits('exposure', 'fdr')) < 0.1 },
+                // bacon needs many CpGs to estimate the inflation: with these 4,000 it is a little below 1 and the
+                // share of false hits about 7%; with 700,000 simulated CpGs it is 5%
+                { assert false_share(found) < 0.15 },
+                { assert Math.abs(ratio[100] - 1) < 0.1 },
+                { assert found.findAll { row -> row.cpg_id in planted }.every { row -> (row.delta_beta as double) * planted[row.cpg_id] > 0 } }
+            )
+        }
+    }
+}

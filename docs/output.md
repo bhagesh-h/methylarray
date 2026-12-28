@@ -6,6 +6,8 @@ This document describes the output produced by the pipeline. The MultiQC report 
 
 The directories listed below will be created in the results directory after the pipeline has finished. All paths are relative to the top-level results directory.
 
+With `--preprocessing parallel`, every method has its own folder (`minfi/`, `sesame/`, `enmix/`, `combined/`) with the directories below; `preprocessing/`, `meqtl/`, `references/`, `pipeline_info/` and the QC of the preprocessing and of ewastools (`qc/`) stay at the top level, and `comparison/` holds the [comparison of the methods](#comparison-of-the-preprocessing-methods).
+
 ## Pipeline overview
 
 - [Preprocessing](#preprocessing): one HDF5-backed SummarizedExperiment with the preprocessed arrays
@@ -22,6 +24,7 @@ The directories listed below will be created in the results directory after the 
 - [DNA methylation scores](#dna-methylation-scores): smoking, alcohol, BMI and IL-6 scores per array
 - [Clocks, scores and cell fractions](#clocks-scores-and-cell-fractions): their agreement, their relation to the cell fractions, the batches and the phenotypes, and quartile groups of acceleration
 - [GEO submission files](#geo-submission-files): processed matrix, signal intensities and a sample table, when `--export_geo` is set
+- [Comparison of the preprocessing methods](#comparison-of-the-preprocessing-methods): where the results of the methods agree, with `--preprocessing parallel`
 - [Reference resources](#reference-resources): the sesameData cache and the probe annotation, when `--save_reference` is set
 - [Analysis report](#analysis-report): one HTML report of the run
 - [MultiQC](#multiqc): report with the QC and result summaries and software versions
@@ -74,35 +77,38 @@ Rows are probes (EPIC v2 probe IDs such as `cg00000029_TC21`; `rowData(se)$cpg_i
   - `relatives`: arrays called identical or first-degree relatives from the SNP genotypes (see `ewastools_relatedness.tsv.gz`); reported only, the status is set by the identity conflicts
   - `inferred_donor`: donor number from the SNP genotypes; technical replicates share a number
   - `replicate_group`, `failed_controls`
+  - `genotype_result` (with `--genotypes`): the comparison with the external genotypes, see `ewastools_genotype_concordance.tsv`
   - `ctrl_*` (with ewastools): the 21 Illumina BeadArray Controls Reporter metrics, also tested against the principal components
 - `qc/sample_qc_retained.txt`: the arrays with status `PASS` or `FLAG`, one per line. Later steps use these arrays.
 - `qc/ewastools/` (not with `--skip_ewastools`)
   - `ewastools_qc.tsv`: per array, the 21 Illumina BeadArray Controls Reporter metrics (`ctrl_*`), the metrics below Illumina's thresholds (`failed_controls`), X and Y intensities, the ewastools sex prediction, the SNP outlier score, the number of SNP probes, the inferred donor, whether the array is part of an identity conflict, and its related arrays (`relatives`, for example `B (identical); C (first-degree)`).
   - `ewastools_controls.tsv.gz`: raw intensities of every control probe in both channels: one row per probe and channel (`channel`, `group`, `name`), one column per array. The non-negative controls are the input of the control-probe PCs (see [Exploratory analysis](#exploratory-analysis)).
-  - `ewastools_snp_summary.tsv`: per array, from the SNP probes: the sex used (reported, or predicted where none is reported), the SNP outlier score, the share of heterozygous calls at the autosomal SNPs and at the SNPs that behave as X-chromosome SNPs (men almost never heterozygous), the highest share of identical autosomal genotypes with any other array (near 1: the same person), and the number of autosomal and X-like SNPs. No genotypes are written.
+  - `ewastools_snp_summary.tsv`: per array, from the SNP probes: the sex used (reported, or predicted where none is reported), the SNP outlier score, the share of heterozygous calls at the autosomal SNPs and at the SNPs that behave as X-chromosome SNPs (men almost never heterozygous), the highest share of identical autosomal genotypes with any other array (near 1: the same person), the number of autosomal and X-like SNPs, and the number of SNPs left out because almost every donor reads as heterozygous (`snps_left_out`). No genotypes are written.
   - `ewastools_snp_histograms.tsv`: counts of the autosomal SNP probe betas and of the pairwise genotype agreement, in bins of 0.02, for the report.
-  - `ewastools_relatedness.tsv.gz`: every pair of arrays below the SNP outlier threshold, from the autosomal SNP genotypes: the SNPs called in both (`snps`), the mean and variance of identity by state (alleles shared per SNP, 0 to 2; the omicsPrint plot), the log10 likelihood ratios against unrelated for identical (`lod_identical`) and first-degree pairs (`lod_first_degree`, the better of parent-offspring and full siblings), the `relation` (`identical`, `first-degree`, `unrelated`, or `too few SNPs` below 20) and whether the samplesheet expects the same donor (`expected_same_donor`, same `replicate_group`). A pair is related when its likelihood ratio exceeds 60 times the number of pairs, which keeps the chance of any false call at or below 5%.
+  - `ewastools_relatedness.tsv.gz`: every pair of arrays below the SNP outlier threshold, from the autosomal SNP genotypes without the SNPs left out (see [docs/usage.md](usage.md#snp-probes-that-do-not-genotype)): the SNPs called in both (`snps`), the mean and variance of identity by state (alleles shared per SNP, 0 to 2; the omicsPrint plot), the log10 likelihood ratios against unrelated for identical (`lod_identical`) and first-degree pairs (`lod_first_degree`, the better of parent-offspring and full siblings), the `relation` (`identical`, `first-degree`, `unrelated`, or `too few SNPs` below 20) and whether the samplesheet expects the same donor (`expected_same_donor`, same `replicate_group`). A pair is related when its likelihood ratio exceeds 60 times the number of pairs, which keeps the chance of any false call at or below 5%.
   - `ewastools_relatedness_summary.tsv`: the arrays and SNPs used, the number of pairs, the log10 threshold, the expected log10 likelihood ratio of a true first-degree pair (below the threshold, most relatives are missed: with the 60 or so SNP probes of the array this is the usual case, while identical pairs are always detected), and the counts of identical pairs, identical pairs from different expected donors, first-degree pairs and replicate pairs that are not identical.
+  - `ewastools_genotype_concordance.tsv` (with `--genotypes`): per array, the `expected` individual, the SNPs called in both (`snps`), the share of identical genotypes (`agreement`), the log10 likelihood ratio of the same person against an unrelated one (`lod`), the individual that matches (`best_match`, with its `best_agreement` and `best_lod`) and the `result` (see [docs/usage.md](usage.md#external-genotypes)).
   - `ewastools_snp_conflicts.tsv`: pairs of arrays whose genotypes contradict the samplesheet: arrays from the same `replicate_group` with different genotypes, or arrays from different donors with the same genotypes. Each pair has its genotype agreement (0 to 1); pairs in the same `group` form one connected conflict.
 
 How the status is set:
 
-| Status      | Reason                                                                                                                                                                                                              |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `FAIL`      | more than `--max_undetected_fraction` of probes undetected; every sex prediction contradicts the reported sex; SNP outlier score above `--snp_outlier_threshold`; bisulfite conversion failed in both probe designs |
-| `FLAG`      | control metrics below Illumina's thresholds; sex predictions disagree with each other; X and Y intensities between the male and female clusters; genotype conflict                                                  |
-| `PASS`      | none of the above                                                                                                                                                                                                   |
-| `REPLICATE` | another array of the same `replicate_group` is analysed instead (`--replicate_handling one_per_donor`)                                                                                                              |
-| `EXCLUDED`  | `exclude` set in the samplesheet; the array was not processed                                                                                                                                                       |
+| Status      | Reason                                                                                                                                                                                                                                                                                                                             |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `FAIL`      | IDAT files that cannot be read, or a red and a green file from different arrays (the other columns are empty); more than `--max_undetected_fraction` of probes undetected; every sex prediction contradicts the reported sex; SNP outlier score above `--snp_outlier_threshold`; bisulfite conversion failed in both probe designs |
+| `FLAG`      | control metrics below Illumina's thresholds; sex predictions disagree with each other; X and Y intensities between the male and female clusters; genotype conflict between the arrays or with `--genotypes`                                                                                                                        |
+| `PASS`      | none of the above                                                                                                                                                                                                                                                                                                                  |
+| `REPLICATE` | another array of the same `replicate_group` is analysed instead (`--replicate_handling one_per_donor`)                                                                                                                                                                                                                             |
+| `EXCLUDED`  | `exclude` set in the samplesheet; the array was not processed                                                                                                                                                                                                                                                                      |
 
 ### Probe filtering
 
 - `probe_filter/`
-  - `<method>_filtered_se/`: the arrays with QC status `PASS` or `FLAG` and the probes that passed every filter, as an HDF5-backed SummarizedExperiment. With the default `--replicate_probe_strategy mean`, rows are CpGs (`cg########`, the mean of the replicate probes; `rowData` column `n_probes`); with `best` the same with one probe per CpG, with `none` rows are probe IDs. Assays: `beta` (failed values `NA`), `mvalue` (log2 of beta / (1 - beta), with beta clipped to [1e-4, 1 - 1e-4]) and `beta_unmasked`. `rowData` has the position, design, gene and CpG island context and the EPIC v1 and 450K IDs.
+  - `<method>_filtered_se/`: the arrays with QC status `PASS` or `FLAG` and the probes that passed every filter, as an HDF5-backed SummarizedExperiment. With the default `--replicate_probe_strategy mean`, rows are CpGs (`cg########`, the mean of the replicate probes; `rowData` column `n_probes`); with `legacy` the same over the EPIC v1 probes, with `best` one probe per CpG, with `none` rows are probe IDs. Assays: `beta` (failed values `NA`), `mvalue` (log2 of beta / (1 - beta), with beta clipped to [1e-4, 1 - 1e-4]) and `beta_unmasked`. `rowData` has the position, design, gene and CpG island context and the EPIC v1 and 450K IDs.
   - `<method>_filtered_attrition.tsv`: probes removed at each step (`removed`), probes left (`remaining`), and probes carrying each reason in any order (`n_with_reason`). The `report_only_*` rows count flagged probes that were kept.
+  - `<method>_filtered_snp_like.tsv`: autosomal CpGs whose betas fall into three groups like the genotypes of a SNP, tested with at least 50 arrays: arrays at low, middle and high methylation (`n_low`, `n_middle`, `n_high`), the gaps between the groups, the frequency of the methylated allele if the groups are genotypes, and the p-value for Hardy-Weinberg proportions (`hwe_p`; a very small value speaks against a SNP, and CpGs with P < 1e-6 are at the end of the table). `<method>_filtered_snp_like_histogram.tsv` has the number of arrays per beta bin for the six with the most common variant.
   - `<method>_filtered_exclusions.tsv.gz`: every removed probe with the step that removed it (`first_reason`), all reasons that apply, and its undetected and masked fractions.
 
-The filters, in order: rs, nv and control probes; non-CG probes; probes without an hg38 position; chrX and chrY (kept with `--keep_sex_chr`); detection failure in more than `--probe_fail_fraction` of arrays; other masked values (bead count, quality mask) in more than `--bead_fail_fraction` of arrays; the SNP mask of `--snp_mask`; the Zhou general mask; cross-hybridisation (`--crosshyb_filter`). Manifest position mismatches (Peters et al. 2024 `MismatchPos`), poor titration (Zhou) and, when their lists are given, Illumina's flagged and mapping-inaccuracy probes are report-only: counted in the `report_only_*` rows of the attrition table, never removed.
+The filters, in order: rs, nv and control probes; non-CG probes; probes without an hg38 position; chrX and chrY (kept with `--keep_sex_chr`); detection failure in more than `--probe_fail_fraction` of arrays; other masked values (bead count, quality mask) in more than `--bead_fail_fraction` of arrays; the SNP mask of `--snp_mask`; the Zhou general mask; cross-hybridisation (`--crosshyb_filter`). Manifest position mismatches (Peters et al. 2024 `MismatchPos`), poor titration (Zhou) and, when their lists are given, Illumina's flagged and mapping-inaccuracy probes are report-only: counted in the `report_only_*` rows of the attrition table, never removed. CpGs that look like a SNP are report-only too, unless `--remove_snp_like` removes them.
 
 ### Cell composition
 
@@ -112,11 +118,18 @@ Only with `--tissue blood` (default).
   - `lineage_B`, `lineage_CD4T`, `lineage_CD8T`, `lineage_NK`, `lineage_Mono`, `lineage_Gran`: the six lineages summed from the 12-type estimate (Gran: neutrophils, eosinophils, basophils)
   - `mdnlr`: the methylation-derived neutrophil-to-lymphocyte ratio (Koestler et al. 2017), granulocytes over B, CD4 T, CD8 T and NK cells, a marker of systemic inflammation
   - `cent12_*`: EpiDISH RPC fractions for the 12 types of `cent12CT` (naive and memory B, CD4 T and CD8 T cells, regulatory T cells, NK cells, monocytes, neutrophils, eosinophils, basophils)
-  - `dhs7_*`: fractions for the 7 types of `centDHSbloodDMC`, for comparison with earlier studies
+  - `dhs7_*`: fractions for the 7 types of `centDHSbloodDMC`, for comparison with earlier studies (left out when its coverage is below `--min_reference_coverage`)
   - `sum_cent12`, `sum_dhs7`: sum of the fractions of each reference
   - `idol_*` (not with `--skip_idol`): fractions of the six IDOL cell types (CD8T, CD4T, NK, Bcell, Mono, Neu), Houseman constrained projection
-- `cell_composition/cell_fractions_reference_coverage.tsv`: for each reference, the number of reference CpGs, the ones left out by reason (`sex_chromosome`: left out on purpose, also when the data keep chrX and chrY, because X inactivation can mimic a cell-type signal; `not_on_array`: not measured by EPIC v2; `removed_by_filter`: removed by the probe filter), the CpGs found and how many of them only through their EPIC v1 or 450K ID, the coverage of the autosomal reference CpGs, the missing values set to the CpG median, and the status (`ok`, or `warn` below 98%; the run stops below `--min_reference_coverage`, except for IDOL, which is then skipped with the status `fail: skipped`).
+- `cell_composition/cell_fractions_reference_coverage.tsv`: for each reference, the number of reference CpGs, the ones left out by reason (`sex_chromosome`: left out on purpose, also when the data keep chrX and chrY, because X inactivation can mimic a cell-type signal; `not_on_array`: not measured by EPIC v2; `removed_by_filter`: removed by the probe filter), the CpGs found and how many of them only through their EPIC v1 or 450K ID, the coverage of the autosomal reference CpGs, the missing values set to the CpG median, and the status (`ok`, or `warn` below 98%; the run stops when `cent12CT` is below `--min_reference_coverage`; the other references are then skipped with the status `fail: skipped`).
 - `cell_composition/cell_fractions_idol_agreement.tsv`: each cent12CT lineage against the matching IDOL cell type: Spearman rho and mean difference (lineage minus IDOL). Granulocytes include eosinophils and basophils, IDOL neutrophils do not.
+
+Reference-free components (with `--tissue other`, or `--refactor`):
+
+- `cell_composition/refactor_components.tsv`: the ReFACTor components per array, used by models with `@refactor`. Only the `sample` column with fewer than ten arrays.
+- `cell_composition/refactor_associations.tsv`: each component against age, batch, plate, predicted sex and the cell lineages (linear regression: R-squared, adjusted R-squared and P). The rows with component `all` give the share of a numeric variable that all components explain together.
+- `cell_composition/refactor_sites.tsv`: the CpGs the components come from, with the share of their variance that the first components of the whole data explain.
+- `cell_composition/refactor_summary.tsv`: the arrays, CpGs and components, the effects removed before, and the share of variance on the components.
 
 ### Methylation QTLs
 
@@ -224,6 +237,7 @@ Not with both `--skip_clocks` and `--skip_dnam_scores`. Only aggregates are writ
 - `biomarkers/biomarkers_outcomes.tsv` (with `--phenotype_types`): each typed phenotype as the outcome of every acceleration, score and cell value, with age and the covariates of the clock tests held (sex too for the cells). `estimate` is a ratio per SD of the measure with its 95% confidence interval; `model` and `effect` name the regression and the kind of ratio; `events` counts the arrays with the event or above zero; `p_assumption` is the test of proportional hazards. `q` is computed within each phenotype and model, the cells apart. Tests with fewer than 20 arrays or fewer than 10 events, and models that do not converge, are left out.
 - `biomarkers/biomarkers_survival.tsv`: Kaplan-Meier curves by third of the four measures with the smallest P per follow-up phenotype, at 50 regular times while at least five arrays are at risk.
 - `biomarkers/biomarkers_mediation.tsv` (with `--mediation`): for every model and stratum the effect through the mediator (ACME), the direct effect (ADE), the total and the share mediated, with percentile bootstrap intervals. Continuous variables are in SD; effects on an outcome with two values are differences in probability. `q` is computed over the models within each stratum and effect. `note` says why a model was not fitted.
+- `biomarkers/biomarkers_genotypes.tsv` (with `--snp_associations`): the effect per methylated allele of every SNP probe on every acceleration and score (`estimate`, in SD), with sex, age and ancestry components held; `carriers` counts the arrays with the rarer allele, `q` is computed over all tests, and `detectable` is the smallest effect found with a power of 80%. `biomarkers_genotypes_summary.tsv` has the numbers of SNPs and tests and the covariates held. The genotypes themselves are not written to the output folder.
 - `biomarkers/biomarkers_ancestry.tsv` (with the ancestry components): Spearman correlation of each acceleration and score with each genetic ancestry component; the phenotype associations with the components held are the `ancestry held` version of `biomarkers_phenotypes.tsv`.
 - `biomarkers/biomarkers_robust.tsv` (with `--meqtl`): Spearman correlation of each clock acceleration with the one of the genotype-robust clock; the phenotype associations with the robust accelerations are the `genotype-robust` version of `biomarkers_phenotypes.tsv`.
 - `biomarkers/biomarkers_missing.tsv` (with `--phenotypes`): the arrays per combination of missing phenotypes (`missing`, separated by semicolons; empty for arrays with every phenotype).
@@ -239,6 +253,28 @@ Only with `--export_geo`. For the arrays that passed sample QC, following the GE
 - `geo/geo_samples.tsv`: array name, red and green IDAT file names, Sentrix fields and the processing description, as a start for the GEO metadata sheet. No phenotype columns.
 
 Columns are named after the samplesheet sample names. Rename them before submission if they identify participants, and submit the IDAT files themselves as raw data.
+
+### Comparison of the preprocessing methods
+
+With `--preprocessing parallel`. All tables use the arrays that every method analyses. Beta values are compared at the CpGs that every method keeps, and in an array at those measured with every method.
+
+- `comparison/report/methods_comparison.html`: the comparison as an HTML report, with its figures in `comparison/report/figures/`.
+- `comparison/multiqc/multiqc_report.html`: the overview, the agreement of the pairs and one table per model.
+- `comparison/methods_overview.tsv`: per method the arrays, the arrays that fail with this method alone, probes and CpGs kept, and the agreement of the replicate arrays: root mean square difference (`replicate_rmse`), Spearman correlation and intraclass correlation (`icc_median`, `icc_share_above_0.75`, from five or more people with replicates).
+- `comparison/methods_pairs.tsv`: per pair of methods the median agreement of an array and of a CpG, also of the CpGs with an SD of at least 0.05, the share of CpGs that differ by more than 0.05 on average, and the arrays with the same QC status.
+- `comparison/methods_arrays.tsv`: per array and pair the Spearman correlation, the root mean square difference and the mean difference.
+- `comparison/methods_cpgs.tsv.gz`: per CpG the mean, the SD, the lowest correlation over the arrays between any two methods and the largest mean absolute difference. Use it to check whether a CpG depends on the preprocessing.
+- `comparison/methods_cpg_variability.tsv`: the agreement of the CpGs by their SD. A CpG that hardly varies has a low correlation even when the methods agree.
+- `comparison/methods_cpg_sets.tsv` and `methods_probes.tsv`: CpGs by the methods that keep them, and the probes removed per filter step.
+- `comparison/methods_replicates.tsv`: per method the agreement of every pair of replicate arrays, at the same probes.
+- `comparison/methods_qc.tsv`: per array the QC status, the detected fraction and the predicted sex from each method.
+- `comparison/methods_measures.tsv` and `methods_values.tsv`: per cell fraction, clock, acceleration and score the paired difference between two methods with the limits of agreement (Bland and Altman 1986), the correlations and a paired t-test with Bonferroni correction, and the values behind them.
+- `comparison/ewas/`, per model of `--models`:
+  - `methods_ewas_<model>_methods.tsv`: CpGs tested, lambda and hits per method.
+  - `methods_ewas_<model>_pairs.tsv`: correlation of the effects and of the t-statistics, hits of either and both methods, hits with the same direction and P < 0.05 in the other method, and the overlap of the 100 CpGs with the smallest P.
+  - `methods_ewas_<model>_hits.tsv.gz`: every CpG that is a hit with any method, with its effect and P-value from all of them.
+
+Agreement is not accuracy: the methods read the same intensities. The replicates show precision only.
 
 ### Reference resources
 

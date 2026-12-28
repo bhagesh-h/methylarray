@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/subworkflows/yaml-schema.json
+name: "sample_qc"
+description: "Sample QC: one status per array from the preprocessing QC and the array QC"
+keywords:
+  - dna methylation
+  - quality control
+  - sex check
+  - genotyping
+components:
+  - sampleqc/summary
+input:
+  - method:
+      type: string
+      description: "preprocessing method"
+  - ch_samplesheet:
+      type: channel
+      description: "[ meta, idat_red, idat_grn ] for every array, including excluded ones"
+  - ch_preprocessing_qc:
+      type: channel
+      description: "QC table of the preprocessing method"
+  - ch_other_qc:
+      type: channel
+      description: "list of the QC tables of the other preprocessing methods, or []"
+  - ch_ewastools_qc:
+      type: channel
+      description: "ewastools QC table, or []"
+  - ch_snp_conflicts:
+      type: channel
+      description: "ewastools identity conflicts, or []"
+output:
+  - qc:
+      type: channel
+      description: "[ meta, sample_qc.tsv ]"
+  - retained:
+      type: channel
+      description: "[ meta, sample_qc_retained.txt ]"
+  - multiqc:
+      type: channel
+      description: "[ meta, [ MultiQC custom content ] ]"
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"

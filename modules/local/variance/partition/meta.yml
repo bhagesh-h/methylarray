@@ -1,0 +1,85 @@
+name: variance_partition
+description: Share of the variance of the most variable CpGs explained by each technical and biological variable, from one linear mixed model per CpG (variancePartition)
+keywords:
+  - dna methylation
+  - methylation array
+  - variance partition
+  - batch effects
+  - mixed model
+tools:
+  - variancepartition:
+      description: "Quantify and interpret drivers of variation in multilevel gene expression experiments"
+      homepage: https://bioconductor.org/packages/variancePartition
+      documentation: https://bioconductor.org/packages/variancePartition
+      doi: 10.1186/s12859-016-1323-z
+      licence: ["GPL-2.0-only"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with an id for the run
+          e.g. [ id:'minfi' ]
+    - se:
+        type: directory
+        description: Filtered SummarizedExperiment with one row per CpG (assay mvalue)
+    - samples:
+        type: file
+        description: Sample metadata (plate, batch, Sentrix ID and row, reported age)
+        pattern: "*.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+    - sample_qc:
+        type: file
+        description: Sample QC table (predicted_sex_<method>)
+        pattern: "*.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+    - cell_fractions:
+        type: file
+        description: Cell fractions per array; [] without cell composition
+        pattern: "*.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475
+output:
+  variance:
+    - - meta:
+          type: map
+          description: Groovy Map with an id for the run
+      - "${prefix}.tsv.gz":
+          type: file
+          description: Share of the variance per CpG (rows) and variable (columns), with the residual
+          pattern: "*.tsv.gz"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  summary:
+    - - meta:
+          type: map
+          description: Groovy Map with an id for the run
+      - "${prefix}_summary.tsv":
+          type: file
+          description: Per variable the median, mean and 90% quantile of the share, the CpGs above 10%, the arrays, CpGs and formula used
+          pattern: "*_summary.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  multiqc:
+    - - meta:
+          type: map
+          description: Groovy Map with an id for the run
+      - "${prefix}_mqc.tsv":
+          type: file
+          description: MultiQC custom content with the shares per variable
+          pattern: "*_mqc.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software versions
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"

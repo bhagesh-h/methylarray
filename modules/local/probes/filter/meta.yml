@@ -81,6 +81,26 @@ output:
           pattern: "*_exclusions.tsv.gz"
           ontologies:
             - edam: http://edamontology.org/format_3475
+  snp_like:
+    - - meta:
+          type: map
+          description: Groovy Map with the preprocessing method as id
+      - "${prefix}_snp_like.tsv":
+          type: file
+          description: CpGs whose betas fall into three groups like the genotypes of a SNP, with the group sizes, the gaps, the share of the methylated allele and the Hardy-Weinberg p-value (empty below 50 arrays)
+          pattern: "*_snp_like.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
+  snp_like_histogram:
+    - - meta:
+          type: map
+          description: Groovy Map with the preprocessing method as id
+      - "${prefix}_snp_like_histogram.tsv":
+          type: file
+          description: Number of arrays per beta bin for the six SNP-like CpGs with the most common variant
+          pattern: "*_snp_like_histogram.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475
   multiqc:
     - - meta:
           type: map

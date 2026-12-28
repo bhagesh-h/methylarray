@@ -1,0 +1,36 @@
+nextflow_workflow {
+
+    name "Test Workflow DMR"
+    script "../main.nf"
+    workflow "DMR"
+
+    tag "subworkflows"
+    tag "subworkflows_local"
+    tag "dmr"
+
+    def dmrData = new TestData("dmr/call")
+
+    test("two models - stub") {
+
+        tag "fast"
+        options "-stub"
+
+        when {
+            workflow {
+                """
+                input[0] = channel.of([ [ id: 'one' ], file("$dmrData/stats.tsv.gz", checkIfExists: true) ], [ [ id: 'two' ], file("$dmrData/stats.tsv.gz", checkIfExists: true) ])
+                input[1] = channel.of([ [ id: 'two' ], file("$dmrData/resolved.json", checkIfExists: true) ], [ [ id: 'one' ], file("$dmrData/resolved.json", checkIfExists: true) ])
+                input[2] = channel.of([ [ id: 'minfi' ], file("$dmrData/test_se", checkIfExists: true) ])
+                input[3] = "$dmrData/make_fixture.R"
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.success },
+                { assert workflow.out.consensus.collect { row -> row[0].id }.sort() == ['one', 'two'] }
+            )
+        }
+    }
+}

@@ -25,6 +25,34 @@
 %%metro grid: association | 2,1
 %%metro grid: regions | 1,1
 %%metro grid: report | 0,1
+%%metro process: sesame | SESAME_(PREPROCESS|BUILDSE)$
+%%metro process: minfi | MINFI_PREPROCESS$
+%%metro process: enmix | MINFI_PREPROCESS$
+%%metro process: ewastools | EWASTOOLS_QC$
+%%metro process: manifest | PROBES_ANNOTATE$
+%%metro process: masks | PROBES_ANNOTATE$
+%%metro process: pfilter | PROBES_FILTER$
+%%metro process: epidish | EPIDISH_RPC$
+%%metro process: clocks | CLOCKS_COMPUTE$
+%%metro process: pace | CLOCKS_COMPUTE$
+%%metro process: scores | DNAM_(SCORES|SIGNATURES)$
+%%metro process: isva | EXPLORATION_PCA$
+%%metro process: ancestry | ANCESTRY_PCS$
+%%metro process: varpart | VARIANCE_PARTITION$
+%%metro process: phenotypes | BIOMARKERS_(ASSOCIATE|OUTCOMES|MEDIATION|GENOTYPES)$
+%%metro process: limma | EWAS_LIMMA$
+%%metro process: bacon | EWAS_(LIMMA|SUMMARY)$
+%%metro process: lookup | EWAS_LOOKUP$
+%%metro process: dmrcate | DMR_CALL$
+%%metro process: dmrff | DMR_CALL$
+%%metro process: missmethyl | ENRICHMENT_MISSMETHYL$
+%%metro process: go | ENRICHMENT_MISSMETHYL$
+%%metro process: kegg | ENRICHMENT_MISSMETHYL$
+%%metro process: msigdb | ENRICHMENT_(MISSMETHYL|EGENES)$
+%%metro process: kycg | ENRICHMENT_KYCG$
+%%metro process: compare | METHODS_(CONCORDANCE|EWAS)$
+%%metro process: multiqc | MULTIQC$
+%%metro process: quarto | REPORT_QUARTO$
 
 graph LR
     subgraph preprocessing [Preprocessing]
@@ -109,11 +137,14 @@ graph LR
 
     subgraph report [Report]
         %%metro direction: RL
+        compare[Compare methods]
         multiqc[MultiQC]
         quarto[Quarto]
         multiqc_out[ ]
         report_out[ ]
 
+        compare -->|minfi,sesame,enmix,combined| multiqc
+        compare -->|minfi,sesame,enmix,combined| quarto
         multiqc -->|minfi,sesame,enmix,combined| multiqc_out
         quarto -->|minfi,sesame,enmix,combined| report_out
     end
@@ -125,5 +156,4 @@ graph LR
     pfilter -->|minfi,sesame,enmix,combined| epidish
     phenotypes -->|minfi,sesame,enmix,combined| limma
     bacon -->|minfi,sesame,enmix,combined| dmrcate
-    kycg -->|minfi,sesame,enmix,combined| multiqc
-    kycg -->|minfi,sesame,enmix,combined| quarto
+    kycg -->|minfi,sesame,enmix,combined| compare

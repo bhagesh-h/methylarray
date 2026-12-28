@@ -1,0 +1,35 @@
+nextflow_pipeline {
+
+    name "Test pipeline - tissue without a cell-type reference"
+    script "../main.nf"
+    tag "pipeline"
+    tag "pipeline_tissue_other"
+
+    // Stub run: --tissue other computes the reference-free components instead of the
+    // cell fractions and hands them to the models. The module tests cover the numbers.
+    test("-profile test --tissue other - stub") {
+
+        tag "fast"
+
+        options "-stub"
+
+        when {
+            params {
+                outdir                       = "$outputDir"
+                pipelines_testdata_base_path = TestData.basePath()
+                tissue                       = 'other'
+                models                       = TestData.basePath() + 'pipeline/models_refactor_test.yml'
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.success },
+                { assert path("$outputDir/cell_composition").list().collect { f -> f.fileName.toString() }.sort() == [
+                    'refactor_associations.tsv', 'refactor_components.tsv', 'refactor_sites.tsv', 'refactor_summary.tsv' ] },
+                { assert path("$outputDir/ewas/sex_refactor").exists() },
+                { assert snapshot(removeNextflowVersion("$outputDir/pipeline_info/methylarray_software_mqc_versions.yml")).match() }
+            )
+        }
+    }
+}

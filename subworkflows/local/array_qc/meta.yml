@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/subworkflows/yaml-schema.json
+name: "array_qc"
+description: "Array QC from the raw intensities (ewastools): control metrics, sex, SNP genotypes and relatedness"
+keywords:
+  - dna methylation
+  - quality control
+  - sex check
+  - genotyping
+components:
+  - ewastools/qc
+  - utils_nfcore_methylarray_pipeline
+input:
+  - ch_arrays:
+      type: channel
+      description: "[ meta, idat_red, idat_grn ] of the processed arrays"
+  - ewastools_source:
+      type: string
+      description: "ewastools source tarball (URL or path)"
+  - genotypes:
+      type: string
+      description: "VCF file with the genotypes of the individuals (URL or path), or null"
+  - snp_annotation:
+      type: string
+      description: "annotation of the SNP probes (URL or path), read with genotypes"
+output:
+  - qc:
+      type: channel
+      description: "ewastools QC table"
+  - conflicts:
+      type: channel
+      description: "identity conflicts between the arrays"
+  - controls:
+      type: channel
+      description: "control-probe intensities"
+  - genotypes:
+      type: channel
+      description: "genotypes of the arrays at the SNP probes"
+  - snp:
+      type: channel
+      description: "SNP summary, histograms and relatedness"
+  - multiqc:
+      type: channel
+      description: "MultiQC SNP, relatedness and genotype tables"
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"

@@ -31,6 +31,8 @@ nextflow_process {
                     ]
                 ]
                 input[1] = file(params.ewastools_source, checkIfExists: true)
+                input[2] = []
+                input[3] = []
                 """
             }
         }
@@ -72,6 +74,48 @@ nextflow_process {
         }
     }
 
+    // genotypes.vcf.gz (make_genotypes.R): the individuals BeCOME and CALERIE have the genotypes
+    // of the two arrays, with one of them changed; random1 to random4 are simulated. The samplesheet
+    // gives random1 for the CALERIE array; the other arrays are found by their replicate group
+
+    test("comparison with external genotypes") {
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'ewastools' ],
+                    file("$testData/samples_genotypes.tsv", checkIfExists: true),
+                    [
+                        file('https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM8723nnn/GSM8723468/suppl/GSM8723468_207059430159_R01C01_Red.idat.gz', checkIfExists: true),
+                        file('https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM8723nnn/GSM8723468/suppl/GSM8723468_207059430159_R01C01_Grn.idat.gz', checkIfExists: true),
+                        file('https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM8723nnn/GSM8723484/suppl/GSM8723484_207805830137_R01C01_Red.idat.gz', checkIfExists: true),
+                        file('https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM8723nnn/GSM8723484/suppl/GSM8723484_207805830137_R01C01_Grn.idat.gz', checkIfExists: true)
+                    ]
+                ]
+                input[1] = file(params.ewastools_source, checkIfExists: true)
+                input[2] = file("$testData/genotypes.vcf.gz", checkIfExists: true)
+                input[3] = file(params.snp_annotation_source, checkIfExists: true)
+                """
+            }
+        }
+
+        then {
+            def table = path(process.out.concordance[0][1]).readLines().collect { line -> line.split('\t', -1) as List }
+            def rows = table.drop(1).collect { values -> [table[0], values].transpose().collectEntries() }.collectEntries { row -> [row.sample, row] }
+            assertAll(
+                { assert process.success },
+                { assert rows.collectEntries { id, row -> [id, row.expected] } == [BeCOME_1: 'BeCOME', BeCOME_1_repeat: 'BeCOME', CALERIE_1: 'random1'] },
+                { assert rows.collectEntries { id, row -> [id, row.result] } == [BeCOME_1: 'match', BeCOME_1_repeat: 'match', CALERIE_1: 'mismatch'] },
+                { assert rows.collectEntries { id, row -> [id, row.best_match] } == [BeCOME_1: 'BeCOME', BeCOME_1_repeat: 'BeCOME', CALERIE_1: 'CALERIE'] },
+                // 39 of the 44 SNPs are called in both, also some without an rs number and with swapped alleles; one genotype differs
+                { assert (rows.BeCOME_1.snps as int) >= 35 && (rows.BeCOME_1.agreement as double) > 0.96 && (rows.BeCOME_1.agreement as double) < 1 },
+                { assert (rows.CALERIE_1.lod as double) < 0 && (rows.CALERIE_1.best_lod as double) > 10 },
+                { assert snapshot(process.out.concordance, process.out.multiqc).match() }
+            )
+        }
+    }
+
     test("control metrics, sex and SNP genotypes - stub") {
 
         tag "fast"
@@ -87,6 +131,8 @@ nextflow_process {
                     []
                 ]
                 input[1] = []
+                input[2] = []
+                input[3] = []
                 """
             }
         }

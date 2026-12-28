@@ -6,7 +6,7 @@ This file is the single reference list for the pipeline. The README, the documen
 
 - methylarray
 
-  > A Zenodo DOI will be minted at the first release. Until then, cite the GitHub repository and the exact version or commit you ran.
+  > Cite the archived release you ran: [10.5281/zenodo.24399752](https://doi.org/10.5281/zenodo.24399752) resolves to the latest version, and Zenodo lists the DOI of every version.
 
 ## Frameworks
 
@@ -82,7 +82,7 @@ This file is the single reference list for the pipeline. The README, the documen
 
 - [InfiniumAnnotation](https://github.com/zhou-lab/InfiniumAnnotationV1)
 
-  > Zhou lab probe annotation and masks for Infinium arrays. The pipeline reads the EPIC v2 hg38 mask table (`EPICv2.hg38.mask.tsv.gz`) at a fixed commit.
+  > Zhou lab probe annotation and masks for Infinium arrays. The pipeline reads the EPIC v2 hg38 mask table (`EPICv2.hg38.mask.tsv.gz`) and, with `--genotypes`, the table of SNP probes (`EPICv2.hg38.snp.tsv.gz`) at a fixed commit.
 
 - IlluminaHumanMethylationEPICv2manifest and IlluminaHumanMethylationEPICv2anno.20a1.hg38
 
@@ -152,6 +152,14 @@ This file is the single reference list for the pipeline. The README, the documen
 
   > van Iterson M, Cats D, Hop P, BIOS Consortium, Heijmans BT. omicsPrint: detection of data linkage errors in multiple omics studies. Bioinformatics. 2018;34(12):2142-2143.
 
+- [MethylGenotyper (limit for SNPs that deviate from Hardy-Weinberg proportions)](https://doi.org/10.1093/gpbjnl/qzae044)
+
+  > Jiang Y, Qu M, Jiang M, et al. MethylGenotyper: accurate estimation of SNP genotypes and genetic relatedness from DNA methylation data. Genomics Proteomics Bioinformatics. 2024;22(3):qzae044.
+
+- [Exact test of Hardy-Weinberg proportions](https://doi.org/10.1086/429864)
+
+  > Wigginton JE, Cutler DJ, Abecasis GR. A note on exact tests of Hardy-Weinberg equilibrium. Am J Hum Genet. 2005;76(5):887-893.
+
 - [Pairwise relationship likelihoods](https://doi.org/10.1111/j.1469-1809.1975.tb00120.x)
 
   > Thompson EA. The estimation of pairwise relationships. Ann Hum Genet. 1975;39(2):173-188.
@@ -165,6 +173,28 @@ This file is the single reference list for the pipeline. The README, the documen
   > Höffler KD, Katrinli S, Halvorsen MW, et al. Optimizing genetic ancestry adjustment in DNA methylation studies: a comparative analysis of approaches. Epigenetics Chromatin. 2025;18(1):69.
 
   The pipeline implements the published method; it does not use the EpiAnceR scripts.
+
+- [ReFACTor (reference-free components of the cell composition)](https://doi.org/10.1038/nmeth.3809)
+
+  > Rahmani E, Zaitlen N, Baran Y, et al. Sparse PCA corrects for cell type heterogeneity in epigenome-wide association studies. Nat Methods. 2016;13(5):443-445.
+
+  The pipeline implements the published algorithm; it does not use the ReFACTor scripts.
+
+- [Genome-wide association studies of the epigenetic clocks](https://doi.org/10.1186/s13059-021-02398-9)
+
+  > McCartney DL, Min JL, Richmond RC, et al. Genome-wide association studies identify 137 genetic loci for DNA methylation biomarkers of aging. Genome Biol. 2021;22(1):194.
+
+  Background of `--snp_associations`; none of its data are used.
+
+- [MethylToSNP (CpGs that look like a SNP)](https://doi.org/10.1186/s13072-019-0321-6)
+
+  > LaBarre BA, Goncearenco A, Petrykowska HM, et al. MethylToSNP: identifying SNPs in Illumina DNA methylation array data. Epigenetics Chromatin. 2019;12(1):79.
+
+  The pipeline implements the published rule; it does not use the package.
+
+- [Gap hunting (why CpGs with separate groups are marked, not removed)](https://doi.org/10.1186/s13072-016-0107-z)
+
+  > Andrews SV, Ladd-Acosta C, Feinberg AP, Hansen KD, Fallin MD. "Gap hunting" to characterize clustered probe signals in Illumina methylation array data. Epigenetics Chromatin. 2016;9:56.
 
 - [GoDMC methylation QTLs](https://doi.org/10.1038/s41588-021-00923-x)
 
@@ -317,6 +347,18 @@ This file is the single reference list for the pipeline. The README, the documen
 - [Beta values and M-values](https://doi.org/10.1186/1471-2105-11-587)
 
   > Du P, Zhang X, Huang CC, et al. Comparison of Beta-value and M-value methods for quantifying methylation levels by microarray analysis. BMC Bioinformatics. 2010;11:587.
+
+- [Limits of agreement](https://doi.org/10.1016/S0140-6736%2886%2990837-8)
+
+  > Bland JM, Altman DG. Statistical methods for assessing agreement between two methods of clinical measurement. Lancet. 1986;1(8476):307-310.
+
+  Used for the comparison of the preprocessing methods.
+
+- [Intraclass correlation](https://doi.org/10.1037/0033-2909.86.2.420)
+
+  > Shrout PE, Fleiss JL. Intraclass correlations: uses in assessing rater reliability. Psychol Bull. 1979;86(2):420-428.
+
+  Reliability of the CpGs over replicate arrays, form ICC(1,1), in the comparison of the preprocessing methods.
 
 - [EPIC significance threshold](https://doi.org/10.1186/s12864-019-5761-7)
 
@@ -499,6 +541,18 @@ These informed the design or are candidates for later versions. The pipeline doe
   > Battram T, Yousefi P, Crawford G, et al. The EWAS Catalog: a database of epigenome-wide association studies. Wellcome Open Res. 2022;7:41.
 
 ## Background reviews that informed the design
+
+- [Methods for cell-type heterogeneity compared (1)](https://doi.org/10.1186/s13059-016-0935-y)
+
+  > McGregor K, Bernatsky S, Colmegna I, et al. An evaluation of methods correcting for cell-type heterogeneity in DNA methylation studies. Genome Biol. 2016;17:84.
+
+- [Methods for cell-type heterogeneity compared (2)](https://doi.org/10.1186/s12859-017-1611-2)
+
+  > Kaushal A, Zhang H, Karmaus WJJ, et al. Comparison of different cell type correction methods for genome-scale epigenetics studies. BMC Bioinformatics. 2017;18:216.
+
+- [Methods for cell-type heterogeneity compared (3)](https://doi.org/10.1093/bib/bby068)
+
+  > Brägelmann J, Lorenzo Bermejo J. A comparative analysis of cell-type adjustment methods for epigenome-wide association studies based on simulated and real data sets. Brief Bioinform. 2019;20(6):2055-2065.
 
 - [Analysing and interpreting DNA methylation data](https://doi.org/10.1038/nrg3273)
 

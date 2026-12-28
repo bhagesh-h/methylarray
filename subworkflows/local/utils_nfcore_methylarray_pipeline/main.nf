@@ -91,11 +91,22 @@ workflow PIPELINE_INITIALISATION {
     if (!params.skip_cleanup && params.publish_dir_mode in ['symlink', 'rellink']) {
         error("--publish_dir_mode ${params.publish_dir_mode} links the results to the work directory, which is deleted after a successful run. Use --publish_dir_mode copy (the default) or link, or keep the work directory with --skip_cleanup.")
     }
+    if (params.preprocessing == 'parallel') {
+        def parallel_methods = params.parallel_methods.tokenize(',')
+        if (parallel_methods.size() < 2 || parallel_methods.unique(false).size() < parallel_methods.size()) {
+            error("--parallel_methods ${params.parallel_methods}: give two or more different methods")
+        }
+    }
     if (params.models && params.ewas_cells == 'idol' && params.tissue == 'blood' && params.skip_idol) {
         error("--ewas_cells idol needs the IDOL cell fractions: remove --skip_idol, or use --ewas_cells cent12ct.")
     }
     if (params.illumina_filter && !params.illumina_flagged_probes && !params.illumina_mapping_inaccuracy) {
         log.warn("--illumina_filter: no probes are removed for it, because neither --illumina_flagged_probes nor --illumina_mapping_inaccuracy is given")
+    }
+
+    def unused = optionsWithoutEffect()
+    if (unused) {
+        log.warn("These options have no effect in this run:\n  - ${unused.join('\n  - ')}")
     }
 
     //
@@ -115,6 +126,15 @@ workflow PIPELINE_INITIALISATION {
     def model_list = models ? validateModels(models, validated_rows, phenotype_columns) : []
     if (params.clock_covariates) {
         validateClockCovariates(params.clock_covariates, samplesheetColumns(validated_rows) + phenotype_columns)
+    }
+    if (params.genotypes && params.skip_ewastools) {
+        error("--genotypes needs the SNP probe genotypes of the ewastools QC: remove --skip_ewastools")
+    }
+    if (params.snp_associations && params.skip_ewastools) {
+        error("--snp_associations needs the SNP probe genotypes of the ewastools QC: remove --skip_ewastools")
+    }
+    if (params.snp_associations && params.skip_clocks && params.skip_dnam_scores && !params.cpg_signatures) {
+        error("--snp_associations needs the clocks or the scores: remove --skip_clocks or --skip_dnam_scores")
     }
     if (params.phenotype_types || params.mediation) {
         validateOutcomes(params.phenotype_types, params.mediation, phenotype_columns)
@@ -182,6 +202,28 @@ workflow PIPELINE_COMPLETION {
 */
 
 //
+// Options that are given, but belong to a step or a method that this run does not use
+//
+def optionsWithoutEffect() {
+    def methods = params.preprocessing == 'parallel' ? params.parallel_methods.tokenize(',') : [ params.preprocessing ]
+    def without_models = [ 'external_ewas', 'cpg_sets', 'eqtm', 'cell_type_reference' ].findAll { name -> params[name] && !params.models }
+    def problems = without_models.collect { name -> "--${name}: needs --models" }
+    if (params.minfi_norm != 'noob' && !('minfi' in methods)) {
+        problems << "--minfi_norm: only for the minfi method"
+    }
+    if (params.minfi_detection != 'nonspecific' && !methods.any { method -> method in ['minfi', 'enmix'] }) {
+        problems << "--minfi_detection: only for the minfi and enmix methods"
+    }
+    if (params.enmix_quantile && !methods.any { method -> method in ['enmix', 'combined'] }) {
+        problems << "--enmix_quantile: only for the enmix and combined methods"
+    }
+    if (params.sesame_prep != 'QCDPB' && !methods.any { method -> method in ['sesame', 'combined'] }) {
+        problems << "--sesame_prep: only for the sesame and combined methods"
+    }
+    return problems
+}
+
+//
 // After a successful run: Nextflow removes the task directories of the run
 // (cleanup = true); remove also the run's cache of downloaded remote inputs
 // (work/stage-<session>), which Nextflow keeps
@@ -204,7 +246,8 @@ def validateIdatPair(meta_in, idat_red, idat_grn) {
         sentrix_id: cleaned.sentrix_id?.toString(),
         plate: cleaned.plate?.toString(),
         batch: cleaned.batch?.toString(),
-        replicate_group: cleaned.replicate_group?.toString()
+        replicate_group: cleaned.replicate_group?.toString(),
+        genotype_id: cleaned.genotype_id?.toString()
     ]
 
     // Both files must belong to the same array: identical prefix before _Red/_Grn
@@ -255,7 +298,7 @@ def validateUniqueIdats(samplesheet) {
 // reuse these names, and models may refer to them without a phenotype table.
 //
 def isDerivedCovariate(name) {
-    return name in ['predicted_sex', 'dnam_smoking'] || name ==~ /cc_[A-Za-z0-9_]+/ || name ==~ /ctrlpc[0-9]+/ || name ==~ /ancestry_pc[0-9]+/
+    return name in ['predicted_sex', 'dnam_smoking'] || name ==~ /cc_[A-Za-z0-9_]+/ || name ==~ /ctrlpc[0-9]+/ || name ==~ /ancestry_pc[0-9]+/ || name ==~ /refactor_[0-9]+/
 }
 
 //
@@ -272,7 +315,7 @@ def tokenExpansion(covariate) {
 //
 def samplesheetColumns(samplesheet_rows) {
     def columns = samplesheet_rows.collectMany { row -> row[0].findAll { _key, value -> value != null }.keySet() } as Set
-    return columns - ['id', 'exclude', 'exclude_reason']
+    return columns - ['id', 'exclude', 'exclude_reason', 'genotype_id']
 }
 
 //
@@ -340,7 +383,7 @@ def validateModels(models, samplesheet_rows, phenotype_columns) {
         if (missing) {
             problems << "model '${model.name}' uses columns that are not in the samplesheet, the phenotype table or the derived covariates: ${missing.join(', ')}"
         }
-        // Tokens with a fixed expansion; @cells, @ctrlpcs and @ancestry depend on the data
+        // Tokens with a fixed expansion; @cells, @refactor, @ctrlpcs and @ancestry depend on the data
         def fixed = model.covariates.collectMany { covariate -> tokenExpansion(covariate) }
         if (model.trait in fixed) {
             problems << "model '${model.name}' lists its trait '${model.trait}' as a covariate"
@@ -359,6 +402,9 @@ def validateModels(models, samplesheet_rows, phenotype_columns) {
         }
         if (model.dose && model.dose == model.trait) {
             problems << "model '${model.name}' uses its trait '${model.trait}' as the dose"
+        }
+        if ('@refactor' in model.covariates && params.tissue == 'blood' && !params.refactor) {
+            problems << "model '${model.name}' uses @refactor, which needs --refactor when --tissue is blood"
         }
         if (model.sensitivity && params.tissue != 'blood') {
             problems << "model '${model.name}' has sensitivity fits, which need the blood cell fractions (--tissue blood)"
@@ -454,8 +500,8 @@ def sampleColumns() {
 // One TSV file with a row per array ('sample' plus sampleColumns); with
 // with_idat_prefix, a last column holds the IDAT file prefix used by minfi
 //
-def sampleTable(ch_arrays, with_idat_prefix) {
-    def columns = sampleColumns()
+def sampleTable(ch_arrays, with_idat_prefix, extra_columns = []) {
+    def columns = sampleColumns() + extra_columns
     def header = (['sample'] + columns.drop(1) + (with_idat_prefix ? ['idat_prefix'] : [])).join('\t')
     return ch_arrays
         .map { meta, idat_red, _idat_grn ->
@@ -471,7 +517,7 @@ def sampleTable(ch_arrays, with_idat_prefix) {
 //
 // Generate methods description for MultiQC
 //
-def toolCitationText() {
+def toolCitationText(methods) {
     def norm_text = [
         noob: "Noob background and dye-bias correction (Triche et al. 2013)",
         funnorm: "functional normalisation (Fortin et al. 2014)",
@@ -489,7 +535,7 @@ def toolCitationText() {
     ]
     def sample_qc = params.skip_ewastools
         ? "Arrays with more than ${String.format("%.1f", (params.max_undetected_fraction as double) * 100)}% undetected probes or a predicted sex that contradicted the reported sex failed quality control."
-        : "Control-probe metrics, normalised X and Y intensities and SNP probe genotypes were computed with ewastools (Heiss and Just 2018). Arrays with more than ${String.format("%.1f", (params.max_undetected_fraction as double) * 100)}% undetected probes, a predicted sex that contradicted the reported sex or a SNP outlier score above ${params.snp_outlier_threshold} failed quality control; arrays with control metrics below Illumina's thresholds or genotype conflicts with the expected donors were flagged."
+        : "Control-probe metrics, normalised X and Y intensities and SNP probe genotypes were computed with ewastools (Heiss and Just 2018). Arrays with more than ${String.format("%.1f", (params.max_undetected_fraction as double) * 100)}% undetected probes, a predicted sex that contradicted the reported sex or a SNP outlier score above ${params.snp_outlier_threshold} failed quality control; arrays with control metrics below Illumina's thresholds or genotype conflicts with the expected donors were flagged.${params.genotypes ? " The SNP probe genotypes were also compared with the genotypes of the individuals from another source; arrays that did not match their individual were flagged." : ""}"
     def crosshyb = [ wgbs: "cross-hybridising probes with WGBS evidence of off-target binding (Peters et al. 2024)", blat: "probes with a predicted off-target BLAT hit (Peters et al. 2024)", none: null ][params.crosshyb_filter]
     def snp = params.snp_mask == 'none' ? null : "probes with a SNP (${params.snp_mask.startsWith('common') ? 'global minor allele frequency of at least ' + params.snp_mask.replace('common_', '').replace('pt', '%') : 'allele frequency of at least 1% in the ' + params.snp_mask.toUpperCase() + ' population'}) in the probe body, at the CpG or at the extension base"
     def filter_steps = ['non_cg', 'no_position', 'sex_chromosome', 'detection', 'bead_or_quality_mask', 'snp', 'zhou_general_mask', 'cross_hybridisation']
@@ -501,11 +547,14 @@ def toolCitationText() {
         failed ? "probes that failed ${failed.join(' or ')} of arrays" : null,
         'snp' in applied ? snp : null, 'zhou_general_mask' in applied ? "probes in the general mask of Zhou et al. (2017)" : null, 'cross_hybridisation' in applied ? crosshyb : null,
         params.illumina_filter && (params.illumina_flagged_probes || params.illumina_mapping_inaccuracy) ? "probes that Illumina flagged or lists with mapping inaccuracies" : null,
+        params.remove_snp_like ? "autosomal probes whose beta values fall into three groups like the genotypes of a SNP (the rule of MethylToSNP, LaBarre et al. 2019; from 50 arrays on)" : null,
         params.replicate_probe_strategy == 'best' ? "all but one replicate probe of each CpG (the best of Peters et al. 2024, then the one detected in most arrays)" : null,
-        params.replicate_probe_strategy == 'mean' ? "replicate probes that Peters et al. (2024) call inferior or that titrate poorly (Zhou et al. 2017), where the CpG has a better replicate" : null,
+        params.replicate_probe_strategy == 'legacy' ? "replicate probes that are not the probe of EPIC v1, where the CpG has one that is" : null,
+        params.replicate_probe_strategy in ['mean', 'legacy'] ? "replicate probes that Peters et al. (2024) call inferior or that titrate poorly (Zhou et al. 2017), where the CpG has a better replicate" : null,
         params.exclude_probes ? "probes of the list ${params.exclude_probes.tokenize('/').last()}" : null ].findAll { item -> item }
-    def probe_filter = "Probes were annotated with the extended EPIC v2 manifest (Peters et al. 2024) and the InfiniumAnnotation masks (Zhou et al. 2017). The following were removed: ${removed.join('; ')}.${params.replicate_probe_strategy == 'mean' ? ' The other replicate probes were averaged per CpG.' : ''} Association tests use M-values."
+    def probe_filter = "Probes were annotated with the extended EPIC v2 manifest (Peters et al. 2024) and the InfiniumAnnotation masks (Zhou et al. 2017). The following were removed: ${removed.join('; ')}.${params.replicate_probe_strategy in ['mean', 'legacy'] ? ' The other replicate probes were averaged per CpG.' : ''} Association tests use M-values."
     def cells = params.tissue == 'blood' ? "Leukocyte fractions were estimated with EpiDISH robust partial correlations (Teschendorff et al. 2017) using the 12-cell-type reference of Luo et al. (2023)." : ''
+    def reference_free = params.tissue != 'blood' || params.refactor ? "Up to ${params.refactor_components} reference-free components of the cell composition were estimated with the ReFACTor algorithm (Rahmani et al. 2016) from the 500 autosomal CpGs that a low-rank approximation of the data reproduces best, after removing predicted sex and the control-probe principal components." : ''
     def clocks = params.skip_clocks ? '' : "Epigenetic clocks were computed with dnaMethyAge (Wang et al. 2024)${params.clocks.tokenize(',').contains('DunedinPACE') ? ' and DunedinPACE (Belsky et al. 2022)' : ''} on the detection-masked beta values after the probe filter, averaged per CpG; values that failed detection were set to the CpG mean over the other arrays, and clock CpGs that were removed or not measured took the reference means of dnaMethyAge."
     def exploration = "Technical variation was summarised with principal components of the control-probe intensities (Lehne et al. 2015), and the principal components of the most variable CpGs were tested for association with technical and biological variables${params.n_pcs == 'auto' ? ', their number estimated by random matrix theory (isva, Teschendorff et al. 2011)' : ''}."
     def ewas = params.models ? "Each association model was fitted at every CpG with limma (Ritchie et al. 2015) on M-values with eBayes moderation (trend and robust), effect sizes were taken from the same model on beta values, and test statistics were corrected for bias and inflation with bacon (van Iterson et al. 2017). ${params.ewas_correction == 'bacon' ? 'Hits, regions and enrichment are based on the corrected statistics.' : 'Hits, regions and enrichment are based on the uncorrected statistics.'} CpGs were reported at FDR < 0.05 and at P < ${params.p_epigenome_wide} (Mansell et al. 2019); across several models, this threshold was divided by the effective number of independent tests, estimated from the correlation of the model statistics (Galwey 2009).${(params.ewas_outlier_iqr as double) > 0 ? ' M-values further than ' + params.ewas_outlier_iqr + ' interquartile ranges from the quartiles of their CpG were set to missing.' : ''}${params.ewas_cells == 'idol' ? ' The cell fractions of the models were the six IDOL cell types.' : ''}" : ''
@@ -517,10 +566,11 @@ def toolCitationText() {
     def clock_tests = params.skip_clocks && params.skip_dnam_scores && !params.cpg_signatures ? '' : "Clock accelerations (residuals on reported age) and scores were tested against each phenotype${held ? ' in one model per test with these covariates held: ' + held.join(', ') + ' (and age for accelerations); differences between groups are in SD, continuous phenotypes as partial Spearman correlations' : ' without covariates (t-test or Spearman correlation)'}."
     def scores = params.skip_dnam_scores ? '' : "DNA methylation scores for smoking, alcohol and BMI (McCartney et al. 2018) and IL-6 (Stevenson et al. 2021) were computed as weighted sums of the published CpG sets."
     def signatures = params.cpg_signatures ? "CpG signatures from a supplied table were computed per array as the weighted sum of beta values or, for signatures with directions only, as the mean of the standardised beta values times the direction. The mean correlation between the CpGs of a signature was compared with that of 200 random CpG sets with the same mean methylation and directions." : ''
+    def comparison = params.preprocessing == 'parallel' ? "The data were preprocessed with ${params.parallel_methods.tokenize(',').join(', ')} side by side, and each version was analysed in full. An array that failed quality control with one method was left out for all. Cell fractions, clocks and scores were compared as paired differences with limits of agreement (Bland and Altman 1986), and the reliability of a CpG as the intraclass correlation of replicate arrays (Shrout and Fleiss 1979)." : ''
     // One point per step, so that the methods read as a list rather than one long paragraph
     def steps = [
-        'Preprocessing': preprocessing[params.preprocessing] ?: '', 'Sample quality control': sample_qc, 'Probe filtering': probe_filter,
-        'Cell composition': cells, 'Epigenetic clocks': clocks, 'DNA methylation scores': scores, 'CpG signatures': signatures, 'Clocks, scores and phenotypes': clock_tests, 'Exploration': exploration,
+        'Preprocessing': methods.collect { method -> (methods.size() > 1 ? "${method}: " : '') + preprocessing[method] }.join(' '), 'Comparison of the preprocessing methods': comparison, 'Sample quality control': sample_qc, 'Probe filtering': probe_filter,
+        'Cell composition': [ cells, reference_free ].findAll { text -> text }.join(' '), 'Epigenetic clocks': clocks, 'DNA methylation scores': scores, 'CpG signatures': signatures, 'Clocks, scores and phenotypes': clock_tests, 'Exploration': exploration,
         'Association models': ewas, 'Cell-type-specific associations': cell_ewas, 'Regions': dmr, 'Enrichment': enrichment, 'Purified cell types': cell_types,
         'Reporting': "Results were summarised with MultiQC (Ewels et al. 2016) and a Quarto report."
     ].findAll { _name, text -> text }
@@ -539,7 +589,7 @@ def referenceHtml(authors, year, title, journal, doi) {
     return "<li>${shown} (${year}). ${title}. ${source}. <a href=\"https://doi.org/${doi}\">https://doi.org/${doi}</a></li>"
 }
 
-def toolBibliographyText() {
+def toolBibliographyText(methods) {
     def refs = [
         sesame: referenceHtml('Zhou, W., Triche, T. J., Laird, P. W., & Shen, H.', 2018, 'SeSAMe: reducing artifactual detection of DNA methylation by Infinium BeadChips in genomic deletions', 'Nucleic Acids Research, 46(20), e123', '10.1093/nar/gky691'),
         noob: referenceHtml('Triche, T. J., Weisenberger, D. J., Van Den Berg, D., Laird, P. W., & Siegmund, K. D.', 2013, 'Low-level processing of Illumina Infinium DNA Methylation BeadArrays', 'Nucleic Acids Research, 41(7), e90', '10.1093/nar/gkt090'),
@@ -557,6 +607,7 @@ def toolBibliographyText() {
         zhou2017: referenceHtml('Zhou, W., Laird, P. W., & Shen, H.', 2017, 'Comprehensive characterization, annotation and innovative use of Infinium DNA methylation BeadChip probes', 'Nucleic Acids Research, 45(4), e22', '10.1093/nar/gkw967'),
         epidish: referenceHtml('Teschendorff, A. E., Breeze, C. E., Zheng, S. C., & Beck, S.', 2017, 'A comparison of reference-based algorithms for correcting cell-type heterogeneity in Epigenome-Wide Association Studies', 'BMC Bioinformatics, 18, 105', '10.1186/s12859-017-1511-5'),
         luo2023: referenceHtml('Luo, Q., Dwaraka, V. B., Chen, Q., et al.', 2023, 'A meta-analysis of immune-cell fractions at high resolution reveals novel associations with common phenotypes and health outcomes', 'Genome Medicine, 15, 59', '10.1186/s13073-023-01211-5'),
+        refactor: referenceHtml('Rahmani, E., Zaitlen, N., Baran, Y., et al.', 2016, 'Sparse PCA corrects for cell type heterogeneity in epigenome-wide association studies', 'Nature Methods, 13(5), 443-445', '10.1038/nmeth.3809'),
         dnamethyage: referenceHtml('Wang, Y., Grant, O. A., Zhai, X., McDonald-Maier, K. D., & Schalkwyk, L. C.', 2024, 'Insights into ageing rates comparison across tissues from recalibrating cerebellum DNA methylation clock', 'GeroScience, 46, 39-56', '10.1007/s11357-023-00871-w'),
         dunedinpace: referenceHtml('Belsky, D. W., Caspi, A., Corcoran, D. L., et al.', 2022, 'DunedinPACE, a DNA methylation biomarker of the pace of aging', 'eLife, 11, e73420', '10.7554/eLife.73420'),
         lehne2015: referenceHtml('Lehne, B., Drong, A. W., Loh, M., et al.', 2015, 'A coherent approach for analysis of the Illumina HumanMethylation450 BeadChip improves data quality and performance in epigenome-wide association studies', 'Genome Biology, 16, 37', '10.1186/s13059-015-0600-x'),
@@ -571,6 +622,8 @@ def toolBibliographyText() {
         missmethyl: referenceHtml('Maksimovic, J., Oshlack, A., & Phipson, B.', 2021, 'Gene set enrichment analysis for genome-wide DNA methylation data', 'Genome Biology, 22, 173', '10.1186/s13059-021-02388-x'),
         mccartney2018: referenceHtml('McCartney, D. L., Hillary, R. F., Stevenson, A. J., et al.', 2018, 'Epigenetic prediction of complex traits and death', 'Genome Biology, 19, 136', '10.1186/s13059-018-1514-1'),
         stevenson2021: referenceHtml('Stevenson, A. J., Gadd, D. A., Hillary, R. F., et al.', 2021, 'Creating and validating a DNA methylation-based proxy for interleukin-6', 'The Journals of Gerontology: Series A, 76(12), 2284-2292', '10.1093/gerona/glab046'),
+        bland1986: referenceHtml('Bland, J. M., & Altman, D. G.', 1986, 'Statistical methods for assessing agreement between two methods of clinical measurement', 'Lancet, 1(8476), 307-310', '10.1016/S0140-6736(86)90837-8'),
+        shrout1979: referenceHtml('Shrout, P. E., & Fleiss, J. L.', 1979, 'Intraclass correlations: uses in assessing rater reliability', 'Psychological Bulletin, 86(2), 420-428', '10.1037/0033-2909.86.2.420'),
         multiqc: referenceHtml('Ewels, P., Magnusson, M., Lundin, S., & Käller, M.', 2016, 'MultiQC: summarize analysis results for multiple tools and samples in a single report', 'Bioinformatics, 32(19), 3047-3048', '10.1093/bioinformatics/btw354')
     ]
     def detection_refs = params.minfi_detection == 'nonspecific' ? ['heiss2019'] : []
@@ -580,16 +633,17 @@ def toolBibliographyText() {
         minfi: ['minfi', 'minfi_epic'] + minfi_norm_refs[params.minfi_norm] + detection_refs,
         enmix: ['minfi', 'enmix', 'relic', 'rcp'] + detection_refs,
         combined: ['minfi', 'enmix', 'relic', 'rcp', 'sesame']
-    ][params.preprocessing] ?: []
+    ]
+    def comparison_keys = params.preprocessing == 'parallel' ? ['bland1986', 'shrout1979'] : []
     def qc_keys = params.skip_ewastools ? [] : ['ewastools']
-    def cell_keys = params.tissue == 'blood' ? ['epidish', 'luo2023'] : []
+    def cell_keys = (params.tissue == 'blood' ? ['epidish', 'luo2023'] : []) + (params.tissue != 'blood' || params.refactor ? ['refactor'] : [])
     def clock_keys = params.skip_clocks ? [] : ['dnamethyage'] + (params.clocks.tokenize(',').contains('DunedinPACE') ? ['dunedinpace'] : [])
     def exploration_keys = (params.skip_dnam_scores ? [] : ['mccartney2018', 'stevenson2021']) + ['lehne2015'] + (params.n_pcs == 'auto' ? ['rmt'] : [])
     def ewas_keys = params.models ? ['limma', 'bacon', 'mansell2019', 'galwey2009'] + (params.tissue == 'blood' && !params.skip_cell_ewas ? ['celldmc'] : []) + (params.skip_dmr ? [] : ['dmrcate', 'dmrff']) + (params.skip_enrichment ? [] : ['missmethyl']) : []
-    return (keys + qc_keys + ['peters2024', 'zhou2017'] + cell_keys + clock_keys + exploration_keys + ewas_keys + ['multiqc']).unique().collect { key -> refs[key] }.join(' ')
+    return (methods.collectMany { method -> keys[method] } + comparison_keys + qc_keys + ['peters2024', 'zhou2017'] + cell_keys + clock_keys + exploration_keys + ewas_keys + ['multiqc']).unique().collect { key -> refs[key] }.join(' ')
 }
 
-def methodsDescriptionText(mqc_methods_yaml) {
+def methodsDescriptionText(mqc_methods_yaml, methods) {
     // Convert  to a named map so can be used as with familiar NXF ${workflow} variable syntax in the MultiQC YML file
     def meta = [:]
     meta.workflow = workflow.toMap()
@@ -612,8 +666,8 @@ def methodsDescriptionText(mqc_methods_yaml) {
     meta["command_text"] = workflow.commandLine.replaceAll(/ (--?[A-Za-z])/, ' \\\\\n    $1')
 
     // Tool references
-    meta["tool_citations"] = toolCitationText()
-    meta["tool_bibliography"] = toolBibliographyText()
+    meta["tool_citations"] = toolCitationText(methods)
+    meta["tool_bibliography"] = toolBibliographyText(methods)
 
 
     def methods_text = mqc_methods_yaml.text

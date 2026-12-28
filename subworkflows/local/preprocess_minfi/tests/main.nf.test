@@ -1,0 +1,78 @@
+nextflow_workflow {
+
+    name "Test Workflow PREPROCESS_MINFI"
+    script "../main.nf"
+    workflow "PREPROCESS_MINFI"
+
+    tag "subworkflows"
+    tag "subworkflows_local"
+    tag "preprocess_minfi"
+
+    def filterData = new TestData("probes/filter")
+
+    // Only the method combined waits for the SeSAMe result
+
+    test("minfi and enmix without SeSAMe - stub") {
+
+        tag "fast"
+        options "-stub"
+
+        when {
+            workflow {
+                """
+                def arrays = channel.of([ 'S1', '1001_R01C01' ], [ 'S2', '1001_R02C01' ]).map { sample, prefix ->
+                    def idats = [ 'Red', 'Grn' ].collect { colour ->
+                        def idat = file("$outputDir/idat/\${prefix}_\${colour}.idat")
+                        idat.parent.mkdirs()
+                        idat.text = 'placeholder'
+                        idat
+                    }
+                    [ [ id: sample, sentrix_id: '1001' ], idats[0], idats[1] ]
+                }
+                input[0] = arrays
+                input[1] = ['minfi', 'enmix']
+                input[2] = channel.empty()
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.success },
+                { assert workflow.out.se.collect { row -> row[0].id }.sort() == ['enmix', 'minfi'] }
+            )
+        }
+    }
+
+    test("minfi and combined - stub") {
+
+        tag "fast"
+        options "-stub"
+
+        when {
+            workflow {
+                """
+                def arrays = channel.of([ 'S1', '1001_R01C01' ], [ 'S2', '1001_R02C01' ]).map { sample, prefix ->
+                    def idats = [ 'Red', 'Grn' ].collect { colour ->
+                        def idat = file("$outputDir/idat/\${prefix}_\${colour}.idat")
+                        idat.parent.mkdirs()
+                        idat.text = 'placeholder'
+                        idat
+                    }
+                    [ [ id: sample, sentrix_id: '1001' ], idats[0], idats[1] ]
+                }
+                input[0] = arrays
+                input[1] = ['minfi', 'combined']
+                input[2] = channel.value(file("$filterData/test_se", checkIfExists: true))
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.success },
+                { assert workflow.out.se.collect { row -> row[0].id }.sort() == ['combined', 'minfi'] }
+            )
+        }
+    }
+}

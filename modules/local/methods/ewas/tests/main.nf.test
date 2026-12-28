@@ -1,0 +1,108 @@
+nextflow_process {
+
+    name "Test Process METHODS_EWAS"
+    script "../main.nf"
+    process "METHODS_EWAS"
+
+    def testData = new TestData("methods/ewas")
+
+    tag "modules"
+    tag "modules_local"
+    tag "methods"
+    tag "methods/ewas"
+
+    // Simulated statistics (make_fixture.R): 50 CpGs are hits with both methods, 10 with
+    // minfi only and 5 with both but in opposite directions; sesame lacks 100 CpGs
+
+    test("two methods") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'score' ],
+                    [ 'minfi', 'sesame' ],
+                    [
+                        file("$testData/minfi/ewas_score_stats.tsv.gz", checkIfExists: true),
+                        file("$testData/sesame/ewas_score_stats.tsv.gz", checkIfExists: true)
+                    ]
+                ]
+                """
+            }
+        }
+
+        then {
+            def files = process.out.tables[0][1].collectEntries { f -> [ file(f).name.replaceAll(/^methods_ewas_score_|\.tsv(\.gz)?$/, ''), f ] }
+            def rows = { lines ->
+                def cells = lines.collect { line -> line.split('\t', -1) as List }
+                cells.drop(1).collect { values -> [cells[0], values].transpose().collectEntries() }
+            }
+            def methods = rows(path(files.methods).readLines()).collectEntries { row -> [ row.method, row ] }
+            def pair = rows(path(files.pairs).readLines())[0]
+            def hits = rows(path(files.hits).linesGzip)
+            assertAll(
+                { assert process.success },
+                { assert methods.minfi.hits == '65' && methods.sesame.hits == '55' && methods.sesame.cpgs == '1900' },
+                { assert [ pair.cpgs, pair.hits1, pair.hits2, pair.hits_both, pair.hits_both_same_direction ] == ['1900', '65', '55', '55', '50'] },
+                { assert (pair.jaccard as double) == 0.8462 && (pair.hits1_supported_by2 as double) == 0.7692 },
+                { assert (pair.t_correlation as double) > 0.8 },
+                { assert hits.size() == 65 && hits.count { row -> row.methods_hit == '1' } == 10 && hits.count { row -> row.same_direction == 'FALSE' } == 5 },
+                { assert hits.find { row -> row.methods_hit == '1' }.hit_with == 'minfi' },
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+
+    // EWAS_LIMMA writes an empty file for a model that it could not fit
+    test("model without results") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                def fitted = file("$testData/minfi/ewas_score_stats.tsv.gz", checkIfExists: true)
+                def not_fitted = file("$testData/not_fitted/ewas_score_stats.tsv.gz", checkIfExists: true)
+                input[0] = channel.of(
+                    [ [ id: 'none' ], [ 'minfi', 'sesame' ], [ not_fitted, not_fitted ] ],
+                    [ [ id: 'one' ], [ 'minfi', 'sesame' ], [ fitted, not_fitted ] ]
+                )
+                """
+            }
+        }
+
+        then {
+            def lines = { id, name -> path(process.out.tables.find { out -> out[0].id == id }[1].find { f -> f.toString().endsWith(name) }).readLines() }
+            assertAll(
+                { assert process.success },
+                { assert process.out.multiqc == [] },
+                { assert lines('none', '_methods.tsv').size() == 1 && lines('none', '_pairs.tsv').size() == 1 },
+                { assert lines('one', '_methods.tsv').size() == 2 && lines('one', '_pairs.tsv').size() == 1 }
+            )
+        }
+    }
+
+    test("two methods - stub") {
+
+        tag "fast"
+
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = [ [ id: 'score' ], [ 'minfi', 'sesame' ], [] ]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+}

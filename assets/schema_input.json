@@ -77,6 +77,12 @@
                 "errorMessage": "Replicate group may not contain spaces",
                 "meta": ["replicate_group"]
             },
+            "genotype_id": {
+                "type": ["string", "integer"],
+                "pattern": "^\\S+$",
+                "errorMessage": "Genotype ID may not contain spaces",
+                "meta": ["genotype_id"]
+            },
             "exclude": {
                 "type": "boolean",
                 "errorMessage": "Exclude must be 'true' or 'false'",

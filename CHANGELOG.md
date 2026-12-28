@@ -3,10 +3,12 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## v1.1.2 - [2026-12-27]
+## v1.1.2 - [2026-12-28]
 
 ### `Added`
 
+- `--preprocessing parallel`: `minfi`, `sesame`, `enmix` and `combined` side by side (`--parallel_methods` selects two or more). Every method gets a folder with the full analysis and its reports. `comparison/` holds the agreement of the methods: beta values per array and per CpG, CpGs kept, replicate arrays (root mean square difference, intraclass correlation), sample QC, cell fractions, clocks, scores and the association models, with a report of its own. An array that fails sample QC with one method is left out for all, so every method analyses the same arrays.
+- `--genotypes`: the SNP probes of every array compared with the genotypes of the individuals in a VCF file, to find swapped samples (`qc/ewastools/ewastools_genotype_concordance.tsv`, MultiQC). The samplesheet column `genotype_id` names the individual of an array. An array that does not match its individual gets the QC status `FLAG`, with the individual it matches instead. `--snp_annotation_source` is the annotation of the SNP probes.
 - Associations in men and in women, and a test of the difference between them, for the clocks, scores and cell fractions against the phenotypes: `biomarkers/biomarkers_sex.tsv`, with report heatmaps. `biomarkers/biomarkers_sex_groups.tsv` holds the quantiles by sex and phenotype group for the box plots of the largest differences.
 - `--phenotype_types`: phenotypes tested as outcomes with a model that fits them: `count` (negative binomial), `ordinal` (proportional odds), `conditional` (above zero, and the amount above zero), `survival` (Cox, with survival curves) and `binary` (logistic). Tables `biomarkers/biomarkers_outcomes.tsv` and `biomarkers_survival.tsv`.
 - `--mediation` and `--mediation_sims`: causal mediation models named by the user, in all arrays or by sex, with bootstrap intervals (Tingley et al. 2014). Table `biomarkers/biomarkers_mediation.tsv`.
@@ -16,7 +18,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--minfi_detection` (`nonspecific` or `negative`): the background of the detection p-values of the `minfi` and `enmix` routes.
 - `--ewas_correction` (`bacon` or `none`): the statistics that define the hits of the association models.
 - `--replicate_handling` (`one_per_donor` or `all`): how the arrays of one `replicate_group` enter the analysis.
+- `--replicate_probe_strategy legacy`: a CpG with replicate probes is the mean of those that are the same probe as on EPIC v1, when it has one, for clocks and references made with EPIC v1. The probe annotation has the new column `epicv1_probe`.
+- Reference-free components of the cell composition with the ReFACTor algorithm (Rahmani et al. 2016), for `--tissue other` and with `--refactor` for blood: `cell_composition/refactor_components.tsv`, the model token `@refactor`, `--refactor_components` (default 6) and a table of what the components follow. Before, models of tissues without a reference had no covariate for the cell composition.
+- `--snp_associations`: the genotypes of the SNP probes against the clocks and scores, with sex, age and ancestry components held (`biomarkers/biomarkers_genotypes.tsv`, exploratory, with the smallest effect that the tests can detect).
+- Documentation pages with every parameter (`docs/parameters.md`) and the software versions of every module, written from the code by a commit hook, and pages on licences and releases. The usage guide shows how to make a samplesheet from a folder of IDAT files or an Illumina sample sheet.
+- CpGs whose betas look like the genotypes of a SNP that no mask holds, found with the rule of MethylToSNP (LaBarre et al. 2019) from 50 arrays on: `probe_filter/<method>_filtered_snp_like.tsv`, the attrition row `report_only_snp_like`, the column `snp_like` of the association results and a report section. `--remove_snp_like` removes them.
+- A documentation page with benchmarks on 72 public arrays: known age CpGs, clocks, cell fractions, the preprocessing methods, replicate strategies and probe filters side by side, and the effects that a study can detect.
+- A documentation page with the design decisions and the publications behind them, `dev/compare_runs.py` to compare the tables of two runs, tests of every subworkflow, and a commit hook that checks the workflow diagram against the modules.
+- A warning at the start of a run names the options that have no effect in it, such as `--minfi_norm` with `--preprocessing sesame`, or `--cpg_sets` without `--models`.
 - The enrichment summary and the report record the KEGG release or last update, the date it was retrieved and the number of pathways.
+- Arrays with IDAT files that are damaged, incomplete or from two different arrays get the QC status `FAIL` with the reason, and the run goes on with the others. Before, one such file stopped the run.
 - The report says when a model holds the DNA methylation smoking score (`@smoking`), and how many CpGs of the score are hits.
 - The hits of every association model are compared with the CpGs of the clocks and scores (`EWAS_LOOKUP`), and optionally with CpG sets (`--cpg_sets`), an external association study (`--external_ewas`, `--external_ewas_p`) and gene expression pairs (`--eqtm`, `--eqtm_p`).
 - Model keys `sensitivity` (fits without cell fractions or with twelve cell types), `stratify_by` (one fit per stratum and a meta-analysis) and `dose` (the hits against a measure outside the reference group).
@@ -37,6 +48,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The trend test of the quartile groups of acceleration holds the covariates of `--clock_covariates`.
 - Without reported ages, the clocks that estimate age, telomere length or cell divisions are left out of the phenotype, cell and batch tests: their raw values follow age. DunedinPACE and the DNA methylation scores are kept.
 - The test data are on the branch `test-datasets` instead of the pipeline branches. The `test` and `test_full` profiles and the module tests read them from there (`--pipelines_testdata_base_path`).
+- SNP probes that do not genotype are left out of the relatedness, the genotype agreement and the comparison with `--genotypes`: more heterozygotes among the donors than Hardy-Weinberg allows (P < 1e-6, the limit of MethylGenotyper), or more than 90% of ten or more donors. `ewastools_snp_summary.tsv` counts them (`snps_left_out`).
+
+### `Fixed`
+
+- Tasks no longer use more cores than they are given: matrix algebra (OpenBLAS) and data.table started one thread per core of the machine in every task.
+- `--preprocessing enmix` and `combined` could stop with `creation of server socket failed` when two chunks of arrays reached ENmix at the same moment: every worker process now has a port of its own.
+- Genetic ancestry components with `--preprocessing sesame` and `combined`: a run with ten or more arrays stopped with `No CpG probe with a common SNP passed the call-rate filter`, because the quality mask of SeSAMe removes exactly these CpGs. Their values from before the mask are now used where the probe was detected.
+- A run no longer stops when the filtered data have too few CpGs of `centDHSbloodDMC`, a cell reference that is only for comparison: it is left out, as IDOL already was. This could stop `--preprocessing parallel` and `sesame` on EPIC v2 data with the default filters. `cent12CT`, the reference behind the lineages, still has to reach `--min_reference_coverage`.
 
 ## v1.1.1 - [2026-11-26]
 

@@ -22,14 +22,13 @@ nextflow_process {
         when {
             process {
                 """
-                input[0] = file("$projectDir/assets/report/methylarray_report.qmd", checkIfExists: true)
-                input[1] = files("$testData/fixtures/*")
+                input[0] = [ [ id: 'methylarray_report' ], file("$projectDir/assets/report/methylarray_report.qmd", checkIfExists: true), files("$testData/fixtures/*") ]
                 """
             }
         }
 
         then {
-            def html = path(process.out.report[0]).text
+            def html = path(process.out.report[0][1]).text
             assertAll(
                 { assert process.success },
                 // the parts, each written once
@@ -67,7 +66,7 @@ nextflow_process {
                 { assert html.contains('overflow-x: auto') && html.contains('id="TOC"') },
                 { assert !html.contains('Error in') && !html.contains('report_figures/') },
                 // every numbered figure of the report is saved as PNG and PDF
-                { assert path(process.out.figures[0]).list().size() == 2 * (html =~ /Figure ([0-9]+)\./).collect { match -> match[1] }.unique().size() },
+                { assert path(process.out.figures[0][1]).list().size() == 2 * (html =~ /Figure ([0-9]+)\./).collect { match -> match[1] }.unique().size() },
                 { assert snapshot(process.out.versions).match() }
             )
         }
@@ -99,19 +98,54 @@ nextflow_process {
                     table.text = lines.collect { line -> line.replace(',', '\\t') }.join('\\n') + '\\n'
                     table
                 }
-                input[0] = file("$projectDir/assets/report/methylarray_report.qmd", checkIfExists: true)
-                input[1] = files("$testData/fixtures/*").findAll { f -> !(f.name in tables) } + made
+                input[0] = [ [ id: 'methylarray_report' ], file("$projectDir/assets/report/methylarray_report.qmd", checkIfExists: true), files("$testData/fixtures/*").findAll { f -> !(f.name in tables) } + made ]
                 """
             }
         }
 
         then {
-            def html = path(process.out.report[0]).text
+            def html = path(process.out.report[0][1]).text
             assertAll(
                 { assert process.success },
                 // four rows of clocks and at most 24 traits per figure
                 { assert html.contains('Characteristics by quartile group of acceleration (part 1 of 3)') && html.contains('(part 3 of 3)') },
                 { assert !html.contains('Error in') }
+            )
+        }
+    }
+
+    // Tables of the tests of methods/concordance and methods/ewas: three methods, one model
+    test("comparison of the preprocessing methods") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'methods_comparison' ],
+                    file("$projectDir/assets/report/methods_comparison.qmd", checkIfExists: true),
+                    files("$testData/comparison/*") + files("$testData/fixtures/{params.json,methods_description_mqc.yaml,*software_mqc_versions.yml}")
+                ]
+                """
+            }
+        }
+
+        then {
+            def html = path(process.out.report[0][1]).text
+            assertAll(
+                { assert process.success },
+                { assert path(process.out.report[0][1]).fileName.toString() == 'methods_comparison.html' },
+                { assert ['Summary', 'Beta values', 'Probes', 'Replicates', 'Sample QC', 'Cell fractions, clocks and scores', 'Association models', 'Methods'].every { part ->
+                    (html =~ /<h1[^>]*>\s*<span class="header-section-number">\d+<\/span> \Q${part}\E<\/h1>/).size() == 1 } },
+                { assert html.contains('7 arrays and 850 CpGs are in the data of every method') && html.contains('850 of the 1,000 CpGs that any method keeps are kept by all (85.0%)') },
+                { assert html.contains('is smallest with minfi') && html.contains('and largest with sesame') || html.contains('is smallest with enmix') && html.contains('and largest with sesame') },
+                { assert (html =~ /Cell fractions: lowest correlation between two methods [0-9.]+ \(lineage_/).find() && (html =~ /Clocks: lowest correlation between two methods [0-9.]+ \(Clock[AB],/).find() },
+                { assert html.contains('Arrays with another status or predicted sex with another method') },
+                { assert ['Model score', 'minfi 65, sesame 55', 'hits by the methods that find them', 'effects of the hits with minfi'].every { text -> html.contains(text) } },
+                { assert ['Cell fractions', 'Clocks', 'Age acceleration'].every { kind -> html.contains("${kind}: correlation between the methods") } },
+                { assert !html.contains('Error in') && !html.contains('src="figures/') },
+                { assert path(process.out.figures[0][1]).list().size() == 2 * (html =~ /Figure ([0-9]+)\./).collect { match -> match[1] }.unique().size() }
             )
         }
     }
@@ -124,8 +158,7 @@ nextflow_process {
         when {
             process {
                 """
-                input[0] = file("$projectDir/assets/report/methylarray_report.qmd", checkIfExists: true)
-                input[1] = []
+                input[0] = [ [ id: 'methylarray_report' ], file("$projectDir/assets/report/methylarray_report.qmd", checkIfExists: true), [] ]
                 """
             }
         }

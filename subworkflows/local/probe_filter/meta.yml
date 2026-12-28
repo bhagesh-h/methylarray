@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/subworkflows/yaml-schema.json
+name: "probe_filter"
+description: "Probe filters, with the number of probes removed by each step"
+keywords:
+  - dna methylation
+  - probe filter
+  - annotation
+  - quality control
+components:
+  - probes/filter
+input:
+  - ch_se:
+      type: channel
+      description: "[ meta, SummarizedExperiment directory ] of the preprocessing route"
+  - ch_retained:
+      type: channel
+      description: "[ meta, list of the arrays that passed sample QC ]"
+  - ch_annotation:
+      type: channel
+      description: "probe annotation table"
+  - exclude_probes:
+      type: string
+      description: "list of probes or CpGs to remove (URL or path), or null"
+output:
+  - se:
+      type: channel
+      description: "[ meta, filtered SummarizedExperiment, collapsed to CpGs ]"
+  - se_uncollapsed:
+      type: channel
+      description: "[ meta, filtered SummarizedExperiment, one row per probe ]"
+  - attrition:
+      type: channel
+      description: "[ meta, probe attrition table ]"
+  - exclusions:
+      type: channel
+      description: "[ meta, removed probes with their reasons ]"
+  - snp_like:
+      type: channel
+      description: "[ meta, CpGs with betas like the genotypes of a SNP ]"
+  - snp_like_histogram:
+      type: channel
+      description: "[ meta, arrays per beta bin for six of them ]"
+  - multiqc:
+      type: channel
+      description: "[ meta, MultiQC custom content ]"
+authors:
+  - "@bhagesh-h"
+maintainers:
+  - "@bhagesh-h"
