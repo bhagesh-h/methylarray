@@ -163,7 +163,8 @@ if (length(categorical) > 0) {
     }
 }
 param <- if (cores > 1) MulticoreParam(workers = cores, RNGseed = 1) else SerialParam()
-varpart <- bplapply(seq_len(nrow(mvalue)), function(i) calcVarPart(fit_cpg(mvalue[i, ]))[c(used, "Residuals")], BPPARAM = param)
+shares <- c(sort(categorical), continuous, "Residuals")
+varpart <- bplapply(seq_len(nrow(mvalue)), function(i) calcVarPart(fit_cpg(mvalue[i, ]))[shares], BPPARAM = param)
 varpart <- as.data.frame(do.call(rbind, varpart))
 table <- data.table(cpg_id = rownames(mvalue), round(100 * varpart, 3))
 setnames(table, "Residuals", "residual", skip_absent = TRUE)
