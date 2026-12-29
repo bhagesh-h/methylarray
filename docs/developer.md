@@ -279,6 +279,8 @@ git worktree add /absolute/path/to/test-datasets test-datasets
 NFT_TESTDATA=/absolute/path/to/test-datasets dev/nfdev test modules/local/tool/subtool/tests/main.nf.test --profile +docker
 ```
 
+In CI, one job downloads the GEO IDATs and the two large reference files (the ewastools source and the EPIC v2 probe manifest) and passes them to the test jobs. The addresses of the two reference files come from `nextflow.config`, so a new version needs no change in the workflow. The test jobs download the smaller reference files themselves.
+
 Push the data before the pull request that needs them, because CI reads the branch. Released versions read it too: add new files, or a new version under a new name, and do not change or delete a file that a test reads. Only public or simulated data belong there.
 
 ### Writing a module test
