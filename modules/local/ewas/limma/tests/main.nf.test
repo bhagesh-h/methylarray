@@ -339,6 +339,57 @@ nextflow_process {
         }
     }
 
+    test("CpGs with too few values, in all arrays or in one stratum") {
+
+        tag "fast"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'options' ],
+                    file("$testData/model_options.json", checkIfExists: true),
+                    file("$testData/test_se_sparse", checkIfExists: true),
+                    file("$testData/samples.tsv", checkIfExists: true),
+                    file("$testData/sample_qc.tsv", checkIfExists: true),
+                    file("$testData/phenotypes_dose.tsv", checkIfExists: true),
+                    file("$testData/cell_fractions_12.tsv", checkIfExists: true),
+                    [],
+                    [],
+                    []
+                ]
+                """
+            }
+        }
+
+        then {
+            def table = { lines -> def t = lines.collect { line -> line.split('\t', -1) as List }
+                t.drop(1).collect { values -> [t[0], values].transpose().collectEntries() } }
+            def cpgs = { range -> range.collect { i -> String.format('cg%08d', i) } as Set }
+            def summary = new groovy.json.JsonSlurper().parse(path(process.out.summary[0][1]).toFile())
+            def stats = table(path(process.out.stats[0][1]).linesGzip)
+            def meta = table(path(process.out.meta_analysis[0][1]).linesGzip)
+            def female = table(path(process.out.strata_stats[0][1].find { f -> f.endsWith('_female.tsv.gz') }).linesGzip)
+            def male = table(path(process.out.strata_stats[0][1].find { f -> f.endsWith('_male.tsv.gz') }).linesGzip)
+            def oneStratum = cpgs(1941..1960)
+            assertAll(
+                { assert process.success },
+                // CpGs 1901-1940 have values in at most 7 arrays: left out and counted
+                { assert summary.sparse_cpgs == 40 && summary.contrasts['yes-no'].n_cpgs == 1960 },
+                { assert stats.size() == 1960 && !stats.any { row -> row.cpg_id in cpgs(1901..1940) } },
+                { assert stats.every { row -> row.p_value != '' && (row.n as int) >= 18 } },
+                // the planted CpGs are still found
+                { assert stats.take(20).count { row -> row.cpg_id in cpgs(21..40) } >= 18 },
+                // CpGs 1941-1960 have values in 3 female arrays: tested in all arrays and in the male arrays only
+                { assert stats.count { row -> row.cpg_id in oneStratum } == 20 },
+                { assert female.findAll { row -> row.p_value == '' }.collect { row -> row.cpg_id } as Set == oneStratum },
+                { assert male.every { row -> row.p_value != '' } },
+                { assert meta.findAll { row -> row.cpg_id in oneStratum }.every { row -> row.strata == '1' && row.direction.startsWith('?') && row.p_value == '' } },
+                { assert meta.count { row -> row.p_value != '' } == 1940 }
+            )
+        }
+    }
+
     test("fewer complete cases than min_n") {
 
         tag "fast"

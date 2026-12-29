@@ -345,6 +345,19 @@ if (outlier_iqr > 0) {
     beta[outliers] <- NA
     rm(quartiles, fence, outliers)
 }
+# CpGs with too few values for the model are left out: a filter without the detection
+# step keeps probes that failed in most arrays, and eBayes stops on them. A CpG needs ten
+# residual degrees of freedom, or half of those of the model in a small study.
+values_needed <- function(design) ncol(design) + max(1, min(10, floor((nrow(design) - ncol(design)) / 2)))
+sparse <- rowSums(!is.na(mvalue)) < values_needed(design)
+report[["sparse_cpgs"]] <- sum(sparse)
+if (all(sparse)) stop("Model '", model[["name"]], "': no CpG has values in the ", values_needed(design), " arrays that the model needs")
+if (any(sparse)) {
+    message(sum(sparse), " CpGs with values in fewer than ", values_needed(design), " arrays are left out of the model")
+    se <- se[!sparse, ]
+    mvalue <- mvalue[!sparse, , drop = FALSE]
+    beta <- beta[!sparse, , drop = FALSE]
+}
 correlation <- NULL
 if (!is.null(block)) {
     # The consensus correlation is one trimmed mean over CpGs, so a fixed random
@@ -548,8 +561,12 @@ refit <- function(rows, covariate_columns) {
     part_design <- model.matrix(as.formula(paste("~", paste0("`", c(trait, covariate_columns), "`", collapse = " + "))), data = part)
     if (qr(part_design)[["rank"]] < ncol(part_design)) return(list(note = "not tested: confounded covariates"))
     if (nrow(part) - ncol(part_design) < 10) return(list(note = sprintf("not tested: %d arrays for %d design columns", nrow(part), ncol(part_design))))
-    fit <- function(values) contrasts.fit(lmFit(values[, rows, drop = FALSE], part_design, block = if (is.null(block)) NULL else part[[block]], correlation = correlation),
+    # CpGs with too few values among these arrays get no result
+    enough <- rowSums(!is.na(mvalue[, rows, drop = FALSE])) >= values_needed(part_design)
+    if (!any(enough)) return(list(note = "not tested: too few values per CpG"))
+    fit <- function(values) contrasts.fit(lmFit(values[enough, rows, drop = FALSE], part_design, block = if (is.null(block)) NULL else part[[block]], correlation = correlation),
                                           contrasts_of(part_design))
+    every_cpg <- function(x) replace(rep(NA_real_, length(enough)), enough, x)
     m <- eBayes(fit(mvalue), trend = TRUE, robust = TRUE)
     b <- fit(beta)
     contrasts <- lapply(seq_len(ncol(m[["coefficients"]])), function(k) {
@@ -566,7 +583,7 @@ refit <- function(rows, covariate_columns) {
             z <- effect / se
         }
         p <- 2 * pnorm(-abs(z))
-        list(t = t_stat, z = z, effect = effect, se = se, delta_beta = b[["coefficients"]][, k], p = p, fdr = p.adjust(p, "BH"), lambda = lambda)
+        c(lapply(list(t = t_stat, z = z, effect = effect, se = se, delta_beta = b[["coefficients"]][, k], p = p, fdr = p.adjust(p, "BH")), every_cpg), lambda = lambda)
     })
     names(contrasts) <- colnames(m[["coefficients"]])
     list(note = "tested", n = nrow(part), covariates = covariate_columns, contrasts = contrasts)
@@ -655,6 +672,7 @@ if (!is.null(model[["stratify_by"]])) {
         effect[weight == 0] <- 0
         k <- rowSums(weight > 0)
         total <- rowSums(weight)
+        total[k == 0] <- NA
         combined <- rowSums(weight * effect) / total
         combined_se <- 1 / sqrt(total)
         q <- rowSums(weight * (effect - combined)^2)
