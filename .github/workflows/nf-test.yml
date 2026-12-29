@@ -121,6 +121,54 @@ jobs:
           path: ${{ runner.temp }}/geo-idats
           retention-days: 1
 
+      # The ewastools source (65 MB) and the EPIC v2 probe manifest (310 MB) are
+      # fetched once in the same way, from the addresses in nextflow.config
+      - name: List the reference files of the tests
+        id: references
+        if: ${{ steps.set-shards.outputs.total_shards != '0' }}
+        run: |
+          for name in ewastools_source probe_manifest_source; do
+            url="$(sed -nE "s#^ *${name} *= *'(https://[^']+)'.*#\1#p" nextflow.config)"
+            if [ -z "$url" ]; then echo "::error::No address for ${name} in nextflow.config" >&2; exit 1; fi
+            echo "$url"
+          done > reference-urls.txt
+          cat reference-urls.txt
+          echo "key=references-$(sha256sum reference-urls.txt | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the reference files
+        if: ${{ steps.set-shards.outputs.total_shards != '0' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/references
+          key: ${{ steps.references.outputs.key }}
+
+      # A download below 500 kB/s for a minute starts again; the last try may be slow
+      - name: Download the reference files
+        if: ${{ steps.set-shards.outputs.total_shards != '0' }}
+        run: |
+          mkdir -p "${RUNNER_TEMP}/references"
+          while read -r url; do
+            dest="${RUNNER_TEMP}/references/$(basename "$url")"
+            if [ -s "$dest" ]; then continue; fi
+            for limit in "--speed-limit 500000 --speed-time 60" "--speed-limit 500000 --speed-time 60" "--max-time 1200"; do
+              # shellcheck disable=SC2086 # two options in one string
+              if curl -fsSL --connect-timeout 30 $limit -o "${dest}.part" "$url"; then mv "${dest}.part" "$dest"; break; fi
+              echo "::warning::Download failed or too slow: ${url}"
+              sleep 10
+            done
+            if [ ! -s "$dest" ]; then echo "::error::Could not download ${url}"; exit 1; fi
+          done < reference-urls.txt
+          ls -l "${RUNNER_TEMP}/references"
+
+      - name: Share the reference files with the test jobs
+        if: ${{ steps.set-shards.outputs.total_shards != '0' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: references
+          path: ${{ runner.temp }}/references
+          retention-days: 1
+          compression-level: 0 # compressed files
+
   nf-test:
     name: "${{ matrix.profile }} | ${{ matrix.NXF_VER }} | ${{ matrix.shard }}/${{ needs.nf-test-changes.outputs.total_shards }}"
     needs: [nf-test-changes]
@@ -180,6 +228,19 @@ jobs:
             | xargs sed -i "s#https://ftp.ncbi.nlm.nih.gov/geo/samples/#${RUNNER_TEMP}/geo-idats/#g"
           git status --short
           echo "NFT_TESTDATA=${GITHUB_WORKSPACE}/test-datasets" >> "$GITHUB_ENV"
+
+      - name: Get the reference files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: references
+          path: ${{ runner.temp }}/references
+
+      - name: Use the local reference files
+        run: |
+          for file in "${RUNNER_TEMP}"/references/*; do
+            sed -i -E "s#'https://[^']+/$(basename "$file")'#'${file}'#" nextflow.config
+            grep -F "'${file}'" nextflow.config
+          done
 
       - name: Run nf-test
         id: run_nf_test
