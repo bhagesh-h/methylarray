@@ -6,7 +6,7 @@ This file is the single reference list for the pipeline. The README, the documen
 
 - methylarray
 
-  > Cite the archived release you ran: [10.5281/zenodo.24399752](https://doi.org/10.5281/zenodo.24399752) resolves to the latest version, and Zenodo lists the DOI of every version.
+  > Hunakunti B. methylarray, version 1.1.3. Zenodo. 2026. [10.5281/zenodo.25725059](https://doi.org/10.5281/zenodo.25725059)
 
 ## Frameworks
 
