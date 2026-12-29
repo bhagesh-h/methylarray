@@ -3,6 +3,13 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.1.4 - [unreleased]
+
+### `Fixed`
+
+- `EWAS_LIMMA` stopped with "prior.weights contain NA values" when some CpGs have values in only a few arrays, for example with `--probe_filters none` or another filter without the detection step. These CpGs are now left out of the model, and `ewas_<model>_summary.json` counts them (`sparse_cpgs`).
+- `stratify_by` gave an estimate for CpGs with values in only a few arrays of a group. These CpGs now have no estimate in that group, and the meta-analysis does not use it.
+
 ## v1.1.3 - [2026-12-28]
 
 ### `Added`
