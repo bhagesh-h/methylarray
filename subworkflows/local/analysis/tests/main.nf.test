@@ -1,0 +1,96 @@
+nextflow_workflow {
+
+    name "Test Workflow ANALYSIS"
+    script "./analysis_report.nf"
+    workflow "ANALYSIS_REPORT"
+    config "./nextflow.config"
+
+    tag "subworkflows"
+    tag "subworkflows_local"
+    tag "analysis"
+
+    def testData = new TestData("analysis/report")
+
+    // 9,000 probes of 72 public blood arrays (make_fixture.R): published age CpGs, the reference
+    // CpGs of the blood cells, neighbouring probes for regions, and 40 probes that failed in most
+    // arrays. Not tagged "fast": pull requests into main run it, those into dev do not
+
+    test("age in blood, from the sample QC to the report") {
+
+        when {
+            params {
+                outdir                  = "$outputDir"
+                probe_filters           = 'none'
+                skip_clocks             = true
+                skip_dnam_scores        = true
+                skip_ancestry           = true
+                skip_idol               = true
+                skip_variance_partition = true
+                skip_kycg               = true
+                gene_set_gmts           = "$testData/sets.entrez.gmt"
+            }
+            workflow {
+                """
+                def samples = file("$testData/samples.tsv", checkIfExists: true).readLines().collect { line -> line.split('\\t', -1) as List }
+                def metas = samples.drop(1).collect { values ->
+                    [ samples[0], values ].transpose().collectEntries { name, value -> [ name, value ?: null ] } + [ exclude: false ]
+                }
+                // the steps after the preprocessing read no IDAT file
+                input[0] = channel.of([ [ id: 'minfi' ], file("$testData/test_se", checkIfExists: true) ])
+                input[1] = channel.value(file("$testData/minfi_qc.tsv", checkIfExists: true))
+                input[2] = channel.fromList(metas.collect { meta -> [ meta, file("$testData/samples.tsv"), file("$testData/samples.tsv") ] })
+                input[3] = channel.of([
+                    name: 'age', trait: 'reported_age', trait_type: 'continuous', transform: 'none', covariates: [ '@cells', 'batch' ], min_n: 50,
+                    skip_dmr: false, skip_enrichment: false, stratify_by: 'predicted_sex', sensitivity: [ 'no_cells', 'cells12' ]
+                ])
+                input[4] = channel.value(file("$testData/ewastools_qc.tsv", checkIfExists: true))
+                input[5] = channel.value(file("$testData/ewastools_snp_conflicts.tsv", checkIfExists: true))
+                input[6] = channel.value(file("$testData/ewastools_controls.tsv.gz", checkIfExists: true))
+                input[7] = channel.value(file("$testData/annotation.tsv.gz", checkIfExists: true))
+                """
+            }
+        }
+
+        then {
+            assert workflow.success
+            def table = { name ->
+                def file = path("$outputDir/$name")
+                def lines = (name.endsWith('.gz') ? file.linesGzip : file.readLines()).collect { line -> line.split('\t', -1) as List }
+                lines.drop(1).collect { values -> [ lines[0], values ].transpose().collectEntries() }
+            }
+            def json = { name -> new groovy.json.JsonSlurper().parse(new File("$outputDir/$name")) }
+            def summary = json('ewas/age/ewas_age_summary.json')
+            def stats = table('ewas/age/ewas_age_stats.tsv.gz')
+            def hits = stats.findAll { row -> (row.fdr_bacon as double) < 0.05 }.collect { row -> row.cpg_id }
+            def published = [ 'cg16867657', 'cg21572722', 'cg24724428', 'cg06639320', 'cg22454769', 'cg14361627', 'cg04875128', 'cg07553761', 'cg19283806', 'cg16419235' ]
+            def strata = [ female: table('ewas/age/strata/ewas_age_female.tsv.gz'), male: table('ewas/age/strata/ewas_age_male.tsv.gz') ]
+            def meta = table('ewas/age/ewas_age_meta.tsv.gz')
+            def sets = table('enrichment/age/enrichment_age.tsv').findAll { row -> row.collection == 'sets' }
+            def html = path(workflow.out.report[0][1]).text
+            assertAll(
+                // CpGs that failed in most arrays are left out, all others have a P-value
+                { assert summary.n == 69 && summary.sparse_cpgs >= 40 },
+                { assert stats.size() == summary.contrasts.reported_age.n_cpgs && stats.every { row -> row.p_value && row.p_bacon && (row.n as int) >= 20 } },
+                // age: ELOVL2 first, and most of the published CpGs
+                { assert summary.contrasts.reported_age.top_cpg == 'cg16867657' },
+                { assert published.intersect(hits).size() >= 7 },
+                { assert hits.size() < 50 },
+                // one fit per sex: no estimate from too few arrays, and the meta-analysis needs both
+                { assert strata.female.findAll { row -> row.effect }.every { row -> (row.n as int) >= 20 } && strata.female.any { row -> !row.effect } },
+                { assert strata.male.findAll { row -> row.effect }.every { row -> (row.n as int) >= 18 } && strata.male.any { row -> !row.effect } },
+                { assert meta[0].cpg_id == 'cg16867657' && meta[0].strata == '2' && meta.findAll { row -> row.strata != '2' }.every { row -> !row.p_value } },
+                { assert table('ewas/age/ewas_age_sensitivity.tsv').collect { row -> [ row.variant, row.note ] } == [ [ 'no_cells', 'tested' ], [ 'cells12', 'tested' ] ] },
+                // regions in ELOVL2 and FHL2, found by both methods
+                { assert json('dmr/age/dmr_age_summary.json').status == 'run' },
+                { assert table('dmr/age/dmr_age_consensus.tsv').collect { row -> row.genes }.join(';').tokenize(';').containsAll([ 'ELOVL2', 'FHL2' ]) },
+                // the genes of the age CpGs are enriched, random genes are not
+                { assert json('enrichment/age/enrichment_age_summary.json').status == 'run' },
+                { assert sets.collect { row -> [ row.set, (row.fdr as double) < 0.05 ] } == [ [ 'AGE_BLOOD', true ], [ 'CONTROL', false ] ] },
+                // the report shows them
+                { assert [ 'Model age', 'Differentially methylated regions', 'Gene set enrichment', 'Strata', 'cg16867657', 'AGE_BLOOD', 'Limitations' ].every { text -> html.contains(text) } },
+                { assert !html.contains('Error in') && !html.contains('report_figures/') },
+                { assert path(workflow.out.figures[0][1]).list().size() > 20 }
+            )
+        }
+    }
+}
