@@ -264,6 +264,8 @@ There are three levels of tests. Each `main.nf.test` has a snapshot file next to
 | Subworkflow | `subworkflows/local/<name>/tests/`      | Input validation, and the wiring of every step with its optional inputs, mostly as stub runs                   |
 | Pipeline    | `tests/*.nf.test`                       | The whole pipeline with `-profile test`; only `tests/default.nf.test` uses real data, the others are stub runs |
 
+The test in `subworkflows/local/analysis/tests/` runs the steps after the preprocessing together, from the sample QC to the report, with a real age model on 9,000 probes of 72 public arrays. It is not tagged `fast`, so run it yourself when you change one of these steps; in CI it runs on pull requests into `main`.
+
 ### Test data
 
 Test data are not on the pipeline branches. They are on the branch [`test-datasets`](https://github.com/bhagesh-h/methylarray/tree/test-datasets) of the same repository:
@@ -344,7 +346,7 @@ Guidelines:
 - Assert the biology, not only the snapshot: predicted sex of the two test arrays (one female, one male), sample order, expected flags. A snapshot alone also passes when a wrong result is stable.
 - Snapshot only files with stable content. Binary or time-stamped files (HDF5, RDS, HTML) go into `tests/.nftignore` for pipeline tests, or are checked by name for module tests.
 - Tag every test that needs no download (stub tests, tests on small fixtures, input validation) with `tag "fast"` inside its `test()` block. Pull requests into `dev` run only these tests in CI; pull requests into `main`, releases and manual runs (Actions, "Run nf-test", Run workflow) run every test with the minimum and the latest Nextflow. CI runs Docker only, with at most 30 minutes per job, and the pipeline download test (`download_pipeline.yml`) runs only when started by hand. Run the real-data tests locally on Docker, Apptainer and conda before pushing, since CI does not cover the other engines.
-- Keep real-data tests to two arrays. New pipeline-level tests are stub runs (`options "-stub"`), so CI stays short.
+- Keep tests that read IDAT files to two arrays; for more arrays, use a small part of already preprocessed data. New pipeline-level tests are stub runs (`options "-stub"`), so CI stays short.
 - Module-specific configuration (for example `ext.args`) goes into `tests/nextflow.config` next to the test, loaded with `config "./nextflow.config"`.
 
 ### Running tests
@@ -402,7 +404,7 @@ dev/nfdev lint
 - Commit with a sign-off (`git commit -s`), one topic per commit, with a message that says what changed and why. Never commit IDAT files, spreadsheets, study data or pipeline output.
 - Push the branch and open one pull request into `dev`. CI then runs:
   - `nf-core` lint and prek (`linting.yml`);
-  - nf-test (`nf-test.yml`) for the tests affected by the change, in up to 10 shards. A changed script template counts as a change of its module (`.github/actions/changed_files.sh`). Changes to `nextflow.config`, `nextflow_schema.json`, `conf/modules.config`, `conf/test.config` or the CI files run every test.
+  - nf-test (`nf-test.yml`) for the tests affected by the change, in up to 10 shards. A changed script template counts as a change of its module, and a changed module or subworkflow also selects the test in `subworkflows/local/analysis/tests/` (`.github/actions/changed_files.sh`). Changes to `nextflow.config`, `nextflow_schema.json`, `conf/modules.config`, `conf/test.config` or the CI files run every test.
 - Pull requests into `dev` run the `fast` tests with Docker and Nextflow 26.04.2. Pull requests into `main` and releases run every test with Docker, on Nextflow 26.04.2 and the latest release. conda and Singularity take longer than the limit of a CI job, so check them on a workstation before a release (see [release.md](development/release.md)). Manual runs run every test with Docker and Nextflow 26.04.2.
 - The maintainer reviews and merges. GitHub issues track bioinformatics steps and major features; reference them in the pull request and close them with the commit IDs after the merge.
 

@@ -13,6 +13,7 @@
    ```
 
 8. After the merge, create the GitHub release from `main`. The tag is the version without a prefix, for example `1.1.2`.
-9. Start the next version on `dev` with a new section in `CHANGELOG.md`.
+9. Replace the version and the Zenodo DOI in `README.md`, `CITATION.cff` and `CITATIONS.md` with those of the new release. Only the latest version is listed.
+10. Start the next version on `dev` with a new section in `CHANGELOG.md`.
 
 Released versions read their test data from the branch `test-datasets`, so files that a test reads are never changed or deleted there.
